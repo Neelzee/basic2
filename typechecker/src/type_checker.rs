@@ -11,7 +11,7 @@ use crate::b2::{
 use parser::{
     common::{B2OpInner, postfix::Postfix, primitive::Primitive},
     pexpr::PExpr,
-    pmod::LexModule,
+    pmod::PModule,
     pstmt::PStmt,
 };
 use std::collections::HashMap;
@@ -23,7 +23,7 @@ pub enum B2Error<'a> {
 }
 pub type B2Result<'a, T> = Result<T, B2Error<'a>>;
 
-pub fn typecheck_module<'a>(module: LexModule<'a>) -> B2Result<'a, Module<'a>> {
+pub fn typecheck_module<'a>(module: PModule<'a>) -> B2Result<'a, Module<'a>> {
     todo!()
 }
 

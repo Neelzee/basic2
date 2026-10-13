@@ -1,6 +1,6 @@
 use common::{AsB2Type, ToB2, symbol_table::SymbolTable, types::Type};
 use parser::{
-    pmod::LexModule,
+    pmod::PModule,
     pstmt::{
         PStmt,
         decls::{
@@ -67,7 +67,7 @@ impl<'a> GlobalSymbolTable<'a> {
         }
     }
 
-    pub fn from_module(module: LexModule<'a>) -> Self {
+    pub fn from_module(module: PModule<'a>) -> Self {
         let mut gst = GlobalSymbolTable::new();
         for stmt in module.statements() {
             gst = match stmt {

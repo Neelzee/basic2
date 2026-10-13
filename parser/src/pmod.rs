@@ -16,13 +16,13 @@ use nom::{
 };
 
 #[derive(Debug)]
-pub struct LexModule<'a> {
+pub struct PModule<'a> {
     start_identifier: String,
     end_identifier: String,
     statements: Vec<PStmt<'a>>,
 }
 
-impl<'a> LexModule<'a> {
+impl<'a> PModule<'a> {
     pub fn idents(&self) -> (&str, &str) {
         (&self.start_identifier, &self.end_identifier)
     }
