@@ -1,13 +1,13 @@
-pub const TUPLE_START: &str = "(";
-pub const TUPLE_END: &str = ")";
+pub const TUPLE_START_KW: &str = "(";
+pub const TUPLE_END_KW: &str = ")";
 pub const TUPLE_END_CHAR: char = ')';
-pub const TUPLE_DELIMITER: &str = ",";
+pub const TUPLE_DELIMITER_KW: &str = ",";
 pub const TUPLE_DELIMITER_CHAR: char = ',';
 
-pub const LIST_START: &str = "[";
-pub const LIST_END: &str = "]";
+pub const LIST_START_KW: &str = "[";
+pub const LIST_END_KW: &str = "]";
 pub const LIST_END_CHAR: char = ']';
-pub const LIST_DELIMITER: &str = ",";
+pub const LIST_DELIMITER_KW: &str = ",";
 pub const LIST_DELIMITER_CHAR: char = ',';
 
 pub const NIL_TYPE_KW: &str = "NIL";

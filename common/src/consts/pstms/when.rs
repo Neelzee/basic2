@@ -3,5 +3,5 @@ pub const WHEN_STATEMENT_BODY_START_KW: &str = "THEN";
 pub const WHEN_STATEMENT_BODY_END_KW: &str = "END";
 pub const WHEN_STATEMENT_CONDITION_START_KW: &str = "AND";
 pub const WHEN_STATEMENT_CONDITION_END_KW: &str = "FOLLOWS";
-pub const WHEN_STATEMENT_BRANCH_END: &str = "END";
+pub const WHEN_STATEMENT_BRANCH_END_KW: &str = "END";
 pub const WHEN_STATEMENT_TYPE_START_KW: &str = "IS";
