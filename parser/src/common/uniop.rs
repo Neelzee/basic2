@@ -1,6 +1,6 @@
 use crate::{
     common::ToB2,
-    utils::{B2PResult, Span},
+    utils::{B2PResult, Input},
 };
 use common::consts::ops::NEGATION_KW;
 use nom::{Parser, bytes::complete::tag};
@@ -12,7 +12,7 @@ pub enum UniOp {
 }
 
 impl UniOp {
-    pub fn parse_unary_operation_symbol(input: Span) -> B2PResult<Self> {
+    pub fn parse_unary_operation_symbol(input: Input) -> B2PResult<Self> {
         tag(NEGATION_KW).map(|_| Self::Neg).parse(input)
     }
 }

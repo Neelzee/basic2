@@ -1,6 +1,6 @@
 use crate::{
     ptypes::TypeParser,
-    utils::{Span, convert_error},
+    utils::{Input, convert_error},
 };
 use common::types::{MonoType, PolyType, Type};
 use p_macros::ltype;
@@ -25,7 +25,7 @@ use rstest::rstest;
     ,
 )]
 fn test_parse_tuple_types(#[case] input: &str, #[case] expected: Type) {
-    let input = Span::new(input);
+    let input = Input::new(input);
     let result = TypeParser::parse_tuple_type(input);
     assert!(
         result.is_ok(),
@@ -37,7 +37,7 @@ fn test_parse_tuple_types(#[case] input: &str, #[case] expected: Type) {
 
 #[test]
 fn test_parse_function_type() {
-    let input = Span::new("{INT => INT}");
+    let input = Input::new("{INT => INT}");
     let result = TypeParser::parse_function_type(input);
     let expected = ltype!(INT => INT);
     assert!(
@@ -70,7 +70,7 @@ fn test_parse_function_type() {
     ltype!(STR => INT => INT => BOOL => INT => BOOL)
 )]
 fn test_parse_multi_function_type(#[case] input: &str, #[case] expected: Type) {
-    let input = Span::new(input);
+    let input = Input::new(input);
     let result = TypeParser::parse_function_type(input);
     assert!(
         result.is_ok(),
@@ -82,7 +82,7 @@ fn test_parse_multi_function_type(#[case] input: &str, #[case] expected: Type) {
 
 #[test]
 fn test_parse_enum() {
-    let input = Span::new("Days.Saturday");
+    let input = Input::new("Days.Saturday");
     let result = TypeParser::parse_type(input);
     assert!(
         result.is_ok(),

@@ -4,7 +4,7 @@ use crate::{
     pstmt::PStmt,
     ptypes::TypeParser,
     utils::{
-        B2PResult, Span, convert_error,
+        B2PResult, Input, convert_error,
         helper_parsers::{
             parse_comments, parse_identifier, parse_poly_list_with, parse_statements,
         },
@@ -47,9 +47,9 @@ fn test_parse_poly_list_with<'a, P, O>(
     #[case] remainder: &'static str,
 ) where
     O: std::fmt::Debug + PartialEq,
-    P: Fn(Span<'a>) -> B2PResult<'a, O> + Clone,
+    P: Fn(Input<'a>) -> B2PResult<'a, O> + Clone,
 {
-    let input = Span::new(input);
+    let input = Input::new(input);
     let result = parse_poly_list_with(start, delimiter, end, parser).parse(input);
     assert!(
         result.is_ok(),
@@ -66,7 +66,7 @@ fn test_parse_poly_list_with<'a, P, O>(
 #[case::valid_identifier("foobar123", true)]
 #[case::invalid_identifier("123foobar", false)]
 fn test_identifier_parser(#[case] ident: &str, #[case] is_ok: bool) {
-    let res = parse_identifier(Span::new(ident));
+    let res = parse_identifier(Input::new(ident));
     let ok = if is_ok { res.is_ok() } else { res.is_err() };
     assert!(ok, "{res:?}")
 }
@@ -79,7 +79,7 @@ fn test_identifier_parser(#[case] ident: &str, #[case] is_ok: bool) {
 #[case("#daj\nfoo", true, "foo")]
 #[case("# Everything in a module body is in a block", true, "")]
 fn test_comment_parse(#[case] ident: &str, #[case] is_ok: bool, #[case] remainder: &str) {
-    let res = parse_comments(Span::new(ident));
+    let res = parse_comments(Input::new(ident));
     let ok = if is_ok { res.is_ok() } else { res.is_err() };
     assert!(ok, "{res:?}");
     if res.is_ok() {
@@ -89,7 +89,7 @@ fn test_comment_parse(#[case] ident: &str, #[case] is_ok: bool, #[case] remainde
 
 #[test]
 fn test_parse_comments_only_consumes_single_line() {
-    let input = Span::new(
+    let input = Input::new(
         r##"    # Should be 2 lines after this comment is consumed
 
         "##,
@@ -114,7 +114,7 @@ fn test_parse_comments_only_consumes_single_line() {
     vec![PStmt::Block { body: Vec::new() }]
 )]
 fn test_parse_statements(#[case] input: &str, #[case] expected: Vec<PStmt>) {
-    let input = Span::new(input);
+    let input = Input::new(input);
     let res = parse_statements(input);
     assert!(res.is_ok(), "{}", convert_error(input, res.unwrap_err()));
     let (remainder, stmt) = res.unwrap();
@@ -128,7 +128,7 @@ fn test_parse_multi_comment() {
             Multi-line comment
             #-
         "##;
-    let input = Span::new(INPUT);
+    let input = Input::new(INPUT);
     let res = parse_comments(input);
     assert!(res.is_ok(), "{}", convert_error(input, res.unwrap_err()));
     assert_eq!(res.unwrap().0.to_string(), String::new());

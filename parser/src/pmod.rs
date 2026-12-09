@@ -1,7 +1,7 @@
 use crate::{
     pstmt::PStmt,
     utils::{
-        B2PResult, Span,
+        B2PResult, Input,
         helper_parsers::{parse_identifier, parse_statements},
     },
 };
@@ -35,7 +35,7 @@ impl<'a> PModule<'a> {
         self.statements
     }
 
-    pub fn parse_program(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_program(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "module",
             verify(

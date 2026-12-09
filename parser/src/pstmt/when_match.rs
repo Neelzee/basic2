@@ -1,10 +1,6 @@
 use crate::{
-    pexpr::PExpr,
-    pstmt::PStmt,
-    ptypes::TypeParser,
-    utils::{
-        B2PResult, Span,
-        helper_parsers::{parse_identifier, parse_poly_list_with, parse_statements},
+    pexpr::PExpr, pstmt::PStmt, ptypes::TypeParser, utils::{
+        B2PResult, Input, helper_parsers::{parse_identifier, parse_poly_list_with, parse_statements, spanned},
     },
 };
 use common::{
@@ -18,8 +14,7 @@ use common::{
             },
         },
         types::{LIST_DELIMITER, LIST_END, LIST_START},
-    },
-    types::Type,
+    }, spanned::Spanned, types::Type,
 };
 use nom::{
     Parser,
@@ -35,40 +30,40 @@ use nom::{
 #[derive(Debug, PartialEq, Clone)]
 pub enum WhenMatch<'a> {
     /// [ ]
-    EmptyList { condition: Option<PExpr<'a>> },
+    EmptyList { condition: Option<Spanned<PExpr<'a>>> },
     /// [x]
     Singleton {
         ident: &'a str,
-        condition: Option<PExpr<'a>>,
+        condition: Option<Spanned<PExpr<'a>>>,
     },
     /// [a, b, ...xs]
     VariadicList {
         idents: Vec<&'a str>,
-        remainder: Option<&'a str>,
-        condition: Option<PExpr<'a>>,
+        remainder: Option<Spanned<&'a str>>,
+        condition: Option<Spanned<PExpr<'a>>>,
     },
     /// x
     CatchAll {
         ident: &'a str,
-        condition: Option<PExpr<'a>>,
+        condition: Option<Spanned<PExpr<'a>>>,
     },
     /// IS INT
     /// Matches if the value is assignable to the specified type
     Type {
         b2_type: Type<'a>,
-        condition: Option<PExpr<'a>>,
+        condition: Option<Spanned<PExpr<'a>>>,
     },
     // [::field_a, ::field_b] AND field_a < field_b FOLLOWS ...
     StructField {
         fields: Vec<&'a str>,
-        condition: Option<PExpr<'a>>,
+        condition: Option<Spanned<PExpr<'a>>>,
     },
 }
 
 type WMResult<'a> = B2PResult<'a, (WhenMatch<'a>, Vec<PStmt<'a>>)>;
 
 impl<'a> WhenMatch<'a> {
-    pub fn parse(input: Span<'a>) -> WMResult<'a> {
+    pub fn parse(input: Input<'a>) -> WMResult<'a> {
         context(
             "when-match",
             alt((
@@ -84,8 +79,8 @@ impl<'a> WhenMatch<'a> {
     }
 
     fn parse_condition_and_stmt(
-        input: Span<'a>,
-    ) -> B2PResult<'a, (Option<PExpr<'a>>, Vec<PStmt<'a>>)> {
+        input: Input<'a>,
+    ) -> B2PResult<'a, (Option<Spanned<PExpr<'a>>>, Vec<PStmt<'a>>)> {
         context(
             "condition-and-statements",
             (
@@ -97,7 +92,7 @@ impl<'a> WhenMatch<'a> {
                     )),
                     context(
                         "optional-condition",
-                        opt(preceded(multispace0, PExpr::parse_expr)),
+                        opt(preceded(multispace0, spanned(PExpr::parse_expr))),
                     ),
                     context(
                         "multispace-follows-multispace",
@@ -110,7 +105,7 @@ impl<'a> WhenMatch<'a> {
         .parse(input)
     }
 
-    pub fn parse_empty_list(input: Span<'a>) -> WMResult<'a> {
+    pub fn parse_empty_list(input: Input<'a>) -> WMResult<'a> {
         context(
             "empty-list-branch",
             delimited(
@@ -123,7 +118,7 @@ impl<'a> WhenMatch<'a> {
         .parse(input)
     }
 
-    pub fn parse_singleton(input: Span<'a>) -> WMResult<'a> {
+    pub fn parse_singleton(input: Input<'a>) -> WMResult<'a> {
         context(
             "singleton-branch",
             terminated(
@@ -150,7 +145,7 @@ impl<'a> WhenMatch<'a> {
         .parse(input)
     }
 
-    pub fn parse_variadic_list(input: Span<'a>) -> WMResult<'a> {
+    pub fn parse_variadic_list(input: Input<'a>) -> WMResult<'a> {
         context(
             "variadic-list-branch",
             terminated(
@@ -176,7 +171,7 @@ impl<'a> WhenMatch<'a> {
                                         multispace0,
                                         tag(LIST_UNPACKING_KW),
                                     ),
-                                    parse_identifier,
+                                    spanned(parse_identifier),
                                 )),
                                 (multispace0, tag(LIST_END)),
                             ),
@@ -200,7 +195,7 @@ impl<'a> WhenMatch<'a> {
         .parse(input)
     }
 
-    pub fn parse_catch_all(input: Span<'a>) -> WMResult<'a> {
+    pub fn parse_catch_all(input: Input<'a>) -> WMResult<'a> {
         context(
             "catch-all-branch",
             terminated(
@@ -223,7 +218,7 @@ impl<'a> WhenMatch<'a> {
         .parse(input)
     }
 
-    pub fn parse_type(input: Span<'a>) -> WMResult<'a> {
+    pub fn parse_type(input: Input<'a>) -> WMResult<'a> {
         context(
             "type-branch",
             terminated(
@@ -241,7 +236,7 @@ impl<'a> WhenMatch<'a> {
         .parse(input)
     }
 
-    pub fn parse_struct(input: Span<'a>) -> WMResult<'a> {
+    pub fn parse_struct(input: Input<'a>) -> WMResult<'a> {
         context(
             "struct-branch",
             terminated(

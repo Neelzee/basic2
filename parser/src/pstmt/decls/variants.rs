@@ -4,104 +4,40 @@ use crate::{
     ptypes::TypeParser,
 };
 use common::{
-    AsB2Type,
-    types::{MonoType, PolyType, Type},
+    AsB2Type, spanned::Spanned, types::{MonoType, PolyType, Type},
 };
 use std::collections::HashMap;
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct VariableDeclaration<'a> {
-    pub identifier: &'a str,
-    pub variable_type: Type<'a>,
-}
-
-impl<'a> VariableDeclaration<'a> {
-    pub fn new(identifier: &'a str, variable_type: Type<'a>) -> Self {
-        Self {
-            identifier,
-            variable_type,
-        }
-    }
+    pub identifier: Spanned<&'a str>,
+    pub variable_type: Spanned<Type<'a>>,
 }
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct TupleUnpacking<'a> {
-    pub identifiers: Vec<&'a str>,
-    pub value: PExpr<'a>,
-}
-
-impl<'a> TupleUnpacking<'a> {
-    pub fn new(identifiers: Vec<&'a str>, value: PExpr<'a>) -> Self {
-        Self { identifiers, value }
-    }
+    pub identifiers: Vec<Spanned<&'a str>>,
+    pub value: Spanned<PExpr<'a>>,
 }
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct StructUnpacking<'a> {
-    pub identifiers: Vec<(Option<&'a str>, &'a str)>,
-    pub value: PExpr<'a>,
-}
-
-impl<'a> StructUnpacking<'a> {
-    pub fn new(identifiers: Vec<(Option<&'a str>, &'a str)>, value: PExpr<'a>) -> Self {
-        Self { identifiers, value }
-    }
+    pub identifiers: Vec<(Option<Spanned<&'a str>>, Spanned<&'a str>)>,
+    pub value: Spanned<PExpr<'a>>,
 }
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct ListUnpacking<'a> {
-    pub identifiers: Vec<&'a str>,
-    pub remainder: Option<&'a str>,
-    pub value: PExpr<'a>,
-}
-
-impl<'a> ListUnpacking<'a> {
-    pub fn new(identifiers: Vec<&'a str>, remainder: Option<&'a str>, value: PExpr<'a>) -> Self {
-        Self {
-            identifiers,
-            remainder,
-            value,
-        }
-    }
+    pub identifiers: Vec<Spanned<&'a str>>,
+    pub remainder: Option<Spanned<&'a str>>,
+    pub value: Spanned<PExpr<'a>>,
 }
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct VariableDeclarationAssignment<'a> {
-    pub identifier: &'a str,
-    pub variable_type: Option<Type<'a>>,
-    pub value: PExpr<'a>,
-}
-
-impl<'a> VariableDeclarationAssignment<'a> {
-    pub fn new(identifier: &'a str, variable_type: Option<Type<'a>>, value: PExpr<'a>) -> Self {
-        Self {
-            identifier,
-            variable_type,
-            value,
-        }
-    }
-
-    pub fn identifier(&self) -> &str {
-        self.identifier
-    }
-
-    pub fn value(&self) -> &PExpr<'a> {
-        &self.value
-    }
-
-    pub fn b2_type(&self) -> Option<&Type<'a>> {
-        self.variable_type.as_ref()
-    }
-}
-
-impl<'a> From<VariableDeclaration<'a>> for VariableDeclarationAssignment<'a> {
-    fn from(value: VariableDeclaration<'a>) -> Self {
-        Self {
-            identifier: value.identifier,
-            variable_type: Some(value.variable_type),
-            value: PExpr::default(),
-        }
-    }
+    pub identifier: Spanned<&'a str>,
+    pub variable_type: Option<Spanned<Type<'a>>>,
+    pub value: Spanned<PExpr<'a>>,
 }
 
 /* NOTE: Should I turn this into an enum, and have the builtins be specific
@@ -109,26 +45,10 @@ impl<'a> From<VariableDeclaration<'a>> for VariableDeclarationAssignment<'a> {
 */
 #[derive(Debug, PartialEq, Clone)]
 pub struct FunctionDeclaration<'a> {
-    pub identifier: &'a str,
-    pub parameters: Vec<Type<'a>>,
-    pub generics: Vec<(&'a str, Vec<&'a str>)>,
-    pub return_type: Option<Type<'a>>,
-}
-
-impl<'a> FunctionDeclaration<'a> {
-    pub fn new(
-        identifier: &'a str,
-        parameters: Vec<Type<'a>>,
-        generics: Vec<(&'a str, Vec<&'a str>)>,
-        return_type: Option<Type<'a>>,
-    ) -> Self {
-        Self {
-            identifier,
-            parameters,
-            generics,
-            return_type,
-        }
-    }
+    pub identifier: Spanned<&'a str>,
+    pub parameters: Vec<Spanned<Type<'a>>>,
+    pub generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+    pub return_type: Option<Spanned<Type<'a>>>,
 }
 
 impl<'a> AsB2Type<'a> for FunctionDeclaration<'a> {
@@ -140,12 +60,12 @@ impl<'a> AsB2Type<'a> for FunctionDeclaration<'a> {
                 pars.append(&mut parameters);
                 pars.push(self.return_type.clone().unwrap_or_default());
                 TypeParser::fold_funs(pars).unwrap_or(Type::Poly(PolyType::FnType {
-                    input: Box::new(Type::default()),
+                    input: Box::new(Spanned::default()),
                     output: Box::new(self.return_type.clone().unwrap_or_default()),
                 }))
             }
             None => Type::Poly(PolyType::FnType {
-                input: Box::new(Type::default()),
+                input: Box::new(Spanned::default()),
                 output: Box::new(self.return_type.clone().unwrap_or_default()),
             }),
         }
@@ -154,51 +74,29 @@ impl<'a> AsB2Type<'a> for FunctionDeclaration<'a> {
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct StructDeclaration<'a> {
-    pub identifier: &'a str,
-    pub generics: Vec<(&'a str, Vec<&'a str>)>,
-    pub fields: HashMap<&'a str, Type<'a>>,
-}
-
-impl<'a> StructDeclaration<'a> {
-    pub fn new(
-        identifier: &'a str,
-        generics: Vec<(&'a str, Vec<&'a str>)>,
-        fields: HashMap<&'a str, Type<'a>>,
-    ) -> Self {
-        Self {
-            identifier,
-            generics,
-            fields,
-        }
-    }
-
-    pub fn has_field(&self, field: &str) -> bool {
-        self.fields.contains_key(field)
-    }
-
-    pub fn get_field(&self, field: &str) -> Option<&Type<'a>> {
-        self.fields.get(field)
-    }
+    pub identifier: Spanned<&'a str>,
+    pub generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+    pub fields: HashMap<Spanned<&'a str>, Spanned<Type<'a>>>,
 }
 
 impl<'a> AsB2Type<'a> for StructDeclaration<'a> {
     fn as_b2_type(&self) -> Type<'a> {
-        Type::Mono(MonoType::TypeVar(self.identifier))
+        Type::Mono(MonoType::TypeVar(self.identifier.clone()))
     }
 }
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct TypeAlias<'a> {
-    pub identifier: &'a str,
-    pub generics: Vec<(&'a str, Vec<&'a str>)>,
-    pub b2_type: Type<'a>,
+    pub identifier: Spanned<&'a str>,
+    pub generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+    pub b2_type: Spanned<Type<'a>>,
 }
 
 impl<'a> TypeAlias<'a> {
     pub fn new(
-        identifier: &'a str,
-        generics: Vec<(&'a str, Vec<&'a str>)>,
-        b2_type: Type<'a>,
+        identifier: Spanned<&'a str>,
+        generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+        b2_type: Spanned<Type<'a>>,
     ) -> Self {
         Self {
             identifier,
@@ -210,22 +108,22 @@ impl<'a> TypeAlias<'a> {
 
 impl<'a> AsB2Type<'a> for TypeAlias<'a> {
     fn as_b2_type(&self) -> Type<'a> {
-        self.b2_type.clone()
+        self.b2_type.node.clone()
     }
 }
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct EnumDeclaration<'a> {
-    pub identifier: &'a str,
-    pub generics: Vec<(&'a str, Vec<&'a str>)>,
-    pub enumerations: Vec<(&'a str, Vec<Type<'a>>)>,
+    pub identifier: Spanned<&'a str>,
+    pub generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+    pub enumerations: Vec<(Spanned<&'a str>, Vec<Spanned<Type<'a>>>)>,
 }
 
 impl<'a> EnumDeclaration<'a> {
     pub fn new(
-        identifier: &'a str,
-        generics: Vec<(&'a str, Vec<&'a str>)>,
-        enumerations: Vec<(&'a str, Vec<Type<'a>>)>,
+        identifier: Spanned<&'a str>,
+        generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+        enumerations: Vec<(Spanned<&'a str>, Vec<Spanned<Type<'a>>>)>,
     ) -> Self {
         Self {
             identifier,
@@ -237,16 +135,16 @@ impl<'a> EnumDeclaration<'a> {
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct TraitDecl<'a> {
-    pub identifier: &'a str,
-    pub restrictions: Vec<&'a str>,
+    pub identifier: Spanned<&'a str>,
+    pub restrictions: Vec<Spanned<&'a str>>,
     pub decls: Vec<FunDeclComps<'a>>,
     pub impls: Vec<FunImplComps<'a>>,
 }
 
 impl<'a> TraitDecl<'a> {
     pub fn new(
-        identifier: &'a str,
-        restrictions: Vec<&'a str>,
+        identifier: Spanned<&'a str>,
+        restrictions: Vec<Spanned<&'a str>>,
         decls: Vec<FunDeclComps<'a>>,
         impls: Vec<FunImplComps<'a>>,
     ) -> Self {

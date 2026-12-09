@@ -1,16 +1,10 @@
 use crate::{
-    common::binop::BinOp,
-    pexpr::PExpr,
-    pstmt::{
+    common::binop::BinOp, pexpr::PExpr, pstmt::{
         FunDeclComps, FunImplComps, Import, PStmt, decls::variants::VariableDeclarationAssignment,
         when_match::WhenMatch,
-    },
-    ptypes::TypeParser,
-    utils::{
-        B2PError, B2PResult, Span,
-        helper_parsers::{
-            parse_comments, parse_identifier, parse_parameters, parse_poly_list_with,
-            parse_statements,
+    }, ptypes::TypeParser, utils::{
+        B2PError, B2PResult, Input, helper_parsers::{
+            parse_comments, parse_identifier, parse_parameters, parse_poly_list_with, parse_statements, spanned,
         },
     },
 };
@@ -47,8 +41,7 @@ use common::{
             },
         },
         types::{LIST_DELIMITER, LIST_END, LIST_START, TUPLE_DELIMITER, TUPLE_END, TUPLE_START},
-    },
-    types::Type,
+    }, spanned::{Span, Spanned}, types::Type,
 };
 use nom::{
     Parser,
@@ -62,7 +55,7 @@ use nom::{
 };
 
 impl<'a> PStmt<'a> {
-    pub fn parse_statement(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_statement(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "statements",
             alt([
@@ -96,24 +89,24 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_break(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_break(input: Input<'a>) -> B2PResult<'a, Self> {
         delimited(multispace0, tag(BREAK_STMT_KW), tag(END_STMT_KW))
             .map(|_| Self::Break)
             .parse(input)
     }
 
-    pub fn parse_continue(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_continue(input: Input<'a>) -> B2PResult<'a, Self> {
         delimited(multispace0, tag(CONTINUE_STMT_KW), tag(END_STMT_KW))
             .map(|_| Self::Continue)
             .parse(input)
     }
 
-    pub fn parse_return(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_return(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "return",
             delimited(
                 preceded(multispace0, context("return-kw", tag(RETURN_STMT_KW))),
-                context("return-value", opt(preceded(space0, PExpr::parse_expr))),
+                context("return-value", opt(preceded(space0, spanned(PExpr::parse_expr)))),
                 tag(END_STMT_KW),
             ),
         )
@@ -121,14 +114,14 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_variable_declaration(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_variable_declaration(input: Input<'a>) -> B2PResult<'a, Self> {
         delimited(
             preceded(multispace0, tag(VARIABLE_DECLARATION)),
             (
-                preceded(multispace0, parse_identifier),
+                preceded(multispace0, spanned(parse_identifier)),
                 preceded(
                     (multispace0, tag(VARIABLE_TYPE_START), multispace0),
-                    TypeParser::parse_type,
+                    spanned(TypeParser::parse_type),
                 ),
             ),
             tag(END_STMT_KW),
@@ -137,21 +130,21 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_variable_declaration_assignment(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_variable_declaration_assignment(input: Input<'a>) -> B2PResult<'a, Self> {
         delimited(
             preceded(multispace0, tag(VARIABLE_DECLARATION)),
             (
-                preceded(multispace0, parse_identifier),
+                preceded(multispace0, spanned(parse_identifier)),
                 preceded(
                     multispace0,
                     opt(preceded(
                         (tag(VARIABLE_TYPE_START), multispace0),
-                        TypeParser::parse_type,
+                        spanned(TypeParser::parse_type),
                     )),
                 ),
                 preceded(
                     (multispace0, tag(VARIABLE_REASIGNMENT)),
-                    preceded(multispace0, PExpr::parse_expr),
+                    preceded(multispace0, spanned(PExpr::parse_expr)),
                 ),
             ),
             tag(END_STMT_KW),
@@ -163,41 +156,41 @@ impl<'a> PStmt<'a> {
     }
 
     fn _parse_variable_declaration_assignment(
-        input: Span<'a>,
+        input: Input<'a>,
     ) -> B2PResult<'a, VariableDeclarationAssignment<'a>> {
         delimited(
             preceded(multispace0, tag(VARIABLE_DECLARATION)),
             (
-                preceded(multispace0, parse_identifier),
+                preceded(multispace0, spanned(parse_identifier)),
                 preceded(
                     multispace0,
                     opt(preceded(
                         (tag(VARIABLE_TYPE_START), multispace0),
-                        TypeParser::parse_type,
+                        spanned(TypeParser::parse_type),
                     )),
                 ),
                 preceded(
                     (multispace0, tag(VARIABLE_REASIGNMENT)),
-                    preceded(multispace0, PExpr::parse_expr),
+                    preceded(multispace0, spanned(PExpr::parse_expr)),
                 ),
             ),
             tag(END_STMT_KW),
         )
         .map(|(identifier, variable_type, value)| {
-            VariableDeclarationAssignment::new(identifier, variable_type, value)
+            VariableDeclarationAssignment { identifier, variable_type, value }
         })
         .parse(input)
     }
 
-    pub fn parse_struct_field_reassignment(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_struct_field_reassignment(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "struct-field-accessing",
             (
-                parse_identifier,
+                spanned(parse_identifier),
                 tag(STRUCT_FIELD_ACCESS_KW),
-                parse_identifier,
+                spanned(parse_identifier),
                 Self::parse_reasignment,
-                delimited(multispace0, PExpr::parse_expr, tag(END_STMT_KW)),
+                delimited(multispace0, spanned(PExpr::parse_expr), tag(END_STMT_KW)),
             ),
         )
         .map(
@@ -211,11 +204,11 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    fn parse_reasignment(input: Span<'a>) -> B2PResult<'a, Option<BinOp>> {
+    fn parse_reasignment(input: Input<'a>) -> B2PResult<'a, Option<Spanned<BinOp>>> {
         context(
             "reassignment",
             terminated(
-                preceded(space0, opt(BinOp::parse_symbol)),
+                preceded(space0, opt(spanned(BinOp::parse_symbol))),
                 tag(VARIABLE_REASIGNMENT),
             ),
         )
@@ -223,7 +216,7 @@ impl<'a> PStmt<'a> {
     }
 
     fn _parse_variable_reassignment(
-        input: Span<'a>,
+        input: Input<'a>,
     ) -> B2PResult<'a, VariableDeclarationAssignment<'a>> {
         context(
             "parse-variable-reassignment",
@@ -231,9 +224,9 @@ impl<'a> PStmt<'a> {
                 multispace0,
                 terminated(
                     (
-                        parse_identifier,
+                        spanned(parse_identifier),
                         Self::parse_reasignment,
-                        preceded(space0, PExpr::parse_expr),
+                        preceded(space0, spanned(PExpr::parse_expr)),
                     ),
                     tag(END_STMT_KW),
                 ),
@@ -247,16 +240,16 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_variable_reassignment(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_variable_reassignment(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "parse-variable-reassignment",
             preceded(
                 multispace0,
                 terminated(
                     (
-                        parse_identifier,
+                        spanned(parse_identifier),
                         Self::parse_reasignment,
-                        preceded(space0, PExpr::parse_expr),
+                        preceded(space0, spanned(PExpr::parse_expr)),
                     ),
                     tag(END_STMT_KW),
                 ),
@@ -272,11 +265,11 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_if_statement(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_if_statement(input: Input<'a>) -> B2PResult<'a, Self> {
         let (i, _whitespace) = multispace0.parse(input)?;
         let (i, condition) = preceded(
             tag(IF_STATEMENT_START_KW),
-            delimited(space0, PExpr::parse_expr, space0),
+            delimited(space0, spanned(PExpr::parse_expr), space0),
         )
         .parse(i)?;
         let (i, _then_kw) = preceded(multispace0, tag(IF_STATEMENT_BODY_START_KW)).parse(i)?;
@@ -285,11 +278,11 @@ impl<'a> PStmt<'a> {
         Ok((rem, Self::If { condition, body }))
     }
 
-    pub fn parse_while_statement(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_while_statement(input: Input<'a>) -> B2PResult<'a, Self> {
         let (i, _whitespace) = multispace0.parse(input)?;
         let (i, condition) = preceded(
             tag(WHILE_STATEMENT_START_KW),
-            delimited(space0, PExpr::parse_expr, space0),
+            delimited(space0, spanned(PExpr::parse_expr), space0),
         )
         .parse(i)?;
         let (i, _do_kw) = preceded(multispace0, tag(WHILE_STATEMENT_BODY_START_KW)).parse(i)?;
@@ -298,7 +291,7 @@ impl<'a> PStmt<'a> {
         Ok((rem, Self::While { condition, body }))
     }
 
-    pub fn parse_function_declaration(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_function_declaration(input: Input<'a>) -> B2PResult<'a, Self> {
         context("function-declaration", Self::parse_function_decl_comps)
             .map(|(identifier, generics, parameters, return_type)| {
                 Self::new_fn_decl(identifier, parameters, generics, return_type)
@@ -306,7 +299,7 @@ impl<'a> PStmt<'a> {
             .parse(input)
     }
 
-    fn parse_generics(input: Span<'a>) -> B2PResult<'a, Vec<(&'a str, Vec<&'a str>)>> {
+    fn parse_generics(input: Input<'a>) -> B2PResult<'a, Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>> {
         context(
             "parse-generics",
             parse_poly_list_with(
@@ -314,12 +307,12 @@ impl<'a> PStmt<'a> {
                 FUNCTION_GENERICS_DELIMITER,
                 FUNCTION_GENERICS_END,
                 (
-                    parse_identifier,
+                    spanned(parse_identifier),
                     opt(preceded(
                         (multispace0, tag(FUNCTION_GENERIC_SKILL_KW), multispace0),
                         separated_list0(
                             (multispace0, tag(FUNCTION_GENERIC_SKILL_SEP), multispace0),
-                            parse_identifier,
+                            spanned(parse_identifier),
                         ),
                     ))
                     .map(|x| x.unwrap_or_default()),
@@ -329,11 +322,11 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    fn parse_function_decl_comps(input: Span<'a>) -> B2PResult<'a, FunDeclComps<'a>> {
+    fn parse_function_decl_comps(input: Input<'a>) -> B2PResult<'a, FunDeclComps<'a>> {
         delimited(
             tag(FUNCTION_DECLARATION_KW).and(multispace0),
             (
-                context("function-ident", parse_identifier),
+                context("function-ident", spanned(parse_identifier)),
                 opt(Self::parse_generics).map(|x| x.unwrap_or_default()),
                 context(
                     "function-parameters",
@@ -341,12 +334,12 @@ impl<'a> PStmt<'a> {
                         FUNCTION_PARAMETERS_START,
                         FUNCTION_PARAMETERS_DELIMITER,
                         FUNCTION_PARAMETERS_END,
-                        TypeParser::parse_type,
+                        spanned(TypeParser::parse_type),
                     ),
                 ),
                 opt(preceded(
                     (multispace0, tag(":"), multispace0),
-                    TypeParser::parse_type,
+                    spanned(TypeParser::parse_type),
                 )),
             ),
             tag(END_STMT_KW),
@@ -354,7 +347,7 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_function_implementation(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_function_implementation(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "function-implementation",
             Self::parse_function_impl_components,
@@ -363,14 +356,14 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    fn parse_function_impl_components(input: Span<'a>) -> B2PResult<'a, FunImplComps<'a>> {
+    fn parse_function_impl_components(input: Input<'a>) -> B2PResult<'a, FunImplComps<'a>> {
         alt((
             context(
                 "function-impl-body",
                 delimited(
                     context("impl-kw", tag(FUNCTION_IMPLEMENTATION_KW)).and(multispace0),
                     (
-                        context("function-identifier", parse_identifier),
+                        context("function-identifier", spanned(parse_identifier)),
                         context(
                             "parameterers",
                             parse_poly_list_with(
@@ -397,7 +390,7 @@ impl<'a> PStmt<'a> {
                 preceded(
                     context("impl-kw", (tag(FUNCTION_IMPLEMENTATION_KW), multispace0)),
                     (
-                        context("function-identifier", parse_identifier),
+                        context("function-identifier", spanned(parse_identifier)),
                         context(
                             "parameterers",
                             parse_poly_list_with(
@@ -419,7 +412,7 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_block_statement(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_block_statement(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "block-statement",
             delimited(
@@ -438,7 +431,7 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_function_invocation(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_function_invocation(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "function-invocation",
             delimited(
@@ -456,7 +449,7 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_struct_declaration(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_struct_declaration(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "structure-declaration",
             (
@@ -467,7 +460,7 @@ impl<'a> PStmt<'a> {
                         preceded(
                             multispace0,
                             (
-                                parse_identifier,
+                                spanned(parse_identifier),
                                 opt(Self::parse_generics).map(|x| x.unwrap_or_default()),
                             ),
                         ),
@@ -494,16 +487,16 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_struct_field_statement(input: Span<'a>) -> B2PResult<'a, (&'a str, Type<'a>)> {
+    pub fn parse_struct_field_statement(input: Input<'a>) -> B2PResult<'a, (Spanned<&'a str>, Spanned<Type<'a>>)> {
         pair(
             pair(
                 preceded(
                     tag(STRUCT_FIELD_DECL_KW),
-                    preceded(space0, parse_identifier),
+                    preceded(space0, spanned(parse_identifier)),
                 ),
                 preceded(
                     space0,
-                    preceded(tag(":"), preceded(space0, TypeParser::parse_type)),
+                    preceded(tag(":"), preceded(space0, spanned(TypeParser::parse_type))),
                 ),
             ),
             tag(";"),
@@ -512,7 +505,7 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_type_alias(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_type_alias(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "type-alias-statement",
             terminated(
@@ -523,7 +516,7 @@ impl<'a> PStmt<'a> {
                             preceded(tag(TYPE_ALIAS_KW), multispace0),
                         ),
                         (
-                            context("type-alias-identifier", parse_identifier),
+                            context("type-alias-identifier", spanned(parse_identifier)),
                             context(
                                 "generics",
                                 opt(Self::parse_generics).map(|x| x.unwrap_or_default()),
@@ -531,7 +524,7 @@ impl<'a> PStmt<'a> {
                         ),
                         context("type-alias-type", preceded(multispace0, tag(ASSIGNMENT_KW))),
                     ),
-                    preceded(multispace0, TypeParser::parse_type),
+                    preceded(multispace0, spanned(TypeParser::parse_type)),
                 ),
                 tag(END_STMT_KW),
             ),
@@ -542,13 +535,13 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_import_module(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_import_module(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "import-module-statement",
             terminated(
                 preceded(
                     preceded(tag(IMPORT_MODULE_KW), multispace0),
-                    parse_identifier,
+                    spanned(parse_identifier),
                 ),
                 tag(END_STMT_KW),
             ),
@@ -557,15 +550,15 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_tuple_unpacking(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_tuple_unpacking(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "tuple-unpacking",
             delimited(
                 (tag(VARIABLE_DECLARATION), multispace0),
                 (
-                    parse_poly_list_with(TUPLE_START, TUPLE_DELIMITER, TUPLE_END, parse_identifier),
+                    parse_poly_list_with(TUPLE_START, TUPLE_DELIMITER, TUPLE_END, spanned(parse_identifier)),
                     (multispace0, tag(UNPACK_KW), multispace0),
-                    PExpr::parse_expr,
+                    spanned(PExpr::parse_expr),
                 ),
                 (multispace0, tag(END_STMT_KW)),
             ),
@@ -574,7 +567,7 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_list_unpacking(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_list_unpacking(input: Input<'a>) -> B2PResult<'a, Self> {
         let (rem, (idents, _, value)) = context(
             "list-unpacking",
             delimited(
@@ -585,19 +578,20 @@ impl<'a> PStmt<'a> {
                         LIST_DELIMITER,
                         LIST_END,
                         alt((
-                            parse_identifier.map(|i| Ok(i)),
-                            preceded(tag(LIST_UNPACKING_KW), parse_identifier).map(|i| Err(i)),
+                            spanned(parse_identifier).map(|i| Ok(i)),
+                            preceded(tag(LIST_UNPACKING_KW), spanned(parse_identifier)).map(|i| Err(i)),
                         )),
                     ),
                     (multispace0, tag(UNPACK_KW), multispace0),
-                    PExpr::parse_expr,
+                    spanned(PExpr::parse_expr),
                 ),
                 (multispace0, tag(END_STMT_KW)),
             ),
         )
         .parse(input)?;
 
-        let mut remainders = idents.iter().filter_map(|i| i.err()).collect::<Vec<_>>();
+
+        let mut remainders = idents.iter().filter_map(|i| i.clone().err()).collect::<Vec<_>>();
         if remainders.len() >= 2 {
             return Err(nom::Err::Error(B2PError::from_error_kind(
                 input,
@@ -615,7 +609,7 @@ impl<'a> PStmt<'a> {
         ))
     }
 
-    pub fn parse_struct_unpacking(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_struct_unpacking(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "struct-unpacking",
             delimited(
@@ -626,12 +620,12 @@ impl<'a> PStmt<'a> {
                         LIST_DELIMITER,
                         LIST_END,
                         (
-                            terminated(opt(parse_identifier), tag(STRUCT_FIELD_ACCESS_KW)),
-                            parse_identifier,
+                            terminated(opt(spanned(parse_identifier)), tag(STRUCT_FIELD_ACCESS_KW)),
+                            spanned(parse_identifier),
                         ),
                     ),
                     (multispace0, tag(UNPACK_KW), multispace0),
-                    PExpr::parse_expr,
+                    spanned(PExpr::parse_expr),
                 ),
                 (multispace0, tag(END_STMT_KW)),
             ),
@@ -640,7 +634,7 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_for_statement(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_for_statement(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "for",
             terminated(
@@ -651,7 +645,7 @@ impl<'a> PStmt<'a> {
                             (tag(FOR_CONDITION_START_KW), multispace0),
                             (
                                 Self::_parse_variable_declaration_assignment,
-                                delimited(multispace0, PExpr::parse_expr, tag(END_STMT_KW)),
+                                delimited(multispace0, spanned(PExpr::parse_expr), tag(END_STMT_KW)),
                                 // TODO: REASISGMNENT
                                 preceded(multispace0, Self::_parse_variable_reassignment),
                             ),
@@ -673,26 +667,26 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_list_reassignment(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_list_reassignment(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "list-reassignment",
             (
-                context("indexee", alt((PExpr::parse_list, PExpr::parse_variable))),
+                context("indexee", spanned(alt((PExpr::parse_list, PExpr::parse_variable)))),
                 context(
                     "index",
                     delimited(
                         (tag(LIST_START), multispace0),
-                        PExpr::parse_expr,
+                        spanned(PExpr::parse_expr),
                         (multispace0, tag(LIST_END)),
                     ),
                 ),
                 context(
                     "reassignment",
-                    delimited(multispace0, opt(BinOp::parse_symbol), tag(ASSIGNMENT_KW)),
+                    delimited(multispace0, opt(spanned(BinOp::parse_symbol)), tag(ASSIGNMENT_KW)),
                 ),
                 context(
                     "new_value",
-                    delimited(multispace0, PExpr::parse_expr, tag(END_STMT_KW)),
+                    delimited(multispace0, spanned(PExpr::parse_expr), tag(END_STMT_KW)),
                 ),
             ),
         )
@@ -707,13 +701,13 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_enum_declaration(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_enum_declaration(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "enum-declaration",
             delimited(
                 (tag(ENUM_START_KW), multispace0),
                 (
-                    parse_identifier,
+                    spanned(parse_identifier),
                     opt(Self::parse_generics).map(|x| x.unwrap_or_default()),
                     preceded(
                         multispace0,
@@ -721,12 +715,12 @@ impl<'a> PStmt<'a> {
                             multispace0,
                             terminated(
                                 (
-                                    parse_identifier,
+                                    spanned(parse_identifier),
                                     opt(parse_poly_list_with(
                                         FUNCTION_PARAMETERS_START,
                                         FUNCTION_PARAMETERS_DELIMITER,
                                         FUNCTION_PARAMETERS_END,
-                                        TypeParser::parse_type,
+                                        spanned(TypeParser::parse_type),
                                     ))
                                     .map(|x| x.unwrap_or_default()),
                                 ),
@@ -744,14 +738,14 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_when_statement(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_when_statement(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "when-statement",
             delimited(
                 (tag(WHEN_STATEMENT_START_KW), multispace0),
                 (
                     terminated(
-                        parse_identifier,
+                        spanned(parse_identifier),
                         (multispace0, tag(WHEN_STATEMENT_BODY_START_KW), multispace0),
                     ),
                     many0(delimited(multispace0, WhenMatch::parse, multispace0)),
@@ -763,7 +757,7 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_skill_impl(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_skill_impl(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "trait-impl",
             terminated(
@@ -772,7 +766,7 @@ impl<'a> PStmt<'a> {
                     context(
                         "type-identifier",
                         terminated(
-                            parse_identifier,
+                            spanned(parse_identifier),
                             (multispace0, tag(SKILL_IMPL_KW), multispace0),
                         ),
                     ),
@@ -780,7 +774,7 @@ impl<'a> PStmt<'a> {
                         "skills",
                         separated_list1(
                             (multispace0, tag(SKILL_RESTRICTION_SEP_KW), multispace0),
-                            parse_identifier,
+                            spanned(parse_identifier),
                         ),
                     ),
                     context(
@@ -803,7 +797,7 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_skill_decl(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_skill_decl(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "trait-decl",
             delimited(
@@ -811,12 +805,12 @@ impl<'a> PStmt<'a> {
                 (
                     terminated(
                         (
-                            parse_identifier,
+                            spanned(parse_identifier),
                             opt(preceded(
                                 (multispace0, tag(SKILL_RESTRICTION_KW)),
                                 separated_list0(
                                     (multispace0, tag(SKILL_RESTRICTION_SEP_KW), multispace0),
-                                    delimited(multispace0, parse_identifier, multispace0),
+                                    delimited(multispace0, spanned(parse_identifier), multispace0),
                                 ),
                             ))
                             .map(|x| x.unwrap_or_default()),

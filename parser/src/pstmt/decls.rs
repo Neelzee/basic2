@@ -5,7 +5,7 @@ use crate::pstmt::{
         TraitDecl, TupleUnpacking, TypeAlias, VariableDeclaration, VariableDeclarationAssignment,
     },
 };
-use common::types::Type;
+use common::{spanned::Spanned, types::Type};
 use std::collections::HashMap;
 
 pub mod variants;
@@ -96,24 +96,24 @@ impl<'a> Decl<'a> {
     }
 
     pub fn new_struct(
-        identifier: &'a str,
-        generics: Vec<(&'a str, Vec<&'a str>)>,
-        fields: HashMap<&'a str, Type<'a>>,
+        identifier: Spanned<&'a str>,
+        generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+        fields: HashMap<Spanned<&'a str>, Spanned<Type<'a>>>,
     ) -> Self {
-        Self::StructDecl(StructDeclaration::new(identifier, generics, fields))
+        Self::StructDecl(StructDeclaration { identifier, generics, fields })
     }
 
     pub fn new_type(
-        identifier: &'a str,
-        generics: Vec<(&'a str, Vec<&'a str>)>,
-        b2_type: Type<'a>,
+        identifier: Spanned<&'a str>,
+        generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+        b2_type: Spanned<Type<'a>>,
     ) -> Self {
-        Self::TypeDecl(TypeAlias::new(identifier, generics, b2_type))
+        Self::TypeDecl(TypeAlias { identifier, generics, b2_type })
     }
 
     pub fn new_trait(
-        identifier: &'a str,
-        restrictions: Vec<&'a str>,
+        identifier: Spanned<&'a str>,
+        restrictions: Vec<Spanned<&'a str>>,
         decls: Vec<FunDeclComps<'a>>,
         impls: Vec<FunImplComps<'a>>,
     ) -> Self {
@@ -121,16 +121,11 @@ impl<'a> Decl<'a> {
     }
 
     pub fn new_fn(
-        identifier: &'a str,
-        parameters: Vec<Type<'a>>,
-        generics: Vec<(&'a str, Vec<&'a str>)>,
-        return_type: Option<Type<'a>>,
+        identifier: Spanned<&'a str>,
+        parameters: Vec<Spanned<Type<'a>>>,
+        generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+        return_type: Option<Spanned<Type<'a>>>,
     ) -> Self {
-        Self::FnDecl(FunctionDeclaration::new(
-            identifier,
-            parameters,
-            generics,
-            return_type,
-        ))
+        Self::FnDecl(FunctionDeclaration { identifier, parameters, generics, return_type })
     }
 }

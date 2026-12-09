@@ -1,3 +1,5 @@
+use crate::spanned::Spanned;
+
 mod impls;
 mod parser;
 
@@ -17,8 +19,8 @@ pub enum MonoType<'a> {
     Bool,
     SelfType,
     /// Can be a Type alias, a generic, and a struct
-    TypeVar(&'a str),
-    TypeVarGen(&'a str, Vec<&'a str>),
+    TypeVar(Spanned<&'a str>),
+    TypeVarGen(Spanned<&'a str>, Vec<Spanned<&'a str>>),
     /// # Example
     ///
     /// ```b2
@@ -31,13 +33,13 @@ pub enum MonoType<'a> {
     /// IMPL ConstOne()
     ///   RETURN Num.One;
     /// ```
-    EnumVariant(&'a str, &'a str),
-    StructType(&'a str),
+    EnumVariant(Spanned<&'a str>, Spanned<&'a str>),
+    StructType(Spanned<&'a str>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum PolyType<T> {
-    Tuple { fst: Box<T>, snd: Box<T> },
-    List(Box<T>),
-    FnType { input: Box<T>, output: Box<T> },
+    Tuple { fst: Box<Spanned<T>>, snd: Box<Spanned<T>> },
+    List(Box<Spanned<T>>),
+    FnType { input: Box<Spanned<T>>, output: Box<Spanned<T>> },
 }

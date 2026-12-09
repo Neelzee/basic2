@@ -355,6 +355,7 @@ dependencies = [
 name = "typechecker"
 version = "0.1.0"
 dependencies = [
+ "common",
  "parser",
 ]
 

@@ -1,12 +1,10 @@
 use crate::{
-    pexpr::PExpr,
-    pstmt::PStmt,
-    utils::{B2PResult, Span},
+    pexpr::PExpr, pstmt::PStmt, utils::{B2PError, B2PResult, Input},
 };
-use common::consts::pstms::{
+use common::{consts::pstms::{
     ASSIGNMENT_KW, MULTI_LINE_COMMENT_END, MULTI_LINE_COMMENT_START, SINGLE_LINE_COMMENT,
     SINGLE_LINE_COMMENT_END, UNUSED_IDENTIFIER,
-};
+}, spanned::{Span, Spanned}};
 use nom::{
     Parser,
     branch::{alt, permutation},
@@ -18,7 +16,7 @@ use nom::{
     sequence::{delimited, pair, preceded, terminated},
 };
 
-pub fn parse_identifier<'a>(input: Span<'a>) -> B2PResult<'a, &'a str> {
+pub fn parse_identifier<'a>(input: Input<'a>) -> B2PResult<'a, &'a str> {
     context(
         "identifier",
         recognize((
@@ -26,7 +24,7 @@ pub fn parse_identifier<'a>(input: Span<'a>) -> B2PResult<'a, &'a str> {
             many0(alt((alphanumeric1, tag(UNUSED_IDENTIFIER)))),
         )),
     )
-    .map(|s: Span<'a>| -> &'a str { &s })
+    .map(|s: Input<'a>| -> &'a str { &s })
     .parse(input)
 }
 
@@ -63,9 +61,9 @@ pub fn parse_poly_list_with<'a, P>(
     delimiter: &'static str,
     end: &'static str,
     parser: P,
-) -> impl Parser<Span<'a>, Output = Vec<P::Output>, Error = P::Error>
+) -> impl Parser<Input<'a>, Output = Vec<P::Output>, Error = P::Error>
 where
-    P: Parser<Span<'a>>,
+    P: Parser<Input<'a>>,
 {
     terminated(
         preceded(
@@ -79,18 +77,18 @@ where
     )
 }
 
-pub fn parse_parameters<'a>(input: Span<'a>) -> B2PResult<'a, (&'a str, Option<PExpr<'a>>)> {
+pub fn parse_parameters<'a>(input: Input<'a>) -> B2PResult<'a, (Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)> {
     context(
         "parse-parameters",
         pair(
-            context("parse-parameter-identifier", parse_identifier),
+            context("parse-parameter-identifier", spanned(parse_identifier)),
             context(
                 "parse-parameter-optional-default-argument",
                 opt(preceded(
                     space0,
                     preceded(
                         context("parameter-default-argument-assignment", tag(ASSIGNMENT_KW)),
-                        preceded(space0, PExpr::parse_expr),
+                        preceded(space0, spanned(PExpr::parse_expr)),
                     ),
                 )),
             ),
@@ -99,7 +97,7 @@ pub fn parse_parameters<'a>(input: Span<'a>) -> B2PResult<'a, (&'a str, Option<P
     .parse(input)
 }
 
-pub fn parse_comments(input: Span) -> B2PResult<Span> {
+pub fn parse_comments(input: Input) -> B2PResult<Input> {
     context(
         "parse-comments",
         alt((parse_multi_comment, parse_single_comment)),
@@ -107,7 +105,7 @@ pub fn parse_comments(input: Span) -> B2PResult<Span> {
     .parse(input)
 }
 
-pub fn parse_multi_comment(input: Span) -> B2PResult<Span> {
+pub fn parse_multi_comment(input: Input) -> B2PResult<Input> {
     context(
         "parse-multi-comment",
         delimited(
@@ -119,7 +117,7 @@ pub fn parse_multi_comment(input: Span) -> B2PResult<Span> {
     .parse(input)
 }
 
-pub fn parse_single_comment(input: Span) -> B2PResult<Span> {
+pub fn parse_single_comment(input: Input) -> B2PResult<Input> {
     context(
         "parse-single-comment",
         terminated(
@@ -136,7 +134,7 @@ pub fn parse_single_comment(input: Span) -> B2PResult<Span> {
     .parse(input)
 }
 
-pub fn parse_statements(input: Span) -> B2PResult<Vec<PStmt>> {
+pub fn parse_statements(input: Input) -> B2PResult<Vec<PStmt>> {
     context(
         "multi-statement",
         many0(alt((
@@ -148,11 +146,22 @@ pub fn parse_statements(input: Span) -> B2PResult<Vec<PStmt>> {
     .parse(input)
 }
 
-pub fn consume_comments_and_multispace(input: Span) -> B2PResult<()> {
+pub fn consume_comments_and_multispace(input: Input) -> B2PResult<()> {
     context(
         "consume-comments-multiline",
         alt((multispace1, parse_comments)),
     )
     .map(|_| ())
     .parse(input)
+}
+
+pub fn spanned<'a, O>(
+    mut inner: impl Parser<Input<'a>, Output = O, Error = B2PError<'a>>,
+) -> impl FnMut(Input<'a>) -> B2PResult<'a, Spanned<O>> {
+    move |input| {
+        let start = input.location_offset();
+        let (rest, node) = inner.parse(input)?;
+        let end = rest.location_offset();
+        Ok((rest, Spanned { node, span: Span { start, end } }))
+    }
 }

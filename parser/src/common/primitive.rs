@@ -1,4 +1,4 @@
-use crate::utils::{B2PResult, Span};
+use crate::utils::{B2PResult, Input};
 use common::{
     AsB2Type, ToB2,
     consts::pexprs::{FLOAT_DOT_KW, FLOAT_KW, STRING_CHAR, STRING_KW},
@@ -25,7 +25,7 @@ pub enum Primitive<'a> {
 }
 
 impl<'a> Primitive<'a> {
-    pub fn parse_primitive(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_primitive(input: Input<'a>) -> B2PResult<'a, Self> {
         alt((
             Self::parse_str,
             Self::parse_float,
@@ -35,7 +35,7 @@ impl<'a> Primitive<'a> {
         .parse(input)
     }
 
-    pub fn parse_bool(input: Span) -> B2PResult<Self> {
+    pub fn parse_bool(input: Input) -> B2PResult<Self> {
         alt((
             tag("TRUE").map(|_| Self::Bool(true)),
             tag("FALSE").map(|_| Self::Bool(false)),
@@ -43,10 +43,10 @@ impl<'a> Primitive<'a> {
         .parse(input)
     }
 
-    pub fn parse_int(input: Span) -> B2PResult<Self> {
+    pub fn parse_int(input: Input) -> B2PResult<Self> {
         let (i, negative) = is_negative.parse(input)?;
         digit1
-            .map(|i: Span| {
+            .map(|i: Input| {
                 Self::Int(
                     i.to_string()
                         .parse::<i32>()
@@ -57,7 +57,7 @@ impl<'a> Primitive<'a> {
             .parse(i)
     }
 
-    pub fn parse_float(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_float(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "primitive-float",
             (
@@ -77,7 +77,7 @@ impl<'a> Primitive<'a> {
         .parse(input)
     }
 
-    pub fn parse_str(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_str(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "string-primitive",
             delimited(
@@ -86,7 +86,7 @@ impl<'a> Primitive<'a> {
                 context("string-end", tag(STRING_KW)),
             ),
         )
-        .map(|s: Span<'a>| Self::Str(&s))
+        .map(|s: Input<'a>| Self::Str(&s))
         .parse(input)
     }
 }
@@ -103,9 +103,9 @@ impl<'a> ToB2 for Primitive<'a> {
     }
 }
 
-fn is_negative(input: Span) -> B2PResult<bool> {
+fn is_negative(input: Input) -> B2PResult<bool> {
     opt(alt((tag("+"), tag("-"))))
-        .map(|o| o.is_some_and(|s: Span| s.to_string() == "-"))
+        .map(|o| o.is_some_and(|s: Input| s.to_string() == "-"))
         .parse(input)
 }
 

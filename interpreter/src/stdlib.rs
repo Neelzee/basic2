@@ -7,12 +7,14 @@ pub const PRINT_IDENT: &'static str = "PRINT";
 pub fn add_stdlib(mut gst: GlobalSymbolTable) -> GlobalSymbolTable {
     gst = gst.insert_fn_decl(
         PRINT_IDENT,
-        FunctionDeclaration::new(
-            PRINT_IDENT,
-            vec![Type::Mono(MonoType::TypeVarGen("T", vec!["SHOWABLE"]))],
-            Vec::new(),
-            None,
-        ),
+        FunctionDeclaration {
+            identifier: PRINT_IDENT.into(),
+            parameters: vec![
+                Type::Mono(MonoType::TypeVarGen("T".into(), vec!["SHOWABLE".into()])).into(),
+            ],
+            generics: Vec::new(),
+            return_type: None,
+        },
     );
     gst
 }

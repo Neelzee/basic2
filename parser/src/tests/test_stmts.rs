@@ -13,11 +13,11 @@ use crate::{
         impls::Impl,
         when_match::WhenMatch,
     },
-    utils::{Span, convert_error},
+    utils::{Input, convert_error},
 };
 use common::types::{MonoType, PolyType, Type};
 use p_macros::{
-    b2, create_return_type, hashmap, lbop, leel, lfin, lfne, lg, lprt, ltype, lv, lvda, lvdar, rt,
+    b2, create_return_type, hashmap, lbop, leel, lfin, lfne, lg, lprt, ltype, lv, lvda, lvdar, lyv, rt,
 };
 use rstest::rstest;
 use std::collections::HashMap;
@@ -25,20 +25,20 @@ use std::collections::HashMap;
 #[rstest]
 fn test_variable_declaration() {
     let input = r##"LET FOO: NIL;"##;
-    let input = Span::new(input);
+    let input = Input::new(input);
     let result = PStmt::parse_variable_declaration(input);
     assert!(
         result.is_ok(),
         "{}",
         convert_error(input, result.unwrap_err())
     );
-    assert_eq!(result.unwrap().1, PStmt::new_var_decl("FOO", ltype!(NIL),));
+    assert_eq!(result.unwrap().1, PStmt::new_var_decl("FOO".into(), ltype!(NIL).into(),));
 }
 
 #[rstest]
 fn test_variable_declaration_fails_with_missing_end_stmt_kw() {
     let input = r##"LET FOO"##;
-    let result = PStmt::parse_variable_declaration(Span::new(input));
+    let result = PStmt::parse_variable_declaration(Input::new(input));
     assert!(result.is_err(), "{result:?}");
 }
 
@@ -64,7 +64,7 @@ fn test_variable_declaration_fails_with_missing_end_stmt_kw() {
     );)
 )]
 fn test_variable_declaration_assignment(#[case] input: &str, #[case] expected: PStmt) {
-    let result = PStmt::parse_variable_declaration_assignment(Span::new(input));
+    let result = PStmt::parse_variable_declaration_assignment(Input::new(input));
     assert!(result.is_ok(), "{result:?}");
     assert_eq!(result.unwrap().1, expected);
 }
@@ -72,14 +72,14 @@ fn test_variable_declaration_assignment(#[case] input: &str, #[case] expected: P
 #[rstest]
 fn test_variable_declaration_assignment_fails_with_missing_end_stmt_kw() {
     let input = r##"LET FOO = "BAR""##;
-    let result = PStmt::parse_variable_declaration_assignment(Span::new(input));
+    let result = PStmt::parse_variable_declaration_assignment(Input::new(input));
     assert!(result.is_err(), "{result:?}");
 }
 
 #[rstest]
 fn test_variable_declaration_assignment_consumes_end_stmt_kw() {
     let input = r##"LET FOO = "BAR";"##;
-    let result = PStmt::parse_variable_declaration_assignment(Span::new(input));
+    let result = PStmt::parse_variable_declaration_assignment(Input::new(input));
     assert!(result.is_ok(), "{result:?}");
     assert_ne!(result.unwrap().0.to_string(), ";");
 }
@@ -88,8 +88,8 @@ fn test_variable_declaration_assignment_consumes_end_stmt_kw() {
 #[case(
     r##"FOO = "BAR";"##,
     PStmt::VariableReassignment {
-        ident: "FOO",
-        new_value: PExpr::Literal(Primitive::Str("BAR")),
+        ident: "FOO".into(),
+        new_value: PExpr::Literal(Primitive::Str("BAR")).into(),
         reassignment: None
     }
 )]
@@ -98,13 +98,13 @@ fn test_variable_declaration_assignment_consumes_end_stmt_kw() {
     hello += ", World!";
     "##,
     PStmt::VariableReassignment {
-        ident: "hello",
-        new_value: PExpr::Literal(Primitive::Str(", World!")),
-        reassignment: Some(BinOp::Add),
+        ident: "hello".into(),
+        new_value: PExpr::Literal(Primitive::Str(", World!")).into(),
+        reassignment: Some(BinOp::Add.into()),
     }
 )]
 fn test_variable_reassignment(#[case] input: &str, #[case] expected: PStmt) {
-    let result = PStmt::parse_variable_reassignment(Span::new(input));
+    let result = PStmt::parse_variable_reassignment(Input::new(input));
     assert!(result.is_ok(), "{:?}", result.unwrap_err());
     assert_eq!(result.unwrap().1, expected);
 }
@@ -112,14 +112,14 @@ fn test_variable_reassignment(#[case] input: &str, #[case] expected: PStmt) {
 #[rstest]
 fn test_variable_reassignment_addition() {
     let input = r##"FOO += "BAR";"##;
-    let result = PStmt::parse_variable_reassignment(Span::new(input));
+    let result = PStmt::parse_variable_reassignment(Input::new(input));
     assert!(result.is_ok(), "{result:?}");
     assert_eq!(
         result.unwrap().1,
         PStmt::VariableReassignment {
-            ident: "FOO",
-            new_value: PExpr::Literal(Primitive::Str("BAR")),
-            reassignment: Some(BinOp::Add)
+            ident: "FOO".into(),
+            new_value: PExpr::Literal(Primitive::Str("BAR")).into(),
+            reassignment: Some(BinOp::Add.into())
         }
     );
 }
@@ -127,7 +127,7 @@ fn test_variable_reassignment_addition() {
 #[rstest]
 fn test_variable_reassignment_fails_with_missing_end_stmt_kw() {
     let input = r##"FOO = "BAR""##;
-    let result = PStmt::parse_variable_reassignment(Span::new(input));
+    let result = PStmt::parse_variable_reassignment(Input::new(input));
     assert!(result.is_err(), "{result:?}");
 }
 
@@ -137,14 +137,14 @@ fn test_variable_reassignment_fails_with_missing_end_stmt_kw() {
         IF TRUE THEN
         FI
     "##,
-    PStmt::If { condition: PExpr::Literal(Primitive::Bool(true)), body: Vec::new() }
+    PStmt::If { condition: PExpr::Literal(Primitive::Bool(true)).into(), body: Vec::new() }
 )]
 #[case(
     r##"
         IF FALSE THEN
         FI
     "##,
-    PStmt::If { condition: PExpr::Literal(Primitive::Bool(false)), body: Vec::new() }
+    PStmt::If { condition: PExpr::Literal(Primitive::Bool(false)).into(), body: Vec::new() }
 )]
 #[case(
     r##"
@@ -153,7 +153,7 @@ fn test_variable_reassignment_fails_with_missing_end_stmt_kw() {
         FI
     "##,
     PStmt::If {
-        condition: PExpr::Literal(Primitive::Bool(true)),
+        condition: PExpr::Literal(Primitive::Bool(true)).into(),
         body: vec![
             b2!(LET FOO = "BAR";)
         ]
@@ -169,11 +169,11 @@ fn test_variable_reassignment_fails_with_missing_end_stmt_kw() {
         FI
     "##,
     PStmt::If {
-        condition: PExpr::Literal(Primitive::Bool(true)),
+        condition: PExpr::Literal(Primitive::Bool(true)).into(),
         body: vec![
             b2!(LET FOO = "BAR";),
             PStmt::If {
-                condition: PExpr::Literal(Primitive::Bool(true)),
+                condition: PExpr::Literal(Primitive::Bool(true)).into(),
                 body: vec![
                     b2!(LET BAR = "FOO";),
                 ]
@@ -182,7 +182,7 @@ fn test_variable_reassignment_fails_with_missing_end_stmt_kw() {
     }
 )]
 fn test_parse_if(#[case] input: &str, #[case] expected: PStmt) {
-    let result = PStmt::parse_if_statement(Span::new(input));
+    let result = PStmt::parse_if_statement(Input::new(input));
     assert!(result.is_ok(), "{result:?}");
     assert_eq!(result.unwrap().1, expected);
 }
@@ -193,14 +193,14 @@ fn test_parse_if(#[case] input: &str, #[case] expected: PStmt) {
         WHILE TRUE DO
         END
     "##,
-    PStmt::While { condition: PExpr::Literal(Primitive::Bool(true)), body: Vec::new() }
+    PStmt::While { condition: PExpr::Literal(Primitive::Bool(true)).into(), body: Vec::new() }
 )]
 #[case(
     r##"
         WHILE FALSE DO
         END
     "##,
-    PStmt::While { condition: PExpr::Literal(Primitive::Bool(false)), body: Vec::new() }
+    PStmt::While { condition: PExpr::Literal(Primitive::Bool(false)).into(), body: Vec::new() }
 )]
 #[case(
     r##"
@@ -209,7 +209,7 @@ fn test_parse_if(#[case] input: &str, #[case] expected: PStmt) {
         END
     "##,
     PStmt::While {
-        condition: PExpr::Literal(Primitive::Bool(true)),
+        condition: PExpr::Literal(Primitive::Bool(true)).into(),
         body: vec![
             b2!(LET FOO = "BAR";)
         ]
@@ -223,11 +223,11 @@ fn test_parse_if(#[case] input: &str, #[case] expected: PStmt) {
     END
     "##,
     PStmt::While {
-        condition: PExpr::Group(Box::new(PExpr::Literal(Primitive::Bool(true)))),
+        condition: PExpr::Group(Box::new(PExpr::Literal(Primitive::Bool(true)).into())).into(),
         body: vec![
             PStmt::FunctionInvocation {
-                ident: "PRINT",
-                arguments: vec![PExpr::Literal(Primitive::Str("Hello!"))]
+                ident: "PRINT".into(),
+                arguments: vec![PExpr::Literal(Primitive::Str("Hello!")).into()]
             },
             PStmt::Break,
         ]
@@ -238,12 +238,12 @@ fn test_parse_if(#[case] input: &str, #[case] expected: PStmt) {
         END
     "##,
     PStmt::While {
-        condition: lg!(lbop!(lg!(lbop!(lv!("p"), BinOp::Mul, lv!("p"))), BinOp::Leq, lv!("n"))),
+        condition: lg!(lbop!(lg!(lbop!(lv!("p"), BinOp::Mul, lv!("p"))), BinOp::Leq, lv!("n"))).into(),
         body: Vec::new(),
     }
 )]
 fn test_parse_while(#[case] input: &str, #[case] expected: PStmt) {
-    let result = PStmt::parse_while_statement(Span::new(input));
+    let result = PStmt::parse_while_statement(Input::new(input));
     assert!(result.is_ok(), "{result:?}");
     assert_eq!(result.unwrap().1, expected);
 }
@@ -275,7 +275,7 @@ fn test_parse_while(#[case] input: &str, #[case] expected: PStmt) {
     b2!(DECL map(ltype!([INT]), ltype!(INT => INT)) : ltype!([INT]);)
 )]
 fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt) {
-    let input = Span::new(input);
+    let input = Input::new(input);
     let result = PStmt::parse_function_declaration(input);
     assert!(
         result.is_ok(),
@@ -289,13 +289,13 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
 #[case(
     r##"IMPL f() DOES END
     "##,
-    PStmt::Impl(Impl::new_fn("f", Vec::new(), Vec::new(),))
+    PStmt::Impl(Impl::new_fn("f".into(), Vec::new(), Vec::new(),))
 )]
 #[case(
     r##"IMPL f() DOES
         END
     "##,
-    PStmt::Impl(Impl::new_fn("f", Vec::new(), Vec::new(),))
+    PStmt::Impl(Impl::new_fn("f".into(), Vec::new(), Vec::new(),))
 )]
 #[case(
     r##"IMPL foo() DOES
@@ -303,7 +303,7 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
         END
     "##,
     PStmt::Impl(Impl::new_fn(
-        "foo",
+        "foo".into(),
         Vec::new(),
         vec![b2!(LET BAR = 0;)],
     ))
@@ -313,8 +313,8 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
         END
     "##,
     PStmt::Impl(Impl::new_fn(
-        "bar",
-        vec![("a", None), ("b", None), ("c", None)],
+        "bar".into(),
+        vec![("a".into(), None), ("b".into(), None), ("c".into(), None)],
         Vec::new(),
     ))
 )]
@@ -324,8 +324,8 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
         END
     "##,
     PStmt::Impl(Impl::new_fn(
-        "foobar",
-        vec![("a", Some("FOO".into()))],
+        "foobar".into(),
+        vec![("a".into(), Some(PExpr::Literal(Primitive::Str("FOO")).into()))],
         vec![b2!(LET BAR = 0;)],
     ))
 )]
@@ -335,35 +335,35 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
     END
     "##,
     PStmt::Impl(Impl::new_fn(
-        "Person",
+        "Person".into(),
         vec![
-            ("firstName", None),
-            ("lastName", None),
-            ("age", None),
-            ("city", None),
-            ("postcode", None),
-            ("street", None),
+            ("firstName".into(), None),
+            ("lastName".into(), None),
+            ("age".into(), None),
+            ("city".into(), None),
+            ("postcode".into(), None),
+            ("street".into(), None),
         ],
         vec![PStmt::Return {
             value: Some(PExpr::Tuple(
-                Box::new(PExpr::Variable("firstName")),
+                Box::new(PExpr::Variable("firstName").into()),
                 Box::new(PExpr::Tuple(
-                    Box::new(PExpr::Variable("lastName")),
+                    Box::new(PExpr::Variable("lastName").into()),
                     Box::new(PExpr::Tuple(
-                        Box::new(PExpr::Variable("age")),
+                        Box::new(PExpr::Variable("age").into()),
                         Box::new(PExpr::Tuple(
-                            Box::new(PExpr::Variable("city")),
+                            Box::new(PExpr::Variable("city").into()),
                             Box::new(PExpr::Tuple(
-                                Box::new(PExpr::Variable("postcode")),
+                                Box::new(PExpr::Variable("postcode").into()),
                                 Box::new(PExpr::Tuple(
-                                    Box::new(PExpr::Variable("street")),
-                                    Box::new(PExpr::Literal(Primitive::Int(-1)))
-                                ))
-                            ))
-                        ))
-                    ))
-                ))
-            ))
+                                    Box::new(PExpr::Variable("street").into()),
+                                    Box::new(PExpr::Literal(Primitive::Int(-1)).into())
+                                ).into())
+                            ).into())
+                        ).into())
+                    ).into())
+                ).into())
+            ).into())
         }]
     ))
 )]
@@ -379,11 +379,11 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
             END
         END"##,
     PStmt::Impl(Impl::new_fn(
-        "map", 
-        vec![("xs", None), ("f", None)],
+        "map".into(), 
+        vec![("xs".into(), None), ("f".into(), None)],
         vec![
             PStmt::WhenStatement {
-                ident: "xs",
+                ident: "xs".into(),
                 branches: vec![
                     (
                         WhenMatch::EmptyList { condition: None },
@@ -392,10 +392,10 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
                     (
                         WhenMatch::VariadicList {
                             idents: vec!["y"],
-                            remainder: Some("ys"),
+                            remainder: Some("ys".into()),
                             condition: None
                         },
-                        vec![rt!(lfne!("ADD", lfne!("f", lv!("y")), lfne!("map", lv!("ys"), lv!("f"))))]
+                        vec![rt!(lfne!("ADD".into(), lfne!("f".into(), lv!("y")), lfne!("map".into(), lv!("ys"), lv!("f"))))]
                     )
                 ]
             }
@@ -403,7 +403,7 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
     ))
 )]
 fn test_parse_function_implementation(#[case] input: &str, #[case] expected: PStmt) {
-    let input = Span::new(input);
+    let input = Input::new(input);
     let result = PStmt::parse_function_implementation(input);
     assert!(
         result.is_ok(),
@@ -425,7 +425,7 @@ fn test_parse_function_implementation(#[case] input: &str, #[case] expected: PSt
     END
     "##,
     PStmt::Impl(Impl::new_fn(
-        "FOOBAR",
+        "FOOBAR".into(),
         Vec::new(),
         vec![
             b2!(LET BAR = 0;),
@@ -449,7 +449,7 @@ fn test_parse_function_implementation(#[case] input: &str, #[case] expected: PSt
     FI
     "##,
     PStmt::If {
-        condition: PExpr::Literal(Primitive::Bool(true)),
+        condition: PExpr::Literal(Primitive::Bool(true)).into(),
         body: vec![
             b2!(LET BAR = 0;),
             b2!(LET BAR = 0;),
@@ -467,7 +467,7 @@ fn test_parse_function_implementation(#[case] input: &str, #[case] expected: PSt
     PStmt::Block { body: Vec::new() }
 )]
 fn test_parse_multiline_statements(#[case] input: &str, #[case] expected: PStmt) {
-    let input = Span::new(input);
+    let input = Input::new(input);
     let result = PStmt::parse_statement(input);
     assert!(
         result.is_ok(),
@@ -505,10 +505,10 @@ fn test_parse_multiline_statements(#[case] input: &str, #[case] expected: PStmt)
         LET FOO: NIL;
     END
     "##,
-    PStmt::Block { body: vec![b2!(LET FOO: NIL;)] }
+    PStmt::Block { body: vec![b2!(LET FOO: NIL;).into()] }
 )]
 fn test_parse_block_statements(#[case] input: &str, #[case] expected: PStmt) {
-    let input = Span::new(input);
+    let input = Input::new(input);
     let result = PStmt::parse_block_statement(input);
     assert!(
         result.is_ok(),
@@ -522,20 +522,20 @@ fn test_parse_block_statements(#[case] input: &str, #[case] expected: PStmt) {
 #[case(
     r##"INVOKE PRINT("HELLO");"##,
     PStmt::FunctionInvocation {
-        ident: "PRINT",
-        arguments: vec![PExpr::Literal(Primitive::Str("HELLO"))],
+        ident: "PRINT".into(),
+        arguments: vec![PExpr::Literal(Primitive::Str("HELLO")).into()],
     }
 )]
 #[case(
     r##"INVOKE PRINT("Before: " + global);"##,
     PStmt::FunctionInvocation {
-        ident: "PRINT",
+        ident: "PRINT".into(),
         arguments: vec![
             PExpr::Op(Box::new(B2Op::binary(
                 PExpr::Literal(Primitive::Str("Before: ")),
                 BinOp::Add,
                 PExpr::Variable("global")
-            ).into()))
+            ).into())).into()
         ],
     }
 )]
@@ -544,7 +544,7 @@ fn test_parse_block_statements(#[case] input: &str, #[case] expected: PStmt) {
     lprt!("foo is empty")
 )]
 fn test_parse_function_invocation(#[case] input: &str, #[case] expected: PStmt) {
-    let input = Span::new(input);
+    let input = Input::new(input);
     let result = PStmt::parse_function_invocation(input);
     assert!(
         result.is_ok(),
@@ -569,10 +569,10 @@ fn test_parse_function_invocation(#[case] input: &str, #[case] expected: PStmt) 
 )]
 #[case(
     r##"ALIAS Foo[T] = (INT, (INT, T));"##,
-    PStmt::Decl(Decl::TypeDecl(TypeAlias::new("Foo", vec![("T", Vec::new())], ltype!((INT, ltype!((INT, "T".into())))))))
+    PStmt::Decl(Decl::TypeDecl(TypeAlias::new("Foo".into(), vec![(common::spanned::Spanned::empty("T"), Vec::new())], ltype!((INT, ltype!((INT, lyv!("T"))))).into())))
 )]
 fn test_parse_type_alias(#[case] input: &str, #[case] expected: PStmt) {
-    let input = Span::new(input);
+    let input = Input::new(input);
     let result = PStmt::parse_type_alias(input);
     assert!(
         result.is_ok(),
@@ -591,7 +591,7 @@ fn test_parse_type_alias(#[case] input: &str, #[case] expected: PStmt) {
 #[case::import(r##"USE Foobar"##)]
 #[case::function_invocation(r##"INVOKE Foo()"##)]
 fn test_parse_stmts_fail_with_missing_end_stmt_kw(#[case] input: &str) {
-    let input = Span::new(input);
+    let input = Input::new(input);
     let result = PStmt::parse_statement(input);
     assert!(
         result.is_err(),
@@ -604,7 +604,7 @@ fn test_parse_stmts_fail_with_missing_end_stmt_kw(#[case] input: &str) {
 #[test]
 fn test_return_with_nested_index() {
     const INPUT: &str = r##"RETURN p[1][1][0];"##;
-    let input = Span::new(INPUT);
+    let input = Input::new(INPUT);
     let expected = PStmt::Return {
         value: Some(PExpr::Op(Box::new(
             B2Op::postfix(
@@ -624,7 +624,7 @@ fn test_return_with_nested_index() {
                 Postfix::Index(PExpr::Literal(Primitive::Int(0))),
             )
             .into(),
-        ))),
+        )).into()),
     };
     let result = PStmt::parse_return(input);
     assert!(
@@ -640,10 +640,10 @@ fn test_function_impl_get_age() {
     const INPUT: &str = r##"IMPL getAge(p) DOES
                 RETURN p[1][1][0];
             END"##;
-    let input = Span::new(INPUT);
+    let input = Input::new(INPUT);
     let expected = PStmt::Impl(Impl::new_fn(
-        "getAge",
-        vec![("p", None)],
+        "getAge".into(),
+        vec![("p".into(), None)],
         vec![PStmt::Return {
             value: Some(PExpr::Op(Box::new(
                 B2Op::postfix(
@@ -663,7 +663,7 @@ fn test_function_impl_get_age() {
                     Postfix::Index(PExpr::Literal(Primitive::Int(0))),
                 )
                 .into(),
-            ))),
+            )).into()),
         }],
     ));
     let result = PStmt::parse_function_implementation(input);
@@ -678,7 +678,7 @@ fn test_function_impl_get_age() {
 #[test]
 fn test_function_unpacking() {
     const INPUT: &str = r##"LET (firstName, lastName, age, city, postCode, street) >< p;"##;
-    let input = Span::new(INPUT);
+    let input = Input::new(INPUT);
     let expected = b2!(LET (firstName, lastName, age, city, postCode, street) >< p;);
     let result = PStmt::parse_tuple_unpacking(input);
     assert!(
@@ -694,10 +694,10 @@ fn test_for_loop() {
     const INPUT: &str = r##"FOR (LET i = 2; i <= (n + 1); i = i + 1;) THEN
             END
         "##;
-    let input = Span::new(INPUT);
+    let input = Input::new(INPUT);
     let expected = PStmt::For {
         start_stmt: lvdar!("i", 2),
-        condition: lbop!(lv!("i"), BinOp::Leq, lg!(lbop!(lv!("n"), BinOp::Add, 1))),
+        condition: lbop!(lv!("i"), BinOp::Leq, lg!(lbop!(lv!("n"), BinOp::Add, 1))).into(),
         incrementer: lvdar!("i", lbop!(lv!("i"), BinOp::Add, 1)),
         body: Vec::new(),
     };
@@ -713,7 +713,7 @@ fn test_for_loop() {
 #[test]
 fn test_variable_declaration_assignment_with_type() {
     const INPUT: &str = r##"LET result: STR = "";"##;
-    let input = Span::new(INPUT);
+    let input = Input::new(INPUT);
     let expected = b2!(LET result: ltype!(STR), "";);
     let result = PStmt::parse_variable_declaration_assignment(input);
     assert!(
@@ -726,12 +726,12 @@ fn test_variable_declaration_assignment_with_type() {
 
 #[test]
 fn test_list_reasignment() {
-    let input = Span::new(r##"prime[i] = FALSE;"##);
+    let input = Input::new(r##"prime[i] = FALSE;"##);
     let expected = PStmt::ListReassignment {
-        indexee: lv!("prime"),
-        index: lv!("i"),
+        indexee: lv!("prime").into(),
+        index: lv!("i").into(),
         reassignment: None,
-        new_value: false.into(),
+        new_value: PExpr::bool(false).into(),
     };
     let result = PStmt::parse_list_reassignment(input);
     assert!(
@@ -744,12 +744,12 @@ fn test_list_reasignment() {
 
 #[test]
 fn test_list_unpacking() {
-    let input = Span::new(r##"LET [a, b, ...cd] >< list;"##);
-    let expected = PStmt::Decl(Decl::LstUnpk(ListUnpacking::new(
-        vec!["a", "b"],
-        Some("cd"),
-        lv!("list"),
-    )));
+    let input = Input::new(r##"LET [a, b, ...cd] >< list;"##);
+    let expected = PStmt::Decl(Decl::LstUnpk(ListUnpacking {
+        identifiers: vec!["a".into(), "b".into()],
+        remainder: Some("cd".into()),
+        value: lv!("list").into(),
+    }));
     let result = PStmt::parse_list_unpacking(input);
     assert!(
         result.is_ok(),
@@ -761,11 +761,11 @@ fn test_list_unpacking() {
 
 #[test]
 fn test_struct_unpacking() {
-    let input = Span::new(r##"LET [::a, ::b] >< struct;"##);
-    let expected = PStmt::Decl(Decl::StrUnpk(StructUnpacking::new(
-        vec![(None, "a"), (None, "b")],
-        lv!(struct),
-    )));
+    let input = Input::new(r##"LET [::a, ::b] >< struct;"##);
+    let expected = PStmt::Decl(Decl::StrUnpk(StructUnpacking {
+        identifiers: vec![(None, "a".into()), (None, "b".into())],
+        value: lv!(struct).into(),
+    }));
     let result = PStmt::parse_struct_unpacking(input);
     assert!(
         result.is_ok(),
@@ -777,7 +777,7 @@ fn test_struct_unpacking() {
 
 #[test]
 fn test_when_branch_empty_list() {
-    let input = Span::new(
+    let input = Input::new(
         r##"[] FOLLOWS
                         INVOKE PRINT("foo is empty");
                     END
@@ -798,7 +798,7 @@ fn test_when_branch_empty_list() {
 
 #[test]
 fn test_when_stmt() {
-    let input = Span::new(
+    let input = Input::new(
         r##"WHEN foo THEN
                         [] FOLLOWS
                             INVOKE PRINT("foo is empty");
@@ -821,7 +821,7 @@ fn test_when_stmt() {
                 "##,
     );
     let expected = PStmt::WhenStatement {
-        ident: "foo",
+        ident: "foo".into(),
         branches: vec![
             (
                 WhenMatch::EmptyList { condition: None },
@@ -835,13 +835,13 @@ fn test_when_stmt() {
                 vec![lprt!(lbop!(
                     "foo is a singleton with ",
                     BinOp::Add,
-                    lfne!("SHOW", lv!("x"))
+                    lfne!("SHOW".into(), lv!("x"))
                 ))],
             ),
             (
                 WhenMatch::CatchAll {
                     ident: "_",
-                    condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y"))),
+                    condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y")).into()),
                 },
                 vec![lprt!("foo")],
             ),
@@ -855,7 +855,7 @@ fn test_when_stmt() {
             (
                 WhenMatch::VariadicList {
                     idents: vec!["x", "y"],
-                    remainder: Some("xs"),
+                    remainder: Some("xs".into()),
                     condition: None,
                 },
                 vec![lprt!((""))],
@@ -863,8 +863,8 @@ fn test_when_stmt() {
             (
                 WhenMatch::VariadicList {
                     idents: vec!["x", "y"],
-                    remainder: Some("xs"),
-                    condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y"))),
+                    remainder: Some("xs".into()),
+                    condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y")).into()),
                 },
                 vec![],
             ),
@@ -881,7 +881,7 @@ fn test_when_stmt() {
 
 #[test]
 fn test_variadic_list_branch() {
-    let input = Span::new(
+    let input = Input::new(
         r##"[x, y, ...xs] AND x == y FOLLOWS
                         INVOKE PRINT("");
                     END
@@ -890,8 +890,8 @@ fn test_variadic_list_branch() {
     let expected = (
         WhenMatch::VariadicList {
             idents: vec!["x", "y"],
-            remainder: Some("xs"),
-            condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y"))),
+            remainder: Some("xs".into()),
+            condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y")).into()),
         },
         vec![lprt!("")],
     );
@@ -926,7 +926,7 @@ fn test_variadic_list_branch() {
         vec![lprt!(lbop!(
             "foo is a singleton with ",
             BinOp::Add,
-            lfne!("SHOW", lv!("x"))
+            lfne!("SHOW".into(), lv!("x"))
         ))],
     )
 )]
@@ -936,8 +936,8 @@ fn test_variadic_list_branch() {
     (
         WhenMatch::VariadicList {
             idents: vec!["x", "y"],
-            remainder: Some("xs"),
-            condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y"))),
+            remainder: Some("xs".into()),
+            condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y")).into()),
         },
         vec![],
     )
@@ -949,7 +949,7 @@ fn test_variadic_list_branch() {
     (
         WhenMatch::VariadicList {
             idents: vec!["x", "y"],
-            remainder: Some("xs"),
+            remainder: Some("xs".into()),
             condition: None,
         },
         vec![lprt!((""))],
@@ -974,7 +974,7 @@ fn test_variadic_list_branch() {
     (
         WhenMatch::CatchAll {
             ident: "_",
-            condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y"))),
+            condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y")).into()),
         },
         vec![lprt!("")],
     ),
@@ -985,13 +985,13 @@ fn test_variadic_list_branch() {
     (
         WhenMatch::CatchAll {
             ident: "_",
-            condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y"))),
+            condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y")).into()),
         },
         vec![],
     ),
 )]
 fn test_parse_list_branch(#[case] input: &str, #[case] expected: (WhenMatch, Vec<PStmt>)) {
-    let input = Span::new(input);
+    let input = Input::new(input);
     let result = WhenMatch::parse(input);
     assert!(
         result.is_ok(),
@@ -1003,7 +1003,7 @@ fn test_parse_list_branch(#[case] input: &str, #[case] expected: (WhenMatch, Vec
 
 #[rstest]
 fn test_when_statement_example() {
-    let input = Span::new(
+    let input = Input::new(
         r##"WHEN foo THEN
             [] FOLLOWS
                 INVOKE PRINT("foo is empty");
@@ -1030,7 +1030,7 @@ fn test_when_statement_example() {
 
 #[test]
 fn test_parse_enum() {
-    let input = Span::new(
+    let input = Input::new(
         r##"ENUMS Days
                     Monday;
                     Tuesday;
@@ -1052,7 +1052,7 @@ fn test_parse_enum() {
 
 #[test]
 fn test_parse_enum_with_types() {
-    let input = Span::new(
+    let input = Input::new(
         r##"ENUMS Days
                     Monday(INT);
                     Tuesday;
@@ -1074,7 +1074,7 @@ fn test_parse_enum_with_types() {
 
 #[test]
 fn test_parse_enum_with_generics() {
-    let input = Span::new(
+    let input = Input::new(
         r##"ENUMS Days[T]
                     Monday(T);
                     Tuesday;
@@ -1096,7 +1096,7 @@ fn test_parse_enum_with_generics() {
 
 #[test]
 fn test_parse_struct_with_generics() {
-    let input = Span::new(
+    let input = Input::new(
         r##"STRUCTURE Days[T] WHERE
                     DECL foo: T;
                 END
@@ -1112,7 +1112,7 @@ fn test_parse_struct_with_generics() {
 
 #[test]
 fn test_recursive_enum() {
-    let input = Span::new(
+    let input = Input::new(
         r##"ENUMS Days
                     Tuesday(IT);
                 END
@@ -1127,9 +1127,9 @@ fn test_recursive_enum() {
     assert_eq!(
         result.unwrap().1,
         PStmt::Decl(Decl::EnumDecl(EnumDeclaration::new(
-            "Days",
+            "Days".into(),
             Vec::new(),
-            vec![("Tuesday", vec![ltype!(IT)])]
+            vec![("Tuesday".into(), vec![ltype!(IT).into()])]
         )))
     )
 }

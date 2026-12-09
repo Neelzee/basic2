@@ -1,14 +1,11 @@
 use crate::{
-    common::{B2Op, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp},
-    utils::{
-        B2PError, B2PResult, Span,
-        helper_parsers::{parse_identifier, parse_poly_list_with},
+    common::{B2Op, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp}, utils::{
+        B2PError, B2PResult, Input, helper_parsers::{parse_identifier, parse_poly_list_with, spanned},
     },
 };
 use anyhow::Result;
 use common::{
-    ToB2,
-    consts::{
+    ToB2, consts::{
         ops::{
             ADD_KW, AND_KW, DIV_KW, EQ_KW, GEQ_KW, GT_KW, LEQ_KW, LT_KW, MOD_KW, MUL_KW, NEQ_KW,
             OR_KW, POW_KW, SUB_KW,
@@ -29,7 +26,7 @@ use common::{
             when::WHEN_STATEMENT_CONDITION_END_KW,
         },
         types::{LIST_DELIMITER, LIST_END, LIST_START, TUPLE_DELIMITER, TUPLE_END, TUPLE_START},
-    },
+    }, spanned::Spanned,
 };
 use nom::{
     Parser,
@@ -49,32 +46,32 @@ pub enum PExpr<'a> {
     #[default]
     Nil,
     Literal(Primitive<'a>),
-    Tuple(Box<Self>, Box<Self>),
-    List(Vec<Self>),
+    Tuple(Box<Spanned<Self>>, Box<Spanned<Self>>),
+    List(Vec<Spanned<Self>>),
     Variable(&'a str),
-    Group(Box<Self>),
+    Group(Box<Spanned<Self>>),
     FunctionCall {
-        ident: &'a str,
-        arguments: Vec<Self>,
+        ident: Spanned<&'a str>,
+        arguments: Vec<Spanned<Self>>,
     },
     Op(Box<B2Op<'a>>),
     Struct {
-        ident: &'a str,
-        field_implementations: HashMap<&'a str, Self>,
+        ident: Spanned<&'a str>,
+        field_implementations: HashMap<Spanned<&'a str>, Spanned<Self>>,
     },
     StructFieldAccessing {
-        ident: &'a str,
-        field: &'a str,
+        ident: Spanned<&'a str>,
+        field: Spanned<&'a str>,
     },
     Enum {
-        ident: &'a str,
-        instance: &'a str,
-        values: Vec<Self>,
+        ident: Spanned<&'a str>,
+        instance: Spanned<&'a str>,
+        values: Vec<Spanned<Self>>,
     },
 }
 
 impl<'a> PExpr<'a> {
-    pub fn parse_expr(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_expr(input: Input<'a>) -> B2PResult<'a, Self> {
         alt((
             Self::parse_enum,
             Self::parse_struct_field_accessing,
@@ -90,7 +87,7 @@ impl<'a> PExpr<'a> {
         .parse(input)
     }
 
-    pub fn parse_precedence(i: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_precedence(i: Input<'a>) -> B2PResult<'a, Self> {
         let expr_parser = alt((
             PExpr::parse_literal,
             PExpr::parse_function_call,
@@ -135,23 +132,23 @@ impl<'a> PExpr<'a> {
         .parse(i)
     }
 
-    pub fn parse_literal(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_literal(input: Input<'a>) -> B2PResult<'a, Self> {
         Primitive::parse_primitive
             .map(|p| Self::Literal(p))
             .parse(input)
     }
 
-    pub fn parse_tuple(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_tuple(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "tuple-expr",
             separated_pair(
                 preceded(
                     permutation((tag(TUPLE_START), multispace0)),
-                    context("tuple-fst-expr", Self::parse_expr),
+                    context("tuple-fst-expr", spanned(Self::parse_expr)),
                 ),
                 permutation((tag(TUPLE_DELIMITER), multispace0)),
                 terminated(
-                    context("tuple-snd-expr", Self::parse_expr),
+                    context("tuple-snd-expr", spanned(Self::parse_expr)),
                     permutation((tag(TUPLE_END), multispace0)),
                 ),
             ),
@@ -160,7 +157,7 @@ impl<'a> PExpr<'a> {
         .parse(input)
     }
 
-    pub fn parse_list(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_list(input: Input<'a>) -> B2PResult<'a, Self> {
         terminated(
             preceded(
                 context("list-start", tag(LIST_START)),
@@ -169,7 +166,7 @@ impl<'a> PExpr<'a> {
                         "list-delimiter",
                         permutation((tag(LIST_DELIMITER), multispace0)),
                     ),
-                    context("list-element", Self::parse_expr),
+                    context("list-element", spanned(Self::parse_expr)),
                 ),
             ),
             context("list-end", permutation((tag(LIST_END), multispace0))),
@@ -178,7 +175,7 @@ impl<'a> PExpr<'a> {
         .parse(input)
     }
 
-    pub fn parse_variable(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_variable(input: Input<'a>) -> B2PResult<'a, Self> {
         match parse_identifier.parse(input)? {
             // TODO: Figure out a better way to not allow keywords as identifiers
             (_, ident)
@@ -197,17 +194,17 @@ impl<'a> PExpr<'a> {
         }
     }
 
-    pub fn parse_group(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_group(input: Input<'a>) -> B2PResult<'a, Self> {
         let (rem, expr) =
-            delimited(tag(GROUP_START), Self::parse_expr, tag(GROUP_END)).parse(input)?;
+            delimited(tag(GROUP_START), spanned(Self::parse_expr), tag(GROUP_END)).parse(input)?;
         Ok((rem, Self::Group(Box::new(expr))))
     }
 
-    pub fn parse_function_call(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_function_call(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "parse-function-call",
             (
-                parse_identifier,
+                spanned(parse_identifier),
                 context(
                     "function-arguments",
                     alt((
@@ -218,11 +215,11 @@ impl<'a> PExpr<'a> {
                             FUNCTION_CALL_START,
                             FUNCTION_CALL_DELIMITER,
                             FUNCTION_CALL_END,
-                            Self::parse_expr,
+                            spanned(Self::parse_expr),
                         ),
                         delimited(
                             tag(FUNCTION_CALL_START).and(multispace0),
-                            Self::parse_expr,
+                            spanned(Self::parse_expr),
                             multispace0.and(tag(FUNCTION_CALL_END)),
                         )
                         .map(|x| vec![x]),
@@ -231,15 +228,15 @@ impl<'a> PExpr<'a> {
             ),
         )
         .map(|(ident, arguments)| Self::FunctionCall {
-            ident: &ident,
+            ident,
             arguments,
         })
         .parse(input)
     }
 
-    pub fn parse_struct(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_struct(input: Input<'a>) -> B2PResult<'a, Self> {
         let (i, ident) =
-            preceded(tag(STRUCT_KW), preceded(space0, parse_identifier)).parse(input)?;
+            preceded(tag(STRUCT_KW), preceded(space0, spanned(parse_identifier))).parse(input)?;
         let (rem, field_implementations) = terminated(
             preceded(
                 multispace0,
@@ -254,19 +251,19 @@ impl<'a> PExpr<'a> {
         Ok((
             rem,
             Self::Struct {
-                ident: &ident,
+                ident,
                 field_implementations: field_implementations.into_iter().collect(),
             },
         ))
     }
 
-    pub fn parse_struct_field_accessing(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_struct_field_accessing(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "struct-field-accessing",
             (
-                parse_identifier,
+                spanned(parse_identifier),
                 tag(STRUCT_FIELD_ACCESS_KW),
-                parse_identifier,
+                spanned(parse_identifier),
             ),
         )
         .map(|(identifier, _, field)| Self::StructFieldAccessing {
@@ -276,18 +273,18 @@ impl<'a> PExpr<'a> {
         .parse(input)
     }
 
-    pub fn parse_struct_field(input: Span<'a>) -> B2PResult<'a, (&'a str, Self)> {
+    pub fn parse_struct_field(input: Input<'a>) -> B2PResult<'a, (Spanned<&'a str>, Spanned<Self>)> {
         pair(
             pair(
                 preceded(
                     tag(STRUCT_FIELD_IMPL_KW),
-                    preceded(space0, parse_identifier),
+                    preceded(space0, spanned(parse_identifier)),
                 ),
                 preceded(
                     space0,
                     preceded(
                         tag(STRUCT_FIELD_ASSIGNMENT),
-                        preceded(space0, Self::parse_expr),
+                        preceded(space0, spanned(Self::parse_expr)),
                     ),
                 ),
             ),
@@ -297,18 +294,18 @@ impl<'a> PExpr<'a> {
         .parse(input)
     }
 
-    pub fn parse_enum(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_enum(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "enum",
             (
-                parse_identifier,
+                spanned(parse_identifier),
                 tag(ENUM_INDEXING),
-                parse_identifier,
+                spanned(parse_identifier),
                 opt(parse_poly_list_with(
                     FUNCTION_PARAMETERS_START,
                     FUNCTION_PARAMETERS_DELIMITER,
                     FUNCTION_PARAMETERS_END,
-                    Self::parse_expr,
+                    spanned(Self::parse_expr),
                 ))
                 .map(|x| x.unwrap_or_default()),
             ),
@@ -419,17 +416,5 @@ impl<'a> From<i32> for PExpr<'a> {
 impl<'a> From<bool> for PExpr<'a> {
     fn from(value: bool) -> Self {
         PExpr::Literal(value.into())
-    }
-}
-
-impl<'a, T: Into<PExpr<'a>>> From<Vec<T>> for PExpr<'a> {
-    fn from(value: Vec<T>) -> Self {
-        Self::List(value.into_iter().map(|i| i.into()).collect())
-    }
-}
-
-impl<'a, F: Into<PExpr<'a>>, S: Into<PExpr<'a>>> From<(F, S)> for PExpr<'a> {
-    fn from((f, s): (F, S)) -> Self {
-        Self::Tuple(Box::new(f.into()), Box::new(s.into()))
     }
 }

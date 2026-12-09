@@ -1,57 +1,57 @@
 use crate::interpreter::gst::GlobalSymbolTable;
-use common::types::Type;
+use common::{spanned::Spanned, types::Type};
 use parser::{pexpr::PExpr, pstmt::when_match::WhenMatch};
 
 #[derive(Debug)]
 pub enum IE<'a> {
     WhenErrorExpectedTypeGotList {
         r#match: WhenMatch<'a>,
-        list: Vec<PExpr<'a>>,
+        list: Vec<Spanned<PExpr<'a>>>,
         r#type: Type<'a>,
     },
     WhenErrorExpectedStructGotList {
         r#match: WhenMatch<'a>,
-        list: Vec<PExpr<'a>>,
+        list: Vec<Spanned<PExpr<'a>>>,
     },
-    ExpectedBoolGot(PExpr<'a>),
+    ExpectedBoolGot(Spanned<PExpr<'a>>),
     UnpackingNonUnpackableType(Type<'a>),
     IndexingErrorOutOfBounds {
         index: isize,
         bounds: usize,
     },
     IndexingErrorInvalidIndexee {
-        indexee: PExpr<'a>,
+        indexee: Spanned<PExpr<'a>>,
     },
     IndexingErrorInvalidType {
-        index: PExpr<'a>,
-        indexee: PExpr<'a>,
+        index: Spanned<PExpr<'a>>,
+        indexee: Spanned<PExpr<'a>>,
     },
     UnpackingCountMissmatch {
         ident_count: usize,
         expr_count: usize,
     },
-    FnErrMissingArgument(&'a str, usize, &'a str),
-    UndefinedVariable(&'a str),
-    FnErrMissingImplementation(&'a str),
-    FnErrMissingDeclaration(&'a str),
-    FnErrArgumentMissMatch(&'a str, usize, usize),
-    StructAccessingOnNonStruct(&'a str, &'a str, Type<'a>),
+    FnErrMissingArgument(Spanned<&'a str>, usize, Spanned<&'a str>),
+    UndefinedVariable(Spanned<&'a str>),
+    FnErrMissingImplementation(Spanned<&'a str>),
+    FnErrMissingDeclaration(Spanned<&'a str>),
+    FnErrArgumentMissMatch(Spanned<&'a str>, usize, usize),
+    StructAccessingOnNonStruct(Spanned<&'a str>, Spanned<&'a str>, Type<'a>),
     StructAccessingOnNonExistingField {
-        ident: &'a str,
-        field: &'a str,
+        ident: Spanned<&'a str>,
+        field: Spanned<&'a str>,
     },
     StructAccessingOnNonExistingStruct {
-        ident: &'a str,
-        field: &'a str,
+        ident: Spanned<&'a str>,
+        field: Spanned<&'a str>,
     },
-    TraitErrMissingDeclaration(&'a str),
+    TraitErrMissingDeclaration(Spanned<&'a str>),
     MoreArgumentsSuppliedToFunctionThanExpected(
-        &'a str,
-        Vec<PExpr<'a>>,
-        Vec<(&'a str, Option<PExpr<'a>>)>,
+        Spanned<&'a str>,
+        Vec<Spanned<PExpr<'a>>>,
+        Vec<(Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)>,
     ),
     // NOTE: Needed?
-    MissingVariableDeclaration(&'a str),
+    MissingVariableDeclaration(Spanned<&'a str>),
 }
 
 pub enum IR<'a, T> {

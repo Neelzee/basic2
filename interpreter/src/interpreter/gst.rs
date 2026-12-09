@@ -1,4 +1,4 @@
-use common::{AsB2Type, ToB2, symbol_table::SymbolTable, types::Type};
+use common::{AsB2Type, ToB2, spanned::Spanned, symbol_table::SymbolTable, types::Type};
 use parser::{
     pmod::PModule,
     pstmt::{
@@ -72,38 +72,36 @@ impl<'a> GlobalSymbolTable<'a> {
         for stmt in module.statements() {
             gst = match stmt {
                 PStmt::Decl(decl) => match decl {
-                    Decl::VarDecl(var @ VariableDeclaration { identifier, .. }) => {
-                        gst.insert_var(identifier, var)
+                    Decl::VarDecl(var) => {
+                        gst.insert_var(var.identifier.node, var)
                     }
-                    Decl::VarDeclAss(var @ VariableDeclarationAssignment { identifier, .. }) => {
-                        gst.insert_var_ass(identifier, var)
+                    Decl::VarDeclAss(var) => {
+                        gst.insert_var_ass(var.identifier.node, var)
                     }
-                    Decl::FnDecl(d @ FunctionDeclaration { identifier, .. }) => {
-                        gst.insert_fn_decl(identifier, d)
+                    Decl::FnDecl(d) => {
+                        gst.insert_fn_decl(d.identifier.node, d)
                     }
-                    Decl::StructDecl(d @ StructDeclaration { identifier, .. }) => {
-                        gst.insert_struct_decl(identifier, d)
+                    Decl::StructDecl(d) => {
+                        gst.insert_struct_decl(d.identifier.node, d)
                     }
-                    Decl::TypeDecl(d @ TypeAlias { identifier, .. }) => {
-                        gst.insert_type_decl(identifier, d)
+                    Decl::TypeDecl(d) => {
+                        gst.insert_type_decl(d.identifier.node, d)
                     }
-                    Decl::TraitDecl(d @ TraitDecl { identifier, .. }) => {
-                        gst.insert_trait_decl(identifier, d)
+                    Decl::TraitDecl(d) => {
+                        gst.insert_trait_decl(d.identifier.node, d)
                     }
-                    Decl::EnumDecl(d @ EnumDeclaration { identifier, .. }) => {
-                        gst.insert_enum_decl(identifier, d)
+                    Decl::EnumDecl(d) => {
+                        gst.insert_enum_decl(d.identifier.node, d)
                     }
                     _ => gst,
                 },
                 PStmt::Impl(impls) => match impls {
-                    Impl::FnImpl(d @ FunctionImplementation { identifier, .. }) => {
-                        gst.insert_fn_impl(identifier, d)
+                    Impl::FnImpl(d) => {
+                        gst.insert_fn_impl(d.identifier.node, d)
                     }
                     Impl::TraitImpl(
-                        d @ TraitImpl {
-                            trait_identifier, ..
-                        },
-                    ) => gst.insert_trait_impl(trait_identifier, d),
+                        d,
+                    ) => gst.insert_trait_impl(d.trait_identifier.node, d),
                 },
                 PStmt::VariableReassignment { .. }
                 | PStmt::ListReassignment { .. }
@@ -129,7 +127,14 @@ impl<'a> GlobalSymbolTable<'a> {
     }
 
     pub fn insert_var(mut self, ident: &'a str, var: VariableDeclaration<'a>) -> Self {
-        self.vars = self.vars.insert((self.current_scope, ident), var.into());
+        self.vars = self.vars.insert(
+            (self.current_scope, ident),
+            VariableDeclarationAssignment {
+                identifier: var.identifier,
+                variable_type: Some(var.variable_type),
+                value: Spanned::default(),
+            },
+        );
         self
     }
 
@@ -216,8 +221,12 @@ impl<'a> GlobalSymbolTable<'a> {
         if let Some(var) = self.lookup_var(ident) {
             return Err(format!(
                 "Variable: {ident} already exists with value {}, and type {}",
-                var.value().to_b2(),
-                var.b2_type().cloned().unwrap_or_default().to_b2()
+                var.value.node.to_b2(),
+                var.variable_type
+                    .as_ref()
+                    .map(|t| t.node.clone())
+                    .unwrap_or_default()
+                    .to_b2()
             ));
         }
 

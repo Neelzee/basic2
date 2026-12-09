@@ -1,3 +1,5 @@
+use common::spanned::Spanned;
+
 use crate::{pexpr::PExpr, pstmt::PStmt};
 
 #[derive(Debug, PartialEq, Clone)]
@@ -8,18 +10,18 @@ pub enum Impl<'a> {
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct FunctionImplementation<'a> {
-    pub identifier: &'a str,
+    pub identifier: Spanned<&'a str>,
     /// Function parameters, an identifier, and an optional default value
-    pub parameters: Vec<(&'a str, Option<PExpr<'a>>)>,
+    pub parameters: Vec<(Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)>,
     pub body: Vec<PStmt<'a>>,
 }
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct TraitImpl<'a> {
     /// Trait identifier?
-    pub trait_identifier: &'a str,
+    pub trait_identifier: Spanned<&'a str>,
     /// What is this?
-    pub type_identifier: Vec<&'a str>,
+    pub type_identifier: Vec<Spanned<&'a str>>,
     pub body: Vec<PStmt<'a>>,
 }
 
@@ -39,8 +41,8 @@ impl<'a> Impl<'a> {
     }
 
     pub fn new_fn(
-        identifier: &'a str,
-        parameters: Vec<(&'a str, Option<PExpr<'a>>)>,
+        identifier: Spanned<&'a str>,
+        parameters: Vec<(Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)>,
         body: Vec<PStmt<'a>>,
     ) -> Self {
         Self::FnImpl(FunctionImplementation {
@@ -51,8 +53,8 @@ impl<'a> Impl<'a> {
     }
 
     pub fn new_trait(
-        trait_identifier: &'a str,
-        type_identifier: Vec<&'a str>,
+        trait_identifier: Spanned<&'a str>,
+        type_identifier: Vec<Spanned<&'a str>>,
         body: Vec<PStmt<'a>>,
     ) -> Self {
         Self::TraitImpl(TraitImpl {

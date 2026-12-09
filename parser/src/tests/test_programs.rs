@@ -1,6 +1,6 @@
 use crate::{
     pmod::PModule,
-    utils::{Span, convert_error},
+    utils::{Input, convert_error},
 };
 use anyhow::{Context, Result};
 use rstest::rstest;
@@ -13,7 +13,7 @@ fn test_can_parse_empty_program() -> Result<()> {
     let mut file = File::open(&path).with_context(|| format!("{path:?}"))?;
     let mut buf = String::new();
     file.read_to_string(&mut buf)?;
-    let input = Span::new(&buf);
+    let input = Input::new(&buf);
 
     let result = PModule::parse_program(input);
     assert!(
@@ -31,7 +31,7 @@ fn test_can_parse_basic_examples(
     #[files("*.b2")]
     content: &str,
 ) {
-    let input = Span::new(content);
+    let input = Input::new(content);
 
     let result = PModule::parse_program(input);
     assert!(
@@ -48,7 +48,7 @@ fn test_can_parse_valid_examples(
     #[files("*.b2")]
     content: &str,
 ) {
-    let input = Span::new(content);
+    let input = Input::new(content);
     let result = PModule::parse_program(input);
 
     assert!(
@@ -65,7 +65,7 @@ fn test_can_parse_trait_and_generics(
     #[files("*.b2")]
     content: &str,
 ) {
-    let input = Span::new(content);
+    let input = Input::new(content);
     let result = PModule::parse_program(input);
 
     assert!(
@@ -82,7 +82,7 @@ fn test_cannot_parse_invalid_examples(
     #[files("*.b2")]
     content: &str,
 ) {
-    let input = Span::new(content);
+    let input = Input::new(content);
     let result = PModule::parse_program(input);
 
     assert!(

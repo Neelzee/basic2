@@ -1,6 +1,5 @@
 use crate::{
-    ToB2,
-    consts::{
+    ToB2, consts::{
         pstms::{
             ENUM_INDEXING,
             fns::{
@@ -12,8 +11,7 @@ use crate::{
             BOOL_TYPE_KW, FLOAT_TYPE_KW, INT_TYPE_KW, LIST_END, LIST_START, NIL_TYPE_KW,
             SELF_TYPE_KW, STR_TYPE_KW, TUPLE_DELIMITER, TUPLE_END, TUPLE_START,
         },
-    },
-    types::{MonoType, PolyType, Type},
+    }, spanned::Spanned, types::{MonoType, PolyType, Type},
 };
 
 impl<'a> Type<'a> {
@@ -37,33 +35,33 @@ impl<'a> Type<'a> {
         Self::Mono(MonoType::Bool)
     }
 
-    pub fn tuple(fst: Self, snd: Self) -> Self {
+    pub fn tuple(fst: Spanned<Self>, snd: Spanned<Self>) -> Self {
         Self::Poly(PolyType::Tuple {
             fst: Box::new(fst),
             snd: Box::new(snd),
         })
     }
 
-    pub fn list(elem: Self) -> Self {
+    pub fn list(elem: Spanned<Self>) -> Self {
         Self::Poly(PolyType::List(Box::new(elem)))
     }
 
-    pub fn fun(input: Self, output: Self) -> Self {
+    pub fn fun(input: Spanned<Self>, output: Spanned<Self>) -> Self {
         Self::Poly(PolyType::FnType {
             input: Box::new(input),
             output: Box::new(output),
         })
     }
 
-    pub fn r#enum(identifier: &'a str, instance: &'a str) -> Self {
+    pub fn r#enum(identifier: Spanned<&'a str>, instance: Spanned<&'a str>) -> Self {
         Self::Mono(MonoType::EnumVariant(identifier, instance))
     }
 
-    pub fn var(identifier: &'a str) -> Self {
+    pub fn var(identifier: Spanned<&'a str>) -> Self {
         Self::Mono(MonoType::TypeVar(identifier))
     }
 
-    pub fn r#struct(identifier: &'a str) -> Self {
+    pub fn r#struct(identifier: Spanned<&'a str>) -> Self {
         Self::Mono(MonoType::StructType(identifier))
     }
 }
@@ -83,8 +81,8 @@ impl<'a> Default for Type<'a> {
     }
 }
 
-impl<'a> From<&'a str> for Type<'a> {
-    fn from(value: &'a str) -> Self {
+impl<'a> From<Spanned<&'a str>> for Type<'a> {
+    fn from(value: Spanned<&'a str>) -> Self {
         Self::Mono(MonoType::TypeVar(value))
     }
 }
@@ -101,7 +99,7 @@ impl<'a> ToB2 for MonoType<'a> {
             MonoType::TypeVar(v) => v.to_string(),
             MonoType::TypeVarGen(v, items) => format!(
                 "{v}{FUNCTION_GENERICS_START}{}{FUNCTION_GENERICS_END}",
-                items.join(FUNCTION_GENERICS_DELIMITER)
+                items.into_iter().map(|s| s.node).collect::<Vec<_>>().join(FUNCTION_GENERICS_DELIMITER)
             ),
             MonoType::EnumVariant(id, var) => format!("{id}{ENUM_INDEXING}{var}"),
             MonoType::StructType(ident) => ident.to_string(),
@@ -114,14 +112,14 @@ impl<'a, T: ToB2> ToB2 for PolyType<T> {
         match self {
             PolyType::Tuple { fst, snd } => format!(
                 "{TUPLE_START}{}{TUPLE_DELIMITER}{}{TUPLE_END}",
-                fst.to_b2(),
-                snd.to_b2()
+                fst.node.to_b2(),
+                snd.node.to_b2()
             ),
-            PolyType::List(t) => format!("{LIST_START}{}{LIST_END}", t.to_b2()),
+            PolyType::List(t) => format!("{LIST_START}{}{LIST_END}", t.node.to_b2()),
             PolyType::FnType { input, output } => format!(
                 "{FUNCTION_TYPE_START}{}{FUNCTION_TYPE_ARROW_KW}{}{FUNCTION_TYPE_END}",
-                input.to_b2(),
-                output.to_b2()
+                input.node.to_b2(),
+                output.node.to_b2()
             ),
         }
     }

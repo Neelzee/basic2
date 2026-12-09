@@ -1,7 +1,7 @@
 use crate::{
     common::ToB2,
     pexpr::PExpr,
-    utils::{B2PResult, Span},
+    utils::{B2PResult, Input},
 };
 use common::consts::{
     ops::{DECR_KW, INCR_KW},
@@ -20,7 +20,7 @@ pub enum Postfix<'a> {
 }
 
 impl<'a> Postfix<'a> {
-    pub fn parse_postfix(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_postfix(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "post-fix",
             alt((
@@ -32,7 +32,7 @@ impl<'a> Postfix<'a> {
         .parse(input)
     }
 
-    pub fn parse_index(input: Span<'a>) -> B2PResult<'a, Self> {
+    pub fn parse_index(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "post-fix-index",
             delimited(

@@ -1,6 +1,6 @@
 use crate::{
     common::ToB2,
-    utils::{B2PResult, Span},
+    utils::{B2PResult, Input},
 };
 use common::consts::ops::{
     ADD_KW, AND_KW, DIV_KW, EQ_KW, GEQ_KW, GT_KW, LEQ_KW, LT_KW, MOD_KW, MUL_KW, NEQ_KW, OR_KW,
@@ -29,7 +29,7 @@ pub enum BinOp {
 }
 
 impl BinOp {
-    pub fn parse_symbol(input: Span) -> B2PResult<Self> {
+    pub fn parse_symbol(input: Input) -> B2PResult<Self> {
         preceded(
             space0,
             alt((

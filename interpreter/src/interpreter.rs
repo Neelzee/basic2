@@ -2,7 +2,10 @@ use crate::interpreter::{
     gst::GlobalSymbolTable,
     gstate::{IE, IR},
 };
-use common::types::{MonoType, Type};
+use common::{
+    spanned::Spanned,
+    types::{MonoType, Type},
+};
 use parser::{
     common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp},
     pexpr::PExpr,
@@ -30,13 +33,17 @@ pub enum InterpreterError<'a> {
 pub mod gst;
 pub mod gstate;
 
+fn nil<'a>() -> Spanned<PExpr<'a>> {
+    Spanned::empty(PExpr::Nil)
+}
+
 pub fn index_expr<'a>(
     gst: &GlobalSymbolTable<'a>,
     i: i32,
-    indexee: PExpr<'a>,
-    new_value: PExpr<'a>,
-) -> Result<PExpr<'a>, IE<'a>> {
-    match indexee {
+    indexee: Spanned<PExpr<'a>>,
+    new_value: Spanned<PExpr<'a>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    match indexee.node {
         PExpr::Nil
         | PExpr::Literal(_)
         | PExpr::Op(_)
@@ -61,8 +68,14 @@ pub fn index_expr<'a>(
         but idk.
         */
         PExpr::Tuple(l, r) => match i {
-            0 => Ok(PExpr::Tuple(Box::new(new_value), r)),
-            1 => Ok(PExpr::Tuple(l, Box::new(new_value))),
+            0 => Ok(Spanned {
+                span: indexee.span,
+                node: PExpr::Tuple(Box::new(new_value), r),
+            }),
+            1 => Ok(Spanned {
+                span: indexee.span,
+                node: PExpr::Tuple(l, Box::new(new_value)),
+            }),
             _ => Err(IE::IndexingErrorOutOfBounds {
                 bounds: 2,
                 index: i as isize,
@@ -79,14 +92,20 @@ pub fn index_expr<'a>(
             }
             xs[i as usize] = new_value;
 
-            Ok(PExpr::List(xs))
+            Ok(Spanned {
+                span: indexee.span,
+                node: PExpr::List(xs),
+            })
         }
 
         PExpr::Variable(ident) => match gst.lookup_var(ident).cloned() {
             Some(VariableDeclarationAssignment { value, .. }) => {
                 index_expr(gst, i, value, new_value)
             }
-            None => Err(IE::MissingVariableDeclaration(ident)),
+            None => Err(IE::MissingVariableDeclaration(Spanned {
+                span: indexee.span,
+                node: ident,
+            })),
         },
 
         PExpr::FunctionCall {
@@ -104,32 +123,32 @@ pub fn index_expr<'a>(
     }
 }
 
-pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExpr<'a>> {
+pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Spanned<PExpr<'a>>> {
     match stmt {
-        PStmt::Decl(dcl) => interpret_decl(gst, dcl).map(|_| PExpr::Nil),
-        PStmt::Impl(ipl) => interpret_impl(gst, ipl).map(|_| PExpr::Nil),
-        PStmt::Import(import) => import_module(gst, import).map(|_| PExpr::Nil),
+        PStmt::Decl(dcl) => interpret_decl(gst, dcl).map(|_| nil()),
+        PStmt::Impl(ipl) => interpret_impl(gst, ipl).map(|_| nil()),
+        PStmt::Import(import) => import_module(gst, import).map(|_| nil()),
         PStmt::VariableReassignment {
             ident: identifier,
             reassignment,
             new_value,
         } => IR::Ok {
             gst: gst.insert_var_ass(
-                identifier,
+                identifier.node,
                 VariableDeclarationAssignment {
                     identifier,
                     variable_type: None,
                     value: new_value,
                 },
             ),
-            val: PExpr::Nil,
+            val: nil(),
         },
         PStmt::ListReassignment {
             indexee,
             index,
             reassignment,
             new_value,
-        } => match &index {
+        } => match &index.node {
             PExpr::Literal(Primitive::Int(i)) => match index_expr(&gst, *i, indexee, new_value) {
                 Ok(val) => IR::Ok { gst, val },
                 Err(err) => IR::Err(err),
@@ -154,34 +173,34 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
             | PExpr::Enum { .. } => IR::Err(IE::IndexingErrorInvalidType { indexee, index }),
         },
         PStmt::If { condition, body } => match eval_expr(&gst, condition) {
-            Ok(PExpr::Literal(Primitive::Bool(b))) if b => IR::Ok {
+            Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. }) if b => IR::Ok {
                 gst,
-                val: PExpr::Nil,
+                val: nil(),
             }
             .scope(|(gst, _)| {
                 body.into_iter().fold(
                     IR::Ok {
                         gst,
-                        val: PExpr::Nil,
+                        val: nil(),
                     },
                     |acc, stmt| acc.and_then(|(gst_prime, _)| interpret(gst_prime, stmt)),
                 )
             }),
-            Ok(PExpr::Literal(Primitive::Bool(_))) => IR::Ok {
+            Ok(Spanned { node: PExpr::Literal(Primitive::Bool(_)), .. }) => IR::Ok {
                 gst,
-                val: PExpr::Nil,
+                val: nil(),
             },
             Ok(v) => IR::Err(IE::ExpectedBoolGot(v)),
             Err(err) => IR::Err(err),
         },
         PStmt::While { condition, body } => IR::Ok {
             gst,
-            val: PExpr::Nil,
+            val: nil(),
         }
         .scope(|(gst, _)| interpret_while(gst, condition, body)),
         PStmt::Block { body } => IR::Ok {
             gst,
-            val: PExpr::Nil,
+            val: nil(),
         }
         .scope(|(gst, val)| {
             body.into_iter().fold(IR::Ok { gst, val }, |acc, cur| {
@@ -204,10 +223,10 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
             body,
         } => IR::Ok {
             gst,
-            val: PExpr::Nil,
+            val: nil(),
         }
         .scope(|(gst, _)| {
-            let ident = start_stmt.identifier;
+            let ident = start_stmt.identifier.node;
             let gst = gst.insert_var_ass(ident, start_stmt);
             interpret_for(gst, ident, incrementer, condition, body)
         }),
@@ -216,33 +235,42 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
             field,
             reassignment,
             new_value,
-        } => match gst.lookup_var(ident) {
+        } => match gst.lookup_var(ident.node) {
             Some(VariableDeclarationAssignment {
                 value:
-                    PExpr::Struct {
-                        ident: struct_ident,
-                        field_implementations,
-                        ..
+                    Spanned {
+                        span: struct_span,
+                        node:
+                            PExpr::Struct {
+                                ident: struct_ident,
+                                field_implementations,
+                                ..
+                            },
                     },
                 ..
-            }) => match gst.lookup_struct_decl(struct_ident) {
+            }) => match gst.lookup_struct_decl(struct_ident.node) {
                 Some(decl) => {
-                    if decl.has_field(field) {
+                    if decl.fields.contains_key(&field) {
                         let mut field_implementations = field_implementations.clone();
                         field_implementations.insert(field, new_value);
                         IR::Ok {
                             gst: gst.clone().insert_var_ass(
-                                ident,
+                                ident.node,
                                 VariableDeclarationAssignment {
                                     identifier: ident,
-                                    variable_type: Some(Type::r#struct(struct_ident)),
-                                    value: PExpr::Struct {
-                                        ident: *struct_ident,
-                                        field_implementations,
+                                    variable_type: Some(Spanned::empty(Type::r#struct(
+                                        struct_ident.clone(),
+                                    ))),
+                                    value: Spanned {
+                                        span: struct_span.clone(),
+                                        node: PExpr::Struct {
+                                            ident: struct_ident.clone(),
+                                            field_implementations,
+                                        },
                                     },
                                 },
                             ),
-                            val: PExpr::Nil,
+                            val: nil(),
                         }
                     } else {
                         IR::Err(IE::StructAccessingOnNonExistingField { ident, field })
@@ -253,9 +281,13 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
             Some(_) => todo!("Catch on non-struct?"),
             None => IR::Err(IE::MissingVariableDeclaration(ident)),
         },
-        PStmt::WhenStatement { ident, branches } => match gst.lookup_var(ident) {
+        PStmt::WhenStatement { ident, branches } => match gst.lookup_var(ident.node) {
             Some(VariableDeclarationAssignment {
-                value: PExpr::List(xs),
+                value:
+                    Spanned {
+                        span: list_span,
+                        node: PExpr::List(xs),
+                    },
                 ..
             }) => {
                 for (mtch, body) in branches {
@@ -265,16 +297,16 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
                                 Some(Err(err)) => {
                                     return IR::Err(err);
                                 }
-                                Some(Ok(PExpr::Literal(Primitive::Bool(b)))) if b => {
+                                Some(Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. })) if b => {
                                     return IR::Ok {
                                         gst,
-                                        val: PExpr::Nil,
+                                        val: nil(),
                                     }
                                     .scope(|(gst, _)| {
                                         body.into_iter().fold(
                                             IR::Ok {
                                                 gst,
-                                                val: PExpr::Nil,
+                                                val: nil(),
                                             },
                                             move |acc, stmt| {
                                                 acc.and_then(|(gst, _)| interpret(gst, stmt))
@@ -285,13 +317,13 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
                                 None => {
                                     return IR::Ok {
                                         gst,
-                                        val: PExpr::Nil,
+                                        val: nil(),
                                     }
                                     .scope(|(gst, _)| {
                                         body.into_iter().fold(
                                             IR::Ok {
                                                 gst,
-                                                val: PExpr::Nil,
+                                                val: nil(),
                                             },
                                             move |acc, stmt| {
                                                 acc.and_then(|(gst, _)| interpret(gst, stmt))
@@ -299,7 +331,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
                                         )
                                     });
                                 }
-                                Some(Ok(PExpr::Literal(Primitive::Bool(_)))) => continue,
+                                Some(Ok(Spanned { node: PExpr::Literal(Primitive::Bool(_)), .. })) => continue,
                                 Some(_) => todo!("Invalid type"),
                             }
                         }
@@ -307,7 +339,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
                             let gst = gst.clone().scope().insert_var_ass(
                                 ident,
                                 VariableDeclarationAssignment {
-                                    identifier: ident,
+                                    identifier: ident.into(),
                                     variable_type: None,
                                     value: x.clone(),
                                 },
@@ -316,16 +348,16 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
                                 Some(Err(err)) => {
                                     return IR::Err(err);
                                 }
-                                Some(Ok(PExpr::Literal(Primitive::Bool(b)))) if b => {
+                                Some(Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. })) if b => {
                                     return IR::Ok {
                                         gst,
-                                        val: PExpr::Nil,
+                                        val: nil(),
                                     }
                                     .scope(|(gst, _)| {
                                         body.into_iter().fold(
                                             IR::Ok {
                                                 gst,
-                                                val: PExpr::Nil,
+                                                val: nil(),
                                             },
                                             move |acc, stmt| {
                                                 acc.and_then(|(gst, _)| interpret(gst, stmt))
@@ -340,13 +372,13 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
                                 None => {
                                     return IR::Ok {
                                         gst,
-                                        val: PExpr::Nil,
+                                        val: nil(),
                                     }
                                     .scope(|(gst, _)| {
                                         body.into_iter().fold(
                                             IR::Ok {
                                                 gst,
-                                                val: PExpr::Nil,
+                                                val: nil(),
                                             },
                                             move |acc, stmt| {
                                                 acc.and_then(|(gst, _)| interpret(gst, stmt))
@@ -358,7 +390,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
                                         val,
                                     });
                                 }
-                                Some(Ok(PExpr::Literal(Primitive::Bool(_)))) => continue,
+                                Some(Ok(Spanned { node: PExpr::Literal(Primitive::Bool(_)), .. })) => continue,
                                 Some(_) => todo!("Invalid type"),
                             }
                         }
@@ -384,48 +416,44 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
                             ys.reverse();
                             let mut gst = gst.clone().scope();
 
-                            loop {
-                                match idents.first() {
-                                    Some(ident) => {
-                                        gst = gst.insert_var_ass(
-                                            ident,
-                                            VariableDeclarationAssignment {
-                                                identifier: ident,
-                                                variable_type: None,
-                                                value: ys.pop().unwrap().clone(),
-                                            },
-                                        );
-                                    }
-                                    None => {
-                                        break;
-                                    }
-                                }
+                            for ident in idents {
+                                gst = gst.insert_var_ass(
+                                    ident,
+                                    VariableDeclarationAssignment {
+                                        identifier: ident.into(),
+                                        variable_type: None,
+                                        value: ys.pop().unwrap().clone(),
+                                    },
+                                );
                             }
 
                             if let Some(ident) = remainder {
                                 ys.reverse();
                                 gst = gst.insert_var_ass(
-                                    ident,
+                                    ident.node,
                                     VariableDeclarationAssignment {
                                         identifier: ident,
                                         variable_type: None,
-                                        value: PExpr::List(ys),
+                                        value: Spanned {
+                                            span: list_span.clone(),
+                                            node: PExpr::List(ys),
+                                        },
                                     },
                                 );
                             }
 
                             match condition
                                 .map(|expr| eval_expr(&gst, expr))
-                                .unwrap_or_else(|| Ok(PExpr::bool(true)))
+                                .unwrap_or_else(|| Ok(Spanned::empty(PExpr::bool(true))))
                             {
-                                Ok(PExpr::Literal(Primitive::Bool(b))) => {
+                                Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. }) => {
                                     if b {
                                         return body
                                             .into_iter()
                                             .fold(
                                                 IR::Ok {
                                                     gst,
-                                                    val: PExpr::Nil,
+                                                    val: nil(),
                                                 },
                                                 move |acc, stmt| {
                                                     acc.and_then(|(gst, _)| interpret(gst, stmt))
@@ -449,23 +477,26 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
                             let gst = gst.clone().scope().insert_var_ass(
                                 ident,
                                 VariableDeclarationAssignment {
-                                    identifier: ident,
+                                    identifier: ident.into(),
                                     variable_type: None,
-                                    value: PExpr::List(xs.clone()),
+                                    value: Spanned {
+                                        span: list_span.clone(),
+                                        node: PExpr::List(xs.clone()),
+                                    },
                                 },
                             );
                             match condition
                                 .map(|expr| eval_expr(&gst, expr))
-                                .unwrap_or_else(|| Ok(PExpr::bool(true)))
+                                .unwrap_or_else(|| Ok(Spanned::empty(PExpr::bool(true))))
                             {
-                                Ok(PExpr::Literal(Primitive::Bool(b))) => {
+                                Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. }) => {
                                     if b {
                                         return body
                                             .into_iter()
                                             .fold(
                                                 IR::Ok {
                                                     gst,
-                                                    val: PExpr::Nil,
+                                                    val: nil(),
                                                 },
                                                 move |acc, stmt| {
                                                     acc.and_then(|(gst, _)| interpret(gst, stmt))
@@ -493,7 +524,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, PExp
 
                 IR::Ok {
                     gst,
-                    val: PExpr::Nil,
+                    val: nil(),
                 }
             }
             Some(_) => todo!(),
@@ -506,27 +537,27 @@ fn interpret_for<'a>(
     gst: GlobalSymbolTable<'a>,
     ident: &'a str,
     incrementer: VariableDeclarationAssignment<'a>,
-    condition: PExpr<'a>,
+    condition: Spanned<PExpr<'a>>,
     body: Vec<PStmt<'a>>,
-) -> IR<'a, PExpr<'a>> {
+) -> IR<'a, Spanned<PExpr<'a>>> {
     match eval_expr(&gst, condition) {
-        Ok(PExpr::Literal(Primitive::Bool(b))) if b => body
+        Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. }) if b => body
             .clone()
             .into_iter()
             .fold(
                 IR::Ok {
                     gst,
-                    val: PExpr::Nil,
+                    val: nil(),
                 },
                 |acc, cur| acc.and_then(|(gst, _)| interpret(gst, cur)),
             )
             .and_then(|(gst, _)| IR::Ok {
                 gst: gst.insert_var_ass(ident, incrementer),
-                val: PExpr::Nil,
+                val: nil(),
             }),
-        Ok(PExpr::Literal(Primitive::Bool(_))) => IR::Ok {
+        Ok(Spanned { node: PExpr::Literal(Primitive::Bool(_)), .. }) => IR::Ok {
             gst,
-            val: PExpr::Nil,
+            val: nil(),
         },
         Ok(_) => unreachable!("non-bool should not appear as condition in for-stmt"),
         Err(err) => IR::Err(err),
@@ -535,24 +566,24 @@ fn interpret_for<'a>(
 
 fn interpret_while<'a>(
     gst: GlobalSymbolTable<'a>,
-    condition: PExpr<'a>,
+    condition: Spanned<PExpr<'a>>,
     body: Vec<PStmt<'a>>,
-) -> IR<'a, PExpr<'a>> {
+) -> IR<'a, Spanned<PExpr<'a>>> {
     match eval_expr(&gst, condition.clone()) {
-        Ok(PExpr::Literal(Primitive::Bool(b))) if b => body
+        Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. }) if b => body
             .clone()
             .into_iter()
             .fold(
                 IR::Ok {
                     gst,
-                    val: PExpr::Nil,
+                    val: nil(),
                 },
                 |acc, stmt| acc.and_then(|(gst_prime, _)| interpret(gst_prime, stmt)),
             )
             .and_then(|(gst, _)| interpret_while(gst, condition, body)),
-        Ok(PExpr::Literal(Primitive::Bool(_))) => IR::Ok {
+        Ok(Spanned { node: PExpr::Literal(Primitive::Bool(_)), .. }) => IR::Ok {
             gst,
-            val: PExpr::Nil,
+            val: nil(),
         },
         Ok(v) => IR::Err(IE::ExpectedBoolGot(v)),
         Err(err) => IR::Err(err),
@@ -562,7 +593,7 @@ fn interpret_while<'a>(
 pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, ()> {
     match dcl {
         Decl::VarDecl(var) => IR::Ok {
-            gst: gst.insert_var(var.identifier, var),
+            gst: gst.insert_var(var.identifier.node, var),
             val: (),
         },
 
@@ -587,7 +618,7 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
                             .zip(exprs.clone().into_iter().take(ident_count).into_iter())
                             .fold(gst, |gst_prime, (identifier, value)| {
                                 gst_prime.insert_var_ass(
-                                    identifier,
+                                    identifier.node,
                                     VariableDeclarationAssignment {
                                         identifier,
                                         variable_type: None,
@@ -596,13 +627,13 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
                                 )
                             })
                             .insert_var_ass(
-                                ident,
+                                ident.node,
                                 VariableDeclarationAssignment {
                                     identifier: ident,
                                     variable_type: None,
-                                    value: PExpr::List(
+                                    value: Spanned::empty(PExpr::List(
                                         exprs.into_iter().skip(ident_count).collect(),
-                                    ),
+                                    )),
                                 },
                             ),
                         val: (),
@@ -612,7 +643,7 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
                             gst,
                             |gst_prime, (i, v)| {
                                 gst_prime.insert_var_ass(
-                                    i,
+                                    i.node,
                                     VariableDeclarationAssignment {
                                         identifier: i,
                                         variable_type: None,
@@ -642,7 +673,7 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
                             gst,
                             |gst_prime, (i, v)| {
                                 gst_prime.insert_var_ass(
-                                    i,
+                                    i.node,
                                     VariableDeclarationAssignment {
                                         identifier: i,
                                         variable_type: None,
@@ -657,18 +688,18 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
             }
             Err(err) => IR::Err(err),
         },
-        Decl::StrUnpk(StructUnpacking { identifiers, value }) => match value {
+        Decl::StrUnpk(StructUnpacking { identifiers, value }) => match value.node {
             PExpr::Struct {
                 ident: identifier,
                 field_implementations,
             } => {
                 let mut gst = gst;
                 for (var_id, field_key) in identifiers {
-                    match field_implementations.get(field_key) {
+                    match field_implementations.get(&field_key) {
                         Some(field_val) => {
-                            let ident = var_id.unwrap_or(field_key);
+                            let ident = var_id.unwrap_or_else(|| field_key.clone());
                             gst = gst.insert_var_ass(
-                                ident,
+                                ident.node,
                                 VariableDeclarationAssignment {
                                     identifier: ident,
                                     variable_type: None,
@@ -688,28 +719,28 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
             }
             _ => todo!("How to unpack this?"),
         },
-        Decl::VarDeclAss(vda @ VariableDeclarationAssignment { identifier, .. }) => IR::Ok {
-            gst: gst.insert_var_ass(identifier, vda),
+        Decl::VarDeclAss(vda) => IR::Ok {
+            gst: gst.insert_var_ass(vda.identifier.node, vda),
             val: (),
         },
-        Decl::FnDecl(fdd @ FunctionDeclaration { identifier, .. }) => IR::Ok {
-            gst: gst.insert_fn_decl(identifier, fdd),
+        Decl::FnDecl(fdd) => IR::Ok {
+            gst: gst.insert_fn_decl(fdd.identifier.node, fdd),
             val: (),
         },
-        Decl::StructDecl(sdl @ StructDeclaration { identifier, .. }) => IR::Ok {
-            gst: gst.insert_struct_decl(identifier, sdl),
+        Decl::StructDecl(sdl) => IR::Ok {
+            gst: gst.insert_struct_decl(sdl.identifier.node, sdl),
             val: (),
         },
-        Decl::TypeDecl(tal @ TypeAlias { identifier, .. }) => IR::Ok {
-            gst: gst.insert_type_decl(identifier, tal),
+        Decl::TypeDecl(tal) => IR::Ok {
+            gst: gst.insert_type_decl(tal.identifier.node, tal),
             val: (),
         },
-        Decl::TraitDecl(tdl @ TraitDecl { identifier, .. }) => IR::Ok {
-            gst: gst.insert_trait_decl(identifier, tdl),
+        Decl::TraitDecl(tdl) => IR::Ok {
+            gst: gst.insert_trait_decl(tdl.identifier.node, tdl),
             val: (),
         },
-        Decl::EnumDecl(edl @ EnumDeclaration { identifier, .. }) => IR::Ok {
-            gst: gst.insert_enum_decl(identifier, edl),
+        Decl::EnumDecl(edl) => IR::Ok {
+            gst: gst.insert_enum_decl(edl.identifier.node, edl),
             val: (),
         },
     }
@@ -721,7 +752,7 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
             identifier,
             parameters,
             body,
-        }) => match gst.lookup_fn_decl(identifier) {
+        }) => match gst.lookup_fn_decl(identifier.node) {
             Some(decl) => {
                 let args = decl.parameters.len();
                 let pars = parameters.len();
@@ -745,16 +776,12 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
             }
             None => IR::Err(IE::FnErrMissingDeclaration(identifier)),
         },
-        Impl::TraitImpl(
-            til @ TraitImpl {
-                trait_identifier, ..
-            },
-        ) => match gst.lookup_trait_decl(trait_identifier) {
+        Impl::TraitImpl(til) => match gst.lookup_trait_decl(til.trait_identifier.node) {
             Some(_) => IR::Ok {
-                gst: gst.insert_trait_impl(trait_identifier, til),
+                gst: gst.insert_trait_impl(til.trait_identifier.node, til),
                 val: (),
             },
-            None => IR::Err(IE::TraitErrMissingDeclaration(trait_identifier)),
+            None => IR::Err(IE::TraitErrMissingDeclaration(til.trait_identifier)),
         },
     }
 }
@@ -765,9 +792,9 @@ pub fn import_module<'a>(gst: GlobalSymbolTable<'a>, import: Import<'a>) -> IR<'
 
 pub fn unpack_expr<'a>(
     gst: &GlobalSymbolTable<'a>,
-    expr: PExpr<'a>,
-) -> Result<Vec<PExpr<'a>>, IE<'a>> {
-    match expr {
+    expr: Spanned<PExpr<'a>>,
+) -> Result<Vec<Spanned<PExpr<'a>>>, IE<'a>> {
+    match expr.node {
         PExpr::Nil => Err(IE::UnpackingNonUnpackableType(Type::nil())),
         PExpr::Literal(p) => match p {
             Primitive::Int(_) => Err(IE::UnpackingNonUnpackableType(Type::int())),
@@ -783,8 +810,11 @@ pub fn unpack_expr<'a>(
         }
         PExpr::List(lst) => Ok(lst),
         PExpr::Variable(var) => match gst.lookup_var(var) {
-            Some(val) => unpack_expr(gst, val.value().clone()),
-            None => Err(IE::UndefinedVariable(var)),
+            Some(val) => unpack_expr(gst, val.value.clone()),
+            None => Err(IE::UndefinedVariable(Spanned {
+                span: expr.span,
+                node: var,
+            })),
         },
         PExpr::Group(inner) => unpack_expr(gst, *inner),
         PExpr::FunctionCall {
@@ -799,20 +829,22 @@ pub fn unpack_expr<'a>(
         PExpr::StructFieldAccessing {
             ident: identifier,
             field,
-        } => match gst.lookup_var(identifier) {
+        } => match gst.lookup_var(identifier.node) {
             Some(var) => {
                 let b2_type = var
-                    .b2_type()
-                    .cloned()
-                    .unwrap_or_else(|| infer_type(gst, var.value()));
-                match b2_type {
-                    Type::Mono(MonoType::TypeVar(ident)) => match gst.lookup_struct_decl(ident) {
-                        Some(struct_decl) => match struct_decl.has_field(field) {
-                            true => match var.value() {
+                    .variable_type
+                    .as_ref()
+                    .map(|t| t.node.clone())
+                    .unwrap_or_else(|| infer_type(gst, &var.value));
+                match &b2_type {
+                    Type::Mono(MonoType::TypeVar(ident)) => match gst.lookup_struct_decl(ident.node)
+                    {
+                        Some(struct_decl) => match struct_decl.fields.contains_key(&field) {
+                            true => match &var.value.node {
                                 PExpr::Struct {
                                     field_implementations,
                                     ..
-                                } => match field_implementations.get(field) {
+                                } => match field_implementations.get(&field) {
                                     Some(expr) => unpack_expr(gst, expr.clone()),
                                     None => unreachable!(
                                         "Struct was checked for the field: {field}'s existance in an earlier branch, but did not exist: {var:?}"
@@ -822,16 +854,34 @@ pub fn unpack_expr<'a>(
                                     "Struct was either typed or inferred as a struct, it was: {v:?}"
                                 ),
                             },
-                            false => Err(IE::StructAccessingOnNonExistingField { ident, field }),
+                            false => Err(IE::StructAccessingOnNonExistingField {
+                                ident: ident.clone(),
+                                field,
+                            }),
                         },
-                        None => Err(IE::StructAccessingOnNonStruct(identifier, field, b2_type)),
+                        None => Err(IE::StructAccessingOnNonStruct(
+                            identifier,
+                            field,
+                            b2_type.clone(),
+                        )),
                     },
-                    _ => Err(IE::StructAccessingOnNonStruct(identifier, field, b2_type)),
+                    _ => Err(IE::StructAccessingOnNonStruct(
+                        identifier,
+                        field,
+                        b2_type.clone(),
+                    )),
                 }
             }
             None => Err(IE::UndefinedVariable(identifier)),
         },
         PExpr::Enum { values, .. } => Ok(values),
+    }
+}
+
+fn spanned_type<'a>(gst: &GlobalSymbolTable<'a>, e: &Spanned<PExpr<'a>>) -> Spanned<Type<'a>> {
+    Spanned {
+        span: e.span.clone(),
+        node: infer_type(gst, e),
     }
 }
 
@@ -844,27 +894,34 @@ fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a> {
             Primitive::Str(_) => Type::str(),
             Primitive::Bool(_) => Type::bool(),
         },
-        PExpr::Tuple(fst, snd) => Type::tuple(infer_type(gst, fst), infer_type(gst, snd)),
-        PExpr::List(xs) => Type::list(xs.first().map(|x| infer_type(gst, x)).unwrap_or_default()),
+        PExpr::Tuple(fst, snd) => {
+            Type::tuple(spanned_type(gst, fst), spanned_type(gst, snd))
+        }
+        PExpr::List(xs) => Type::list(
+            xs.first()
+                .map(|x| spanned_type(gst, x))
+                .unwrap_or_default(),
+        ),
         PExpr::Variable(var) => match gst.lookup_var(var) {
             Some(var) => var
-                .b2_type()
-                .cloned()
-                .unwrap_or_else(|| infer_type(gst, var.value())),
+                .variable_type
+                .as_ref()
+                .map(|t| t.node.clone())
+                .unwrap_or_else(|| infer_type(gst, &var.value)),
             None => todo!(),
         },
-        PExpr::Group(lex_expr) => infer_type(gst, lex_expr),
+        PExpr::Group(inner) => infer_type(gst, inner),
         PExpr::FunctionCall { arguments, .. } => {
             let xs = arguments
                 .iter()
-                .map(|x| infer_type(gst, x))
+                .map(|x| spanned_type(gst, x))
                 .collect::<Vec<_>>();
+            let nil = || Spanned::empty(Type::nil());
             match xs.as_slice() {
-                [] => Type::fun(Type::nil(), Type::nil()),
-                [x] => Type::fun(x.clone(), Type::nil()),
+                [] => Type::fun(nil(), nil()),
+                [x] => Type::fun(x.clone(), nil()),
                 [x, y] => Type::fun(x.clone(), y.clone()),
-                xs => TypeParser::fold_funs(xs.to_vec())
-                    .unwrap_or_else(|_| Type::fun(Type::nil(), Type::nil())),
+                xs => TypeParser::fold_funs(xs.to_vec()).unwrap_or_else(|_| Type::fun(nil(), nil())),
             }
         }
         PExpr::Op(b2_op) => match b2_op.inner() {
@@ -900,33 +957,26 @@ fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a> {
                 | BinOp::Or => Type::bool(),
             },
         },
-        PExpr::Struct {
-            ident: identifier, ..
-        } => Type::var(identifier),
-        PExpr::StructFieldAccessing {
-            ident: identifier,
-            field,
-        } => gst
-            .lookup_struct_decl(identifier)
-            .and_then(|d| d.get_field(field))
-            .cloned()
+        PExpr::Struct { ident, .. } => Type::var(ident.clone()),
+        PExpr::StructFieldAccessing { ident, field } => gst
+            .lookup_struct_decl(ident.node)
+            .and_then(|d| d.fields.get(field))
+            .map(|t| t.node.clone())
             .unwrap_or_default(),
         PExpr::Enum {
-            ident: identifier,
-            instance,
-            ..
-        } => Type::r#enum(identifier, instance),
+            ident, instance, ..
+        } => Type::r#enum(ident.clone(), instance.clone()),
     }
 }
 
 fn invoke_function<'a>(
     gst: &GlobalSymbolTable<'a>,
-    identifier: &'a str,
-    arguments: Vec<PExpr<'a>>,
-) -> Result<PExpr<'a>, IE<'a>> {
+    identifier: Spanned<&'a str>,
+    arguments: Vec<Spanned<PExpr<'a>>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
     let fun = gst
-        .lookup_fn_impl(identifier)
-        .ok_or(IE::FnErrMissingImplementation(identifier))?;
+        .lookup_fn_impl(identifier.node)
+        .ok_or_else(|| IE::FnErrMissingImplementation(identifier.clone()))?;
 
     let parameters = &fun.parameters;
 
@@ -949,12 +999,16 @@ fn invoke_function<'a>(
     {
         match (arg, opt_par.clone()) {
             (None, None) => {
-                return Err(IE::FnErrMissingArgument(identifier, i, par_id));
+                return Err(IE::FnErrMissingArgument(identifier, i, par_id.clone()));
             }
             (Some(arg), _) | (_, Some(arg)) => {
                 function_gst = function_gst.insert_var_ass(
-                    par_id,
-                    VariableDeclarationAssignment::new(par_id, None, arg),
+                    par_id.node,
+                    VariableDeclarationAssignment {
+                        identifier: par_id.clone(),
+                        variable_type: None,
+                        value: arg,
+                    },
                 );
             }
         }
@@ -963,7 +1017,7 @@ fn invoke_function<'a>(
     for stmt in fun.body.iter() {
         match stmt {
             PStmt::Return { value } => {
-                let val: PExpr<'a> = eval_expr(&function_gst, value.clone().unwrap_or_default())?;
+                let val: Spanned<PExpr<'a>> = eval_expr(&function_gst, value.clone().unwrap_or_default())?;
                 return Ok(val.clone());
             }
             _ => match interpret(function_gst.clone(), stmt.clone()) {
@@ -977,43 +1031,50 @@ fn invoke_function<'a>(
         }
     }
 
-    Ok(PExpr::Nil)
+    Ok(nil())
 }
 
-fn eval_operation<'a>(gst: &GlobalSymbolTable<'a>, op: B2Op<'a>) -> Result<PExpr<'a>, IE<'a>> {
+fn eval_operation<'a>(gst: &GlobalSymbolTable<'a>, op: B2Op<'a>) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
     todo!()
 }
 
-fn eval_expr<'a>(gst: &GlobalSymbolTable<'a>, expr: PExpr<'a>) -> Result<PExpr<'a>, IE<'a>> {
-    match expr {
+fn eval_expr<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    expr: Spanned<PExpr<'a>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    match expr.node {
         PExpr::Variable(ident) => match gst.lookup_var(ident) {
-            Some(dcl) => eval_expr(gst, dcl.value().clone()),
-            None => Err(IE::UndefinedVariable(ident)),
+            Some(dcl) => eval_expr(gst, dcl.value.clone()),
+            None => Err(IE::UndefinedVariable(Spanned {
+                span: expr.span,
+                node: ident,
+            })),
         },
         PExpr::Group(inner) => eval_expr(gst, *inner),
         PExpr::FunctionCall {
             ident: identifier,
             arguments,
-        } => invoke_function(&gst, identifier, arguments),
-        PExpr::Op(op) => eval_operation(&gst, *op),
+        } => invoke_function(gst, identifier, arguments),
+        PExpr::Op(op) => eval_operation(gst, *op),
         PExpr::StructFieldAccessing {
             ident: identifier,
             field,
-        } => match gst.lookup_var(identifier) {
-            Some(dcl) => match dcl.value() {
+        } => match gst.lookup_var(identifier.node) {
+            Some(dcl) => match &dcl.value.node {
                 PExpr::Struct {
                     field_implementations,
                     ..
-                } => field_implementations.get(field).cloned().ok_or_else(|| {
-                    IE::StructAccessingOnNonExistingField {
+                } => field_implementations
+                    .get(&field)
+                    .cloned()
+                    .ok_or_else(|| IE::StructAccessingOnNonExistingField {
                         ident: identifier,
                         field,
-                    }
-                }),
+                    }),
                 other => Err(IE::StructAccessingOnNonStruct(
                     identifier,
                     field,
-                    infer_type(&gst, other),
+                    infer_type(gst, other),
                 )),
             },
             None => Err(IE::StructAccessingOnNonExistingStruct {
