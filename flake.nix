@@ -72,6 +72,12 @@
           packages.default = self'.packages.basic2;
           devShells.default = self'.devShells.stable;
 
+          packages.tree-sitter-basic2 = pkgs.tree-sitter.buildGrammar {
+            language = "basic2";
+            versoin = "0.1.0";
+            src = ./tree-sitter;
+          };
+
           packages.basic2 = (rustPackage "");
 
           devShells.nightly = (
