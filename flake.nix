@@ -74,7 +74,7 @@
 
           packages.tree-sitter-basic2 = pkgs.tree-sitter.buildGrammar {
             language = "basic2";
-            versoin = "0.1.0";
+            version = "0.1.0";
             src = ./tree-sitter;
           };
 
