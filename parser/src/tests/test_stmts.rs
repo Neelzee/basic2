@@ -17,7 +17,8 @@ use crate::{
 };
 use common::types::{MonoType, PolyType, Type};
 use p_macros::{
-    b2, create_return_type, hashmap, lbop, leel, lfin, lfne, lg, lprt, ltype, lv, lvda, lvdar, lyv, rt,
+    b2, create_return_type, hashmap, lbop, leel, lfin, lfne, lg, lprt, ltype, lv, lvda, lvdar, lyv,
+    rt,
 };
 use rstest::rstest;
 use std::collections::HashMap;
@@ -32,7 +33,10 @@ fn test_variable_declaration() {
         "{}",
         convert_error(input, result.unwrap_err())
     );
-    assert_eq!(result.unwrap().1, PStmt::new_var_decl("FOO".into(), ltype!(NIL).into(),));
+    assert_eq!(
+        result.unwrap().1,
+        PStmt::new_var_decl("FOO".into(), ltype!(NIL).into(),)
+    );
 }
 
 #[rstest]
@@ -606,25 +610,28 @@ fn test_return_with_nested_index() {
     const INPUT: &str = r##"RETURN p[1][1][0];"##;
     let input = Input::new(INPUT);
     let expected = PStmt::Return {
-        value: Some(PExpr::Op(Box::new(
-            B2Op::postfix(
-                PExpr::Op(Box::new(
-                    B2Op::postfix(
-                        PExpr::Op(Box::new(
-                            B2Op::postfix(
-                                PExpr::Variable("p"),
-                                Postfix::Index(PExpr::Literal(Primitive::Int(1))),
-                            )
-                            .into(),
-                        )),
-                        Postfix::Index(PExpr::Literal(Primitive::Int(1))),
-                    )
-                    .into(),
-                )),
-                Postfix::Index(PExpr::Literal(Primitive::Int(0))),
-            )
+        value: Some(
+            PExpr::Op(Box::new(
+                B2Op::postfix(
+                    PExpr::Op(Box::new(
+                        B2Op::postfix(
+                            PExpr::Op(Box::new(
+                                B2Op::postfix(
+                                    PExpr::Variable("p"),
+                                    Postfix::Index(PExpr::Literal(Primitive::Int(1))),
+                                )
+                                .into(),
+                            )),
+                            Postfix::Index(PExpr::Literal(Primitive::Int(1))),
+                        )
+                        .into(),
+                    )),
+                    Postfix::Index(PExpr::Literal(Primitive::Int(0))),
+                )
+                .into(),
+            ))
             .into(),
-        )).into()),
+        ),
     };
     let result = PStmt::parse_return(input);
     assert!(
@@ -645,25 +652,28 @@ fn test_function_impl_get_age() {
         "getAge".into(),
         vec![("p".into(), None)],
         vec![PStmt::Return {
-            value: Some(PExpr::Op(Box::new(
-                B2Op::postfix(
-                    PExpr::Op(Box::new(
-                        B2Op::postfix(
-                            PExpr::Op(Box::new(
-                                B2Op::postfix(
-                                    PExpr::Variable("p"),
-                                    Postfix::Index(PExpr::Literal(Primitive::Int(1))),
-                                )
-                                .into(),
-                            )),
-                            Postfix::Index(PExpr::Literal(Primitive::Int(1))),
-                        )
-                        .into(),
-                    )),
-                    Postfix::Index(PExpr::Literal(Primitive::Int(0))),
-                )
+            value: Some(
+                PExpr::Op(Box::new(
+                    B2Op::postfix(
+                        PExpr::Op(Box::new(
+                            B2Op::postfix(
+                                PExpr::Op(Box::new(
+                                    B2Op::postfix(
+                                        PExpr::Variable("p"),
+                                        Postfix::Index(PExpr::Literal(Primitive::Int(1))),
+                                    )
+                                    .into(),
+                                )),
+                                Postfix::Index(PExpr::Literal(Primitive::Int(1))),
+                            )
+                            .into(),
+                        )),
+                        Postfix::Index(PExpr::Literal(Primitive::Int(0))),
+                    )
+                    .into(),
+                ))
                 .into(),
-            )).into()),
+            ),
         }],
     ));
     let result = PStmt::parse_function_implementation(input);

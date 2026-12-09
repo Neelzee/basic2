@@ -23,7 +23,11 @@ pub mod impls;
 mod parser;
 pub mod when_match;
 
-type FunImplComps<'a> = (Spanned<&'a str>, Vec<(Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)>, Vec<PStmt<'a>>);
+type FunImplComps<'a> = (
+    Spanned<&'a str>,
+    Vec<(Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)>,
+    Vec<PStmt<'a>>,
+);
 type FunDeclComps<'a> = (
     Spanned<&'a str>,
     Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
@@ -111,7 +115,10 @@ impl<'a> PStmt<'a> {
     }
 
     pub fn new_var_decl(identifier: Spanned<&'a str>, variable_type: Spanned<Type<'a>>) -> Self {
-        Self::Decl(Decl::VarDecl(VariableDeclaration { identifier, variable_type }))
+        Self::Decl(Decl::VarDecl(VariableDeclaration {
+            identifier,
+            variable_type,
+        }))
     }
 
     pub fn new_var_decl_ass(
@@ -119,7 +126,11 @@ impl<'a> PStmt<'a> {
         variable_type: Option<Spanned<Type<'a>>>,
         value: Spanned<PExpr<'a>>,
     ) -> Self {
-        Self::Decl(Decl::VarDeclAss(VariableDeclarationAssignment { identifier, variable_type, value }))
+        Self::Decl(Decl::VarDeclAss(VariableDeclarationAssignment {
+            identifier,
+            variable_type,
+            value,
+        }))
     }
 
     pub fn new_fn_decl(
@@ -128,7 +139,12 @@ impl<'a> PStmt<'a> {
         generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
         return_type: Option<Spanned<Type<'a>>>,
     ) -> Self {
-        Self::Decl(Decl::FnDecl(FunctionDeclaration { identifier, parameters, generics, return_type }))
+        Self::Decl(Decl::FnDecl(FunctionDeclaration {
+            identifier,
+            parameters,
+            generics,
+            return_type,
+        }))
     }
 
     pub fn new_fn_impl(
@@ -164,7 +180,11 @@ impl<'a> PStmt<'a> {
         remainder: Option<Spanned<&'a str>>,
         value: Spanned<PExpr<'a>>,
     ) -> Self {
-        Self::Decl(Decl::LstUnpk(ListUnpacking { identifiers, remainder, value }))
+        Self::Decl(Decl::LstUnpk(ListUnpacking {
+            identifiers,
+            remainder,
+            value,
+        }))
     }
 
     pub fn new_struct_unpack(

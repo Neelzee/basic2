@@ -14,13 +14,19 @@ pub struct Spanned<T> {
 
 impl<T: Default> Default for Spanned<T> {
     fn default() -> Self {
-        Self { span: Span::default(), node: Default::default() }
+        Self {
+            span: Span::default(),
+            node: Default::default(),
+        }
     }
 }
 
 impl<T> Spanned<T> {
     pub fn empty(node: T) -> Self {
-        Self { span: Span::default(), node }
+        Self {
+            span: Span::default(),
+            node,
+        }
     }
 }
 

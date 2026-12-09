@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
+use crate::b2::typ::B2Type;
 use common::spanned::Spanned;
 use parser::common::primitive::Primitive;
-use crate::b2::typ::B2Type;
 
 enum TExpr<'a> {
     Literal(Spanned<Primitive<'a>>),
@@ -23,5 +23,5 @@ enum TExpr<'a> {
     FnCall {
         fun: Spanned<&'a str>,
         args: Vec<Spanned<TExpr<'a>>>,
-    }
+    },
 }

@@ -173,36 +173,26 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
             | PExpr::Enum { .. } => IR::Err(IE::IndexingErrorInvalidType { indexee, index }),
         },
         PStmt::If { condition, body } => match eval_expr(&gst, condition) {
-            Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. }) if b => IR::Ok {
-                gst,
-                val: nil(),
-            }
-            .scope(|(gst, _)| {
-                body.into_iter().fold(
-                    IR::Ok {
-                        gst,
-                        val: nil(),
-                    },
-                    |acc, stmt| acc.and_then(|(gst_prime, _)| interpret(gst_prime, stmt)),
-                )
+            Ok(Spanned {
+                node: PExpr::Literal(Primitive::Bool(b)),
+                ..
+            }) if b => IR::Ok { gst, val: nil() }.scope(|(gst, _)| {
+                body.into_iter()
+                    .fold(IR::Ok { gst, val: nil() }, |acc, stmt| {
+                        acc.and_then(|(gst_prime, _)| interpret(gst_prime, stmt))
+                    })
             }),
-            Ok(Spanned { node: PExpr::Literal(Primitive::Bool(_)), .. }) => IR::Ok {
-                gst,
-                val: nil(),
-            },
+            Ok(Spanned {
+                node: PExpr::Literal(Primitive::Bool(_)),
+                ..
+            }) => IR::Ok { gst, val: nil() },
             Ok(v) => IR::Err(IE::ExpectedBoolGot(v)),
             Err(err) => IR::Err(err),
         },
-        PStmt::While { condition, body } => IR::Ok {
-            gst,
-            val: nil(),
+        PStmt::While { condition, body } => {
+            IR::Ok { gst, val: nil() }.scope(|(gst, _)| interpret_while(gst, condition, body))
         }
-        .scope(|(gst, _)| interpret_while(gst, condition, body)),
-        PStmt::Block { body } => IR::Ok {
-            gst,
-            val: nil(),
-        }
-        .scope(|(gst, val)| {
+        PStmt::Block { body } => IR::Ok { gst, val: nil() }.scope(|(gst, val)| {
             body.into_iter().fold(IR::Ok { gst, val }, |acc, cur| {
                 acc.and_then(|(gst, _)| interpret(gst, cur))
             })
@@ -221,11 +211,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
             condition,
             incrementer,
             body,
-        } => IR::Ok {
-            gst,
-            val: nil(),
-        }
-        .scope(|(gst, _)| {
+        } => IR::Ok { gst, val: nil() }.scope(|(gst, _)| {
             let ident = start_stmt.identifier.node;
             let gst = gst.insert_var_ass(ident, start_stmt);
             interpret_for(gst, ident, incrementer, condition, body)
@@ -297,17 +283,13 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
                                 Some(Err(err)) => {
                                     return IR::Err(err);
                                 }
-                                Some(Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. })) if b => {
-                                    return IR::Ok {
-                                        gst,
-                                        val: nil(),
-                                    }
-                                    .scope(|(gst, _)| {
+                                Some(Ok(Spanned {
+                                    node: PExpr::Literal(Primitive::Bool(b)),
+                                    ..
+                                })) if b => {
+                                    return IR::Ok { gst, val: nil() }.scope(|(gst, _)| {
                                         body.into_iter().fold(
-                                            IR::Ok {
-                                                gst,
-                                                val: nil(),
-                                            },
+                                            IR::Ok { gst, val: nil() },
                                             move |acc, stmt| {
                                                 acc.and_then(|(gst, _)| interpret(gst, stmt))
                                             },
@@ -315,23 +297,19 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
                                     });
                                 }
                                 None => {
-                                    return IR::Ok {
-                                        gst,
-                                        val: nil(),
-                                    }
-                                    .scope(|(gst, _)| {
+                                    return IR::Ok { gst, val: nil() }.scope(|(gst, _)| {
                                         body.into_iter().fold(
-                                            IR::Ok {
-                                                gst,
-                                                val: nil(),
-                                            },
+                                            IR::Ok { gst, val: nil() },
                                             move |acc, stmt| {
                                                 acc.and_then(|(gst, _)| interpret(gst, stmt))
                                             },
                                         )
                                     });
                                 }
-                                Some(Ok(Spanned { node: PExpr::Literal(Primitive::Bool(_)), .. })) => continue,
+                                Some(Ok(Spanned {
+                                    node: PExpr::Literal(Primitive::Bool(_)),
+                                    ..
+                                })) => continue,
                                 Some(_) => todo!("Invalid type"),
                             }
                         }
@@ -348,49 +326,43 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
                                 Some(Err(err)) => {
                                     return IR::Err(err);
                                 }
-                                Some(Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. })) if b => {
-                                    return IR::Ok {
-                                        gst,
-                                        val: nil(),
-                                    }
-                                    .scope(|(gst, _)| {
-                                        body.into_iter().fold(
-                                            IR::Ok {
-                                                gst,
-                                                val: nil(),
-                                            },
-                                            move |acc, stmt| {
-                                                acc.and_then(|(gst, _)| interpret(gst, stmt))
-                                            },
-                                        )
-                                    })
-                                    .and_then(|(gst, val)| IR::Ok {
-                                        gst: gst.drop_scope(),
-                                        val,
-                                    });
+                                Some(Ok(Spanned {
+                                    node: PExpr::Literal(Primitive::Bool(b)),
+                                    ..
+                                })) if b => {
+                                    return IR::Ok { gst, val: nil() }
+                                        .scope(|(gst, _)| {
+                                            body.into_iter().fold(
+                                                IR::Ok { gst, val: nil() },
+                                                move |acc, stmt| {
+                                                    acc.and_then(|(gst, _)| interpret(gst, stmt))
+                                                },
+                                            )
+                                        })
+                                        .and_then(|(gst, val)| IR::Ok {
+                                            gst: gst.drop_scope(),
+                                            val,
+                                        });
                                 }
                                 None => {
-                                    return IR::Ok {
-                                        gst,
-                                        val: nil(),
-                                    }
-                                    .scope(|(gst, _)| {
-                                        body.into_iter().fold(
-                                            IR::Ok {
-                                                gst,
-                                                val: nil(),
-                                            },
-                                            move |acc, stmt| {
-                                                acc.and_then(|(gst, _)| interpret(gst, stmt))
-                                            },
-                                        )
-                                    })
-                                    .and_then(|(gst, val)| IR::Ok {
-                                        gst: gst.drop_scope(),
-                                        val,
-                                    });
+                                    return IR::Ok { gst, val: nil() }
+                                        .scope(|(gst, _)| {
+                                            body.into_iter().fold(
+                                                IR::Ok { gst, val: nil() },
+                                                move |acc, stmt| {
+                                                    acc.and_then(|(gst, _)| interpret(gst, stmt))
+                                                },
+                                            )
+                                        })
+                                        .and_then(|(gst, val)| IR::Ok {
+                                            gst: gst.drop_scope(),
+                                            val,
+                                        });
                                 }
-                                Some(Ok(Spanned { node: PExpr::Literal(Primitive::Bool(_)), .. })) => continue,
+                                Some(Ok(Spanned {
+                                    node: PExpr::Literal(Primitive::Bool(_)),
+                                    ..
+                                })) => continue,
                                 Some(_) => todo!("Invalid type"),
                             }
                         }
@@ -446,19 +418,16 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
                                 .map(|expr| eval_expr(&gst, expr))
                                 .unwrap_or_else(|| Ok(Spanned::empty(PExpr::bool(true))))
                             {
-                                Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. }) => {
+                                Ok(Spanned {
+                                    node: PExpr::Literal(Primitive::Bool(b)),
+                                    ..
+                                }) => {
                                     if b {
                                         return body
                                             .into_iter()
-                                            .fold(
-                                                IR::Ok {
-                                                    gst,
-                                                    val: nil(),
-                                                },
-                                                move |acc, stmt| {
-                                                    acc.and_then(|(gst, _)| interpret(gst, stmt))
-                                                },
-                                            )
+                                            .fold(IR::Ok { gst, val: nil() }, move |acc, stmt| {
+                                                acc.and_then(|(gst, _)| interpret(gst, stmt))
+                                            })
                                             .and_then(|(gst, val)| IR::Ok {
                                                 gst: gst.drop_scope(),
                                                 val,
@@ -489,19 +458,16 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
                                 .map(|expr| eval_expr(&gst, expr))
                                 .unwrap_or_else(|| Ok(Spanned::empty(PExpr::bool(true))))
                             {
-                                Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. }) => {
+                                Ok(Spanned {
+                                    node: PExpr::Literal(Primitive::Bool(b)),
+                                    ..
+                                }) => {
                                     if b {
                                         return body
                                             .into_iter()
-                                            .fold(
-                                                IR::Ok {
-                                                    gst,
-                                                    val: nil(),
-                                                },
-                                                move |acc, stmt| {
-                                                    acc.and_then(|(gst, _)| interpret(gst, stmt))
-                                                },
-                                            )
+                                            .fold(IR::Ok { gst, val: nil() }, move |acc, stmt| {
+                                                acc.and_then(|(gst, _)| interpret(gst, stmt))
+                                            })
                                             .and_then(|(gst, val)| IR::Ok {
                                                 gst: gst.drop_scope(),
                                                 val,
@@ -522,10 +488,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
                     }
                 }
 
-                IR::Ok {
-                    gst,
-                    val: nil(),
-                }
+                IR::Ok { gst, val: nil() }
             }
             Some(_) => todo!(),
             None => todo!(),
@@ -541,24 +504,23 @@ fn interpret_for<'a>(
     body: Vec<PStmt<'a>>,
 ) -> IR<'a, Spanned<PExpr<'a>>> {
     match eval_expr(&gst, condition) {
-        Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. }) if b => body
+        Ok(Spanned {
+            node: PExpr::Literal(Primitive::Bool(b)),
+            ..
+        }) if b => body
             .clone()
             .into_iter()
-            .fold(
-                IR::Ok {
-                    gst,
-                    val: nil(),
-                },
-                |acc, cur| acc.and_then(|(gst, _)| interpret(gst, cur)),
-            )
+            .fold(IR::Ok { gst, val: nil() }, |acc, cur| {
+                acc.and_then(|(gst, _)| interpret(gst, cur))
+            })
             .and_then(|(gst, _)| IR::Ok {
                 gst: gst.insert_var_ass(ident, incrementer),
                 val: nil(),
             }),
-        Ok(Spanned { node: PExpr::Literal(Primitive::Bool(_)), .. }) => IR::Ok {
-            gst,
-            val: nil(),
-        },
+        Ok(Spanned {
+            node: PExpr::Literal(Primitive::Bool(_)),
+            ..
+        }) => IR::Ok { gst, val: nil() },
         Ok(_) => unreachable!("non-bool should not appear as condition in for-stmt"),
         Err(err) => IR::Err(err),
     }
@@ -570,21 +532,20 @@ fn interpret_while<'a>(
     body: Vec<PStmt<'a>>,
 ) -> IR<'a, Spanned<PExpr<'a>>> {
     match eval_expr(&gst, condition.clone()) {
-        Ok(Spanned { node: PExpr::Literal(Primitive::Bool(b)), .. }) if b => body
+        Ok(Spanned {
+            node: PExpr::Literal(Primitive::Bool(b)),
+            ..
+        }) if b => body
             .clone()
             .into_iter()
-            .fold(
-                IR::Ok {
-                    gst,
-                    val: nil(),
-                },
-                |acc, stmt| acc.and_then(|(gst_prime, _)| interpret(gst_prime, stmt)),
-            )
+            .fold(IR::Ok { gst, val: nil() }, |acc, stmt| {
+                acc.and_then(|(gst_prime, _)| interpret(gst_prime, stmt))
+            })
             .and_then(|(gst, _)| interpret_while(gst, condition, body)),
-        Ok(Spanned { node: PExpr::Literal(Primitive::Bool(_)), .. }) => IR::Ok {
-            gst,
-            val: nil(),
-        },
+        Ok(Spanned {
+            node: PExpr::Literal(Primitive::Bool(_)),
+            ..
+        }) => IR::Ok { gst, val: nil() },
         Ok(v) => IR::Err(IE::ExpectedBoolGot(v)),
         Err(err) => IR::Err(err),
     }
@@ -837,34 +798,35 @@ pub fn unpack_expr<'a>(
                     .map(|t| t.node.clone())
                     .unwrap_or_else(|| infer_type(gst, &var.value));
                 match &b2_type {
-                    Type::Mono(MonoType::TypeVar(ident)) => match gst.lookup_struct_decl(ident.node)
-                    {
-                        Some(struct_decl) => match struct_decl.fields.contains_key(&field) {
-                            true => match &var.value.node {
-                                PExpr::Struct {
-                                    field_implementations,
-                                    ..
-                                } => match field_implementations.get(&field) {
-                                    Some(expr) => unpack_expr(gst, expr.clone()),
-                                    None => unreachable!(
-                                        "Struct was checked for the field: {field}'s existance in an earlier branch, but did not exist: {var:?}"
+                    Type::Mono(MonoType::TypeVar(ident)) => {
+                        match gst.lookup_struct_decl(ident.node) {
+                            Some(struct_decl) => match struct_decl.fields.contains_key(&field) {
+                                true => match &var.value.node {
+                                    PExpr::Struct {
+                                        field_implementations,
+                                        ..
+                                    } => match field_implementations.get(&field) {
+                                        Some(expr) => unpack_expr(gst, expr.clone()),
+                                        None => unreachable!(
+                                            "Struct was checked for the field: {field}'s existance in an earlier branch, but did not exist: {var:?}"
+                                        ),
+                                    },
+                                    v => unreachable!(
+                                        "Struct was either typed or inferred as a struct, it was: {v:?}"
                                     ),
                                 },
-                                v => unreachable!(
-                                    "Struct was either typed or inferred as a struct, it was: {v:?}"
-                                ),
+                                false => Err(IE::StructAccessingOnNonExistingField {
+                                    ident: ident.clone(),
+                                    field,
+                                }),
                             },
-                            false => Err(IE::StructAccessingOnNonExistingField {
-                                ident: ident.clone(),
+                            None => Err(IE::StructAccessingOnNonStruct(
+                                identifier,
                                 field,
-                            }),
-                        },
-                        None => Err(IE::StructAccessingOnNonStruct(
-                            identifier,
-                            field,
-                            b2_type.clone(),
-                        )),
-                    },
+                                b2_type.clone(),
+                            )),
+                        }
+                    }
                     _ => Err(IE::StructAccessingOnNonStruct(
                         identifier,
                         field,
@@ -894,14 +856,8 @@ fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a> {
             Primitive::Str(_) => Type::str(),
             Primitive::Bool(_) => Type::bool(),
         },
-        PExpr::Tuple(fst, snd) => {
-            Type::tuple(spanned_type(gst, fst), spanned_type(gst, snd))
-        }
-        PExpr::List(xs) => Type::list(
-            xs.first()
-                .map(|x| spanned_type(gst, x))
-                .unwrap_or_default(),
-        ),
+        PExpr::Tuple(fst, snd) => Type::tuple(spanned_type(gst, fst), spanned_type(gst, snd)),
+        PExpr::List(xs) => Type::list(xs.first().map(|x| spanned_type(gst, x)).unwrap_or_default()),
         PExpr::Variable(var) => match gst.lookup_var(var) {
             Some(var) => var
                 .variable_type
@@ -921,7 +877,9 @@ fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a> {
                 [] => Type::fun(nil(), nil()),
                 [x] => Type::fun(x.clone(), nil()),
                 [x, y] => Type::fun(x.clone(), y.clone()),
-                xs => TypeParser::fold_funs(xs.to_vec()).unwrap_or_else(|_| Type::fun(nil(), nil())),
+                xs => {
+                    TypeParser::fold_funs(xs.to_vec()).unwrap_or_else(|_| Type::fun(nil(), nil()))
+                }
             }
         }
         PExpr::Op(b2_op) => match b2_op.inner() {
@@ -1017,7 +975,8 @@ fn invoke_function<'a>(
     for stmt in fun.body.iter() {
         match stmt {
             PStmt::Return { value } => {
-                let val: Spanned<PExpr<'a>> = eval_expr(&function_gst, value.clone().unwrap_or_default())?;
+                let val: Spanned<PExpr<'a>> =
+                    eval_expr(&function_gst, value.clone().unwrap_or_default())?;
                 return Ok(val.clone());
             }
             _ => match interpret(function_gst.clone(), stmt.clone()) {
@@ -1034,7 +993,10 @@ fn invoke_function<'a>(
     Ok(nil())
 }
 
-fn eval_operation<'a>(gst: &GlobalSymbolTable<'a>, op: B2Op<'a>) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+fn eval_operation<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    op: B2Op<'a>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
     todo!()
 }
 
@@ -1064,13 +1026,12 @@ fn eval_expr<'a>(
                 PExpr::Struct {
                     field_implementations,
                     ..
-                } => field_implementations
-                    .get(&field)
-                    .cloned()
-                    .ok_or_else(|| IE::StructAccessingOnNonExistingField {
+                } => field_implementations.get(&field).cloned().ok_or_else(|| {
+                    IE::StructAccessingOnNonExistingField {
                         ident: identifier,
                         field,
-                    }),
+                    }
+                }),
                 other => Err(IE::StructAccessingOnNonStruct(
                     identifier,
                     field,

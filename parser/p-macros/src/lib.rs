@@ -177,7 +177,11 @@ macro_rules! lvda {
         $type:expr,
         $value:expr
     ) => {
-        PStmt::new_var_decl_ass($ident.into(), Some($type.into()), $crate::sp!($value.into()))
+        PStmt::new_var_decl_ass(
+            $ident.into(),
+            Some($type.into()),
+            $crate::sp!($value.into()),
+        )
     };
     (
         $ident:expr,

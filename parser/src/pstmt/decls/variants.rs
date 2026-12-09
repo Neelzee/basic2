@@ -4,7 +4,9 @@ use crate::{
     ptypes::TypeParser,
 };
 use common::{
-    AsB2Type, spanned::Spanned, types::{MonoType, PolyType, Type},
+    AsB2Type,
+    spanned::Spanned,
+    types::{MonoType, PolyType, Type},
 };
 use std::collections::HashMap;
 

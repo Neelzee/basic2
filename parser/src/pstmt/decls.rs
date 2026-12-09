@@ -100,7 +100,11 @@ impl<'a> Decl<'a> {
         generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
         fields: HashMap<Spanned<&'a str>, Spanned<Type<'a>>>,
     ) -> Self {
-        Self::StructDecl(StructDeclaration { identifier, generics, fields })
+        Self::StructDecl(StructDeclaration {
+            identifier,
+            generics,
+            fields,
+        })
     }
 
     pub fn new_type(
@@ -108,7 +112,11 @@ impl<'a> Decl<'a> {
         generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
         b2_type: Spanned<Type<'a>>,
     ) -> Self {
-        Self::TypeDecl(TypeAlias { identifier, generics, b2_type })
+        Self::TypeDecl(TypeAlias {
+            identifier,
+            generics,
+            b2_type,
+        })
     }
 
     pub fn new_trait(
@@ -126,6 +134,11 @@ impl<'a> Decl<'a> {
         generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
         return_type: Option<Spanned<Type<'a>>>,
     ) -> Self {
-        Self::FnDecl(FunctionDeclaration { identifier, parameters, generics, return_type })
+        Self::FnDecl(FunctionDeclaration {
+            identifier,
+            parameters,
+            generics,
+            return_type,
+        })
     }
 }

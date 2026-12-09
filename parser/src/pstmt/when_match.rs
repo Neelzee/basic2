@@ -1,6 +1,10 @@
 use crate::{
-    pexpr::PExpr, pstmt::PStmt, ptypes::TypeParser, utils::{
-        B2PResult, Input, helper_parsers::{parse_identifier, parse_poly_list_with, parse_statements, spanned},
+    pexpr::PExpr,
+    pstmt::PStmt,
+    ptypes::TypeParser,
+    utils::{
+        B2PResult, Input,
+        helper_parsers::{parse_identifier, parse_poly_list_with, parse_statements, spanned},
     },
 };
 use common::{
@@ -14,7 +18,9 @@ use common::{
             },
         },
         types::{LIST_DELIMITER, LIST_END, LIST_START},
-    }, spanned::Spanned, types::Type,
+    },
+    spanned::Spanned,
+    types::Type,
 };
 use nom::{
     Parser,
@@ -30,7 +36,9 @@ use nom::{
 #[derive(Debug, PartialEq, Clone)]
 pub enum WhenMatch<'a> {
     /// [ ]
-    EmptyList { condition: Option<Spanned<PExpr<'a>>> },
+    EmptyList {
+        condition: Option<Spanned<PExpr<'a>>>,
+    },
     /// [x]
     Singleton {
         ident: &'a str,

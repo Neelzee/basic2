@@ -72,36 +72,18 @@ impl<'a> GlobalSymbolTable<'a> {
         for stmt in module.statements() {
             gst = match stmt {
                 PStmt::Decl(decl) => match decl {
-                    Decl::VarDecl(var) => {
-                        gst.insert_var(var.identifier.node, var)
-                    }
-                    Decl::VarDeclAss(var) => {
-                        gst.insert_var_ass(var.identifier.node, var)
-                    }
-                    Decl::FnDecl(d) => {
-                        gst.insert_fn_decl(d.identifier.node, d)
-                    }
-                    Decl::StructDecl(d) => {
-                        gst.insert_struct_decl(d.identifier.node, d)
-                    }
-                    Decl::TypeDecl(d) => {
-                        gst.insert_type_decl(d.identifier.node, d)
-                    }
-                    Decl::TraitDecl(d) => {
-                        gst.insert_trait_decl(d.identifier.node, d)
-                    }
-                    Decl::EnumDecl(d) => {
-                        gst.insert_enum_decl(d.identifier.node, d)
-                    }
+                    Decl::VarDecl(var) => gst.insert_var(var.identifier.node, var),
+                    Decl::VarDeclAss(var) => gst.insert_var_ass(var.identifier.node, var),
+                    Decl::FnDecl(d) => gst.insert_fn_decl(d.identifier.node, d),
+                    Decl::StructDecl(d) => gst.insert_struct_decl(d.identifier.node, d),
+                    Decl::TypeDecl(d) => gst.insert_type_decl(d.identifier.node, d),
+                    Decl::TraitDecl(d) => gst.insert_trait_decl(d.identifier.node, d),
+                    Decl::EnumDecl(d) => gst.insert_enum_decl(d.identifier.node, d),
                     _ => gst,
                 },
                 PStmt::Impl(impls) => match impls {
-                    Impl::FnImpl(d) => {
-                        gst.insert_fn_impl(d.identifier.node, d)
-                    }
-                    Impl::TraitImpl(
-                        d,
-                    ) => gst.insert_trait_impl(d.trait_identifier.node, d),
+                    Impl::FnImpl(d) => gst.insert_fn_impl(d.identifier.node, d),
+                    Impl::TraitImpl(d) => gst.insert_trait_impl(d.trait_identifier.node, d),
                 },
                 PStmt::VariableReassignment { .. }
                 | PStmt::ListReassignment { .. }

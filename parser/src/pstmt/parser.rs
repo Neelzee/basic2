@@ -1,10 +1,16 @@
 use crate::{
-    common::binop::BinOp, pexpr::PExpr, pstmt::{
+    common::binop::BinOp,
+    pexpr::PExpr,
+    pstmt::{
         FunDeclComps, FunImplComps, Import, PStmt, decls::variants::VariableDeclarationAssignment,
         when_match::WhenMatch,
-    }, ptypes::TypeParser, utils::{
-        B2PError, B2PResult, Input, helper_parsers::{
-            parse_comments, parse_identifier, parse_parameters, parse_poly_list_with, parse_statements, spanned,
+    },
+    ptypes::TypeParser,
+    utils::{
+        B2PError, B2PResult, Input,
+        helper_parsers::{
+            parse_comments, parse_identifier, parse_parameters, parse_poly_list_with,
+            parse_statements, spanned,
         },
     },
 };
@@ -41,7 +47,9 @@ use common::{
             },
         },
         types::{LIST_DELIMITER, LIST_END, LIST_START, TUPLE_DELIMITER, TUPLE_END, TUPLE_START},
-    }, spanned::{Span, Spanned}, types::Type,
+    },
+    spanned::{Span, Spanned},
+    types::Type,
 };
 use nom::{
     Parser,
@@ -106,7 +114,10 @@ impl<'a> PStmt<'a> {
             "return",
             delimited(
                 preceded(multispace0, context("return-kw", tag(RETURN_STMT_KW))),
-                context("return-value", opt(preceded(space0, spanned(PExpr::parse_expr)))),
+                context(
+                    "return-value",
+                    opt(preceded(space0, spanned(PExpr::parse_expr))),
+                ),
                 tag(END_STMT_KW),
             ),
         )
@@ -176,9 +187,13 @@ impl<'a> PStmt<'a> {
             ),
             tag(END_STMT_KW),
         )
-        .map(|(identifier, variable_type, value)| {
-            VariableDeclarationAssignment { identifier, variable_type, value }
-        })
+        .map(
+            |(identifier, variable_type, value)| VariableDeclarationAssignment {
+                identifier,
+                variable_type,
+                value,
+            },
+        )
         .parse(input)
     }
 
@@ -299,7 +314,9 @@ impl<'a> PStmt<'a> {
             .parse(input)
     }
 
-    fn parse_generics(input: Input<'a>) -> B2PResult<'a, Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>> {
+    fn parse_generics(
+        input: Input<'a>,
+    ) -> B2PResult<'a, Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>> {
         context(
             "parse-generics",
             parse_poly_list_with(
@@ -487,7 +504,9 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
-    pub fn parse_struct_field_statement(input: Input<'a>) -> B2PResult<'a, (Spanned<&'a str>, Spanned<Type<'a>>)> {
+    pub fn parse_struct_field_statement(
+        input: Input<'a>,
+    ) -> B2PResult<'a, (Spanned<&'a str>, Spanned<Type<'a>>)> {
         pair(
             pair(
                 preceded(
@@ -556,7 +575,12 @@ impl<'a> PStmt<'a> {
             delimited(
                 (tag(VARIABLE_DECLARATION), multispace0),
                 (
-                    parse_poly_list_with(TUPLE_START, TUPLE_DELIMITER, TUPLE_END, spanned(parse_identifier)),
+                    parse_poly_list_with(
+                        TUPLE_START,
+                        TUPLE_DELIMITER,
+                        TUPLE_END,
+                        spanned(parse_identifier),
+                    ),
                     (multispace0, tag(UNPACK_KW), multispace0),
                     spanned(PExpr::parse_expr),
                 ),
@@ -579,7 +603,8 @@ impl<'a> PStmt<'a> {
                         LIST_END,
                         alt((
                             spanned(parse_identifier).map(|i| Ok(i)),
-                            preceded(tag(LIST_UNPACKING_KW), spanned(parse_identifier)).map(|i| Err(i)),
+                            preceded(tag(LIST_UNPACKING_KW), spanned(parse_identifier))
+                                .map(|i| Err(i)),
                         )),
                     ),
                     (multispace0, tag(UNPACK_KW), multispace0),
@@ -590,8 +615,10 @@ impl<'a> PStmt<'a> {
         )
         .parse(input)?;
 
-
-        let mut remainders = idents.iter().filter_map(|i| i.clone().err()).collect::<Vec<_>>();
+        let mut remainders = idents
+            .iter()
+            .filter_map(|i| i.clone().err())
+            .collect::<Vec<_>>();
         if remainders.len() >= 2 {
             return Err(nom::Err::Error(B2PError::from_error_kind(
                 input,
@@ -645,7 +672,11 @@ impl<'a> PStmt<'a> {
                             (tag(FOR_CONDITION_START_KW), multispace0),
                             (
                                 Self::_parse_variable_declaration_assignment,
-                                delimited(multispace0, spanned(PExpr::parse_expr), tag(END_STMT_KW)),
+                                delimited(
+                                    multispace0,
+                                    spanned(PExpr::parse_expr),
+                                    tag(END_STMT_KW),
+                                ),
                                 // TODO: REASISGMNENT
                                 preceded(multispace0, Self::_parse_variable_reassignment),
                             ),
@@ -671,7 +702,10 @@ impl<'a> PStmt<'a> {
         context(
             "list-reassignment",
             (
-                context("indexee", spanned(alt((PExpr::parse_list, PExpr::parse_variable)))),
+                context(
+                    "indexee",
+                    spanned(alt((PExpr::parse_list, PExpr::parse_variable))),
+                ),
                 context(
                     "index",
                     delimited(
@@ -682,7 +716,11 @@ impl<'a> PStmt<'a> {
                 ),
                 context(
                     "reassignment",
-                    delimited(multispace0, opt(spanned(BinOp::parse_symbol)), tag(ASSIGNMENT_KW)),
+                    delimited(
+                        multispace0,
+                        opt(spanned(BinOp::parse_symbol)),
+                        tag(ASSIGNMENT_KW),
+                    ),
                 ),
                 context(
                     "new_value",

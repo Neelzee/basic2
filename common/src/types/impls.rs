@@ -1,5 +1,6 @@
 use crate::{
-    ToB2, consts::{
+    ToB2,
+    consts::{
         pstms::{
             ENUM_INDEXING,
             fns::{
@@ -11,7 +12,9 @@ use crate::{
             BOOL_TYPE_KW, FLOAT_TYPE_KW, INT_TYPE_KW, LIST_END, LIST_START, NIL_TYPE_KW,
             SELF_TYPE_KW, STR_TYPE_KW, TUPLE_DELIMITER, TUPLE_END, TUPLE_START,
         },
-    }, spanned::Spanned, types::{MonoType, PolyType, Type},
+    },
+    spanned::Spanned,
+    types::{MonoType, PolyType, Type},
 };
 
 impl<'a> Type<'a> {
@@ -99,7 +102,11 @@ impl<'a> ToB2 for MonoType<'a> {
             MonoType::TypeVar(v) => v.to_string(),
             MonoType::TypeVarGen(v, items) => format!(
                 "{v}{FUNCTION_GENERICS_START}{}{FUNCTION_GENERICS_END}",
-                items.into_iter().map(|s| s.node).collect::<Vec<_>>().join(FUNCTION_GENERICS_DELIMITER)
+                items
+                    .into_iter()
+                    .map(|s| s.node)
+                    .collect::<Vec<_>>()
+                    .join(FUNCTION_GENERICS_DELIMITER)
             ),
             MonoType::EnumVariant(id, var) => format!("{id}{ENUM_INDEXING}{var}"),
             MonoType::StructType(ident) => ident.to_string(),

@@ -1,5 +1,6 @@
 use crate::utils::{
-    B2PError, B2PResult, Input, helper_parsers::{parse_identifier, parse_poly_list_with, spanned},
+    B2PError, B2PResult, Input,
+    helper_parsers::{parse_identifier, parse_poly_list_with, spanned},
 };
 use common::{
     consts::{
@@ -14,7 +15,9 @@ use common::{
             BOOL_TYPE_KW, FLOAT_TYPE_KW, INT_TYPE_KW, LIST_END, LIST_START, NIL_TYPE_KW,
             SELF_TYPE_KW, STR_TYPE_KW, TUPLE_DELIMITER, TUPLE_END, TUPLE_START,
         },
-    }, spanned::{Span, Spanned}, types::{MonoType, PolyType, Type},
+    },
+    spanned::{Span, Spanned},
+    types::{MonoType, PolyType, Type},
 };
 use nom::{
     Parser,
@@ -131,12 +134,20 @@ impl<'a> TypeParser {
             .parse(input)
     }
 
-        pub fn fold_funs(mut xs: Vec<Spanned<Type>>) -> Result<Type, ()> {
+    pub fn fold_funs(mut xs: Vec<Spanned<Type>>) -> Result<Type, ()> {
         let last = xs.pop().ok_or(())?;
-        if xs.is_empty() { return Err(()); }
+        if xs.is_empty() {
+            return Err(());
+        }
         let folded = xs.into_iter().rev().fold(last, |out, inp| Spanned {
-            span: Span { start: inp.span.start, end: out.span.end },
-            node: Type::Poly(PolyType::FnType { input: Box::new(inp), output: Box::new(out) }),
+            span: Span {
+                start: inp.span.start,
+                end: out.span.end,
+            },
+            node: Type::Poly(PolyType::FnType {
+                input: Box::new(inp),
+                output: Box::new(out),
+            }),
         });
         Ok(folded.node)
     }
@@ -156,7 +167,10 @@ impl<'a> TypeParser {
                             "function-arrow",
                             (multispace0, tag(FUNCTION_TYPE_ARROW_KW), multispace0),
                         ),
-                        context("output-type", spanned(TypeParser::parse_type).map(|t| Box::new(t))),
+                        context(
+                            "output-type",
+                            spanned(TypeParser::parse_type).map(|t| Box::new(t)),
+                        ),
                     ),
                     (multispace0, tag(FUNCTION_TYPE_END)),
                 )
@@ -184,7 +198,11 @@ impl<'a> TypeParser {
     pub fn parse_enum_variant(input: Input<'a>) -> B2PResult<'a, Type> {
         context(
             "enum-variant",
-            separated_pair(spanned(parse_identifier), tag(ENUM_INDEXING), spanned(parse_identifier)),
+            separated_pair(
+                spanned(parse_identifier),
+                tag(ENUM_INDEXING),
+                spanned(parse_identifier),
+            ),
         )
         .map(|(e, v)| Type::Mono(MonoType::EnumVariant(e, v)))
         .parse(input)

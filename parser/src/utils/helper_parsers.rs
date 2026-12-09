@@ -1,10 +1,15 @@
 use crate::{
-    pexpr::PExpr, pstmt::PStmt, utils::{B2PError, B2PResult, Input},
+    pexpr::PExpr,
+    pstmt::PStmt,
+    utils::{B2PError, B2PResult, Input},
 };
-use common::{consts::pstms::{
-    ASSIGNMENT_KW, MULTI_LINE_COMMENT_END, MULTI_LINE_COMMENT_START, SINGLE_LINE_COMMENT,
-    SINGLE_LINE_COMMENT_END, UNUSED_IDENTIFIER,
-}, spanned::{Span, Spanned}};
+use common::{
+    consts::pstms::{
+        ASSIGNMENT_KW, MULTI_LINE_COMMENT_END, MULTI_LINE_COMMENT_START, SINGLE_LINE_COMMENT,
+        SINGLE_LINE_COMMENT_END, UNUSED_IDENTIFIER,
+    },
+    spanned::{Span, Spanned},
+};
 use nom::{
     Parser,
     branch::{alt, permutation},
@@ -77,7 +82,9 @@ where
     )
 }
 
-pub fn parse_parameters<'a>(input: Input<'a>) -> B2PResult<'a, (Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)> {
+pub fn parse_parameters<'a>(
+    input: Input<'a>,
+) -> B2PResult<'a, (Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)> {
     context(
         "parse-parameters",
         pair(
@@ -162,6 +169,12 @@ pub fn spanned<'a, O>(
         let start = input.location_offset();
         let (rest, node) = inner.parse(input)?;
         let end = rest.location_offset();
-        Ok((rest, Spanned { node, span: Span { start, end } }))
+        Ok((
+            rest,
+            Spanned {
+                node,
+                span: Span { start, end },
+            },
+        ))
     }
 }

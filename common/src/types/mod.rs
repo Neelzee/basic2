@@ -39,7 +39,13 @@ pub enum MonoType<'a> {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum PolyType<T> {
-    Tuple { fst: Box<Spanned<T>>, snd: Box<Spanned<T>> },
+    Tuple {
+        fst: Box<Spanned<T>>,
+        snd: Box<Spanned<T>>,
+    },
     List(Box<Spanned<T>>),
-    FnType { input: Box<Spanned<T>>, output: Box<Spanned<T>> },
+    FnType {
+        input: Box<Spanned<T>>,
+        output: Box<Spanned<T>>,
+    },
 }

@@ -1,11 +1,14 @@
 use crate::{
-    common::{B2Op, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp}, utils::{
-        B2PError, B2PResult, Input, helper_parsers::{parse_identifier, parse_poly_list_with, spanned},
+    common::{B2Op, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp},
+    utils::{
+        B2PError, B2PResult, Input,
+        helper_parsers::{parse_identifier, parse_poly_list_with, spanned},
     },
 };
 use anyhow::Result;
 use common::{
-    ToB2, consts::{
+    ToB2,
+    consts::{
         ops::{
             ADD_KW, AND_KW, DIV_KW, EQ_KW, GEQ_KW, GT_KW, LEQ_KW, LT_KW, MOD_KW, MUL_KW, NEQ_KW,
             OR_KW, POW_KW, SUB_KW,
@@ -26,7 +29,8 @@ use common::{
             when::WHEN_STATEMENT_CONDITION_END_KW,
         },
         types::{LIST_DELIMITER, LIST_END, LIST_START, TUPLE_DELIMITER, TUPLE_END, TUPLE_START},
-    }, spanned::Spanned,
+    },
+    spanned::Spanned,
 };
 use nom::{
     Parser,
@@ -227,10 +231,7 @@ impl<'a> PExpr<'a> {
                 ),
             ),
         )
-        .map(|(ident, arguments)| Self::FunctionCall {
-            ident,
-            arguments,
-        })
+        .map(|(ident, arguments)| Self::FunctionCall { ident, arguments })
         .parse(input)
     }
 
@@ -273,7 +274,9 @@ impl<'a> PExpr<'a> {
         .parse(input)
     }
 
-    pub fn parse_struct_field(input: Input<'a>) -> B2PResult<'a, (Spanned<&'a str>, Spanned<Self>)> {
+    pub fn parse_struct_field(
+        input: Input<'a>,
+    ) -> B2PResult<'a, (Spanned<&'a str>, Spanned<Self>)> {
         pair(
             pair(
                 preceded(
