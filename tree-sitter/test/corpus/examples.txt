@@ -1,0 +1,447 @@
+================
+Enum declaration and indexing
+================
+
+BEGIN MODULE EnumExample
+ENUMS Days
+  Monday;
+  Tuesday;
+  Wednsday;
+  Thursday;
+  Friday;
+  Saturday;
+  Sunday;
+END
+LET smallSaturday = Days.Wednsday;
+DECL EveryDayIsSaturday(Days) : Days.Saturday;
+IMPL EveryDayIsSaturday(_)
+  RETURN Days.Saturday;
+MODULE EnumExample END
+
+---
+
+(source_file
+  (ident)
+  (enum_decl_stmt
+    (ident)
+    (ident)
+    (ident)
+    (ident)
+    (ident)
+    (ident)
+    (ident)
+    (ident))
+  (var_decl
+    (ident)
+    (enum
+      (ident)
+      (ident)))
+  (fn_decl
+    (ident)
+    (type
+      (enum_type
+        (ident)))
+    (type
+      (enum_type
+        (ident)
+        (ident))))
+  (fn_impl
+    (ident)
+    (param
+      (ident))
+    (return_stmt
+      (enum
+        (ident)
+        (ident))))
+  (ident))
+
+================
+Struct declaration, literal and field access
+================
+
+BEGIN MODULE StructExample
+STRUCTURE Person WHERE
+  DECL firstName : STR;
+  DECL lastName : STR;
+  DECL age : INT;
+END
+LET me = STRUCTURE Person WITH
+  IMPL firstName = "Nils";
+  IMPL lastName = "Fitjar";
+  IMPL age = 24;
+END;
+INVOKE PRINT(me::firstName);
+me::firstName = "Nils Michael";
+INVOKE PRINT(me::firstName);
+MODULE StructExample END
+---
+
+(source_file
+  (ident)
+  (struct_decl
+    (ident)
+    (ident)
+    (type)
+    (ident)
+    (type)
+    (ident)
+    (type))
+  (var_decl
+    (ident)
+    (struct
+      (ident)
+      (ident)
+      (string)
+      (ident)
+      (string)
+      (ident)
+      (int)))
+  (invoke_fn
+    (fn_call
+      (ident)
+      (struct_index
+        (ident)
+        (ident))))
+  (struct_reass
+    (ident)
+    (ident)
+    (string))
+  (invoke_fn
+    (fn_call
+      (ident)
+      (struct_index
+        (ident)
+        (ident))))
+  (ident))
+
+================
+When with list patterns
+================
+
+BEGIN MODULE WhenExample
+LET foo = ["bar"];
+
+WHEN foo THEN
+  [] FOLLOWS
+    INVOKE PRINT("foo is empty");
+  END
+  [x] FOLLOWS
+    INVOKE PRINT("foo is a singleton with " + SHOW(x));
+  END
+  [x, y, ...xs] FOLLOWS
+    INVOKE PRINT("foo contains atleast two elements, and " + SHOW(LEN(xs)) + " more elements");
+  END
+  [x, y, ...xs] AND x == y FOLLOWS
+    INVOKE PRINT("foo contains atleast two elements, both of which are equal, and " + SHOW(LEN(xs)) + " more elements");
+  END
+END
+
+MODULE WhenExample END
+---
+
+(source_file
+  (ident)
+  (var_decl
+    (ident)
+    (list_lit
+      (string)))
+  (when_stmt
+    (ident)
+    (when_branch
+      (list_pattern)
+      (invoke_fn
+        (fn_call
+          (ident)
+          (string))))
+    (when_branch
+      (list_pattern
+        (ident))
+      (invoke_fn
+        (fn_call
+          (ident)
+          (binop
+            (string)
+            (fn_call
+              (ident)
+              (ident))))))
+    (when_branch
+      (list_pattern
+        (ident)
+        (ident)
+        (spread_pattern
+          (ident)))
+      (invoke_fn
+        (fn_call
+          (ident)
+          (binop
+            (binop
+              (string)
+              (fn_call
+                (ident)
+                (fn_call
+                  (ident)
+                  (ident))))
+            (string)))))
+    (when_branch
+      (list_pattern
+        (ident)
+        (ident)
+        (spread_pattern
+          (ident)))
+      (binop
+        (ident)
+        (ident))
+      (invoke_fn
+        (fn_call
+          (ident)
+          (binop
+            (binop
+              (string)
+              (fn_call
+                (ident)
+                (fn_call
+                  (ident)
+                  (ident))))
+            (string))))))
+  (ident))
+
+================
+Function declaration
+================
+
+BEGIN MODULE FunctionDeclaration
+DECL f();
+MODULE FunctionDeclaration END
+---
+
+(source_file
+  (ident)
+  (fn_decl
+    (ident))
+  (ident))
+
+================
+Hello world
+================
+
+BEGIN MODULE HelloWorld
+INVOKE PRINT("Hello, World!");
+MODULE HelloWorld END
+---
+
+(source_file
+  (ident)
+  (invoke_fn
+    (fn_call
+      (ident)
+      (string)))
+  (ident))
+
+================
+If statement
+================
+
+BEGIN MODULE IfExample
+IF (TRUE) THEN
+  INVOKE PRINT("Hello!");
+FI
+MODULE IfExample END
+---
+
+(source_file
+  (ident)
+  (if_stmt
+    (group
+      (bool))
+    (invoke_fn
+      (fn_call
+        (ident)
+        (string))))
+  (ident))
+
+================
+For loop
+================
+
+BEGIN MODULE ForLoop
+LET total = 0;
+FOR (LET i = 0; i < 5; i = i + 1;) THEN
+  total = total + i;
+END
+MODULE ForLoop END
+
+---
+
+(source_file
+  (ident)
+  (var_decl
+    (ident)
+    (int))
+  (for_stmt
+    (var_decl
+      (ident)
+      (int))
+    (binop
+      (ident)
+      (int))
+    (var_decl_reass
+      (ident)
+      (binop
+        (ident)
+        (int)))
+    (var_decl_reass
+      (ident)
+      (binop
+        (ident)
+        (ident))))
+  (ident))
+
+================
+While loop
+================
+
+BEGIN MODULE WhileExample
+WHILE (TRUE) DO
+  CONTINUE;
+  INVOKE PRINT("Hello!");
+  BREAK;
+END
+MODULE WhileExample END
+---
+
+(source_file
+  (ident)
+  (while_stmt
+    (group
+      (bool))
+    (continue_stmt)
+    (invoke_fn
+      (fn_call
+        (ident)
+        (string)))
+    (break_stmt))
+  (ident))
+
+================
+Operators
+================
+
+BEGIN MODULE Operators
+LET a = 5;
+LET b = 2;
+LET sum = a + b;
+LET diff = a - b;
+LET prod = a * b;
+LET quot = a / b;
+LET rem = a % b;
+LET power = a ^ b;
+LET isEq = a == b;
+LET isNeq = a != b;
+LET isLt = a < b;
+LET isLeq = a <= b;
+LET isGt = a > b;
+LET isGeq = a >= b;
+LET both = isEq && isNeq;
+LET either = isEq || isNeq;
+LET notEq = !isEq;
+LET counter = 0;
+LET postIncr = counter++;
+LET postDecr = counter--;
+MODULE Operators END
+
+---
+
+(source_file
+  (ident)
+  (var_decl
+    (ident)
+    (int))
+  (var_decl
+    (ident)
+    (int))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (binop
+      (ident)
+      (ident)))
+  (var_decl
+    (ident)
+    (unary_expr
+      (ident)))
+  (var_decl
+    (ident)
+    (int))
+  (var_decl
+    (ident)
+    (postfix_expr
+      (ident)))
+  (var_decl
+    (ident)
+    (postfix_expr
+      (ident)))
+  (ident))

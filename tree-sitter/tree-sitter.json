@@ -10,6 +10,7 @@
         "b2"
       ],
       "injection-regex": "^basic2$",
+      "highlights": "queries/highlights.scm",
       "class-name": "TreeSitterBasic2"
     }
   ],
@@ -20,7 +21,7 @@
     "authors": [
       {
         "name": "Neelzee",
-        "email": "nilsien2001",
+        "email": "nilsien2001@gmail.com",
         "url": "nilsmf.no"
       }
     ],
