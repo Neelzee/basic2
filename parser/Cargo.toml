@@ -5,8 +5,11 @@ edition = "2024"
 
 [dev-dependencies]
 rstest = { workspace = true }
-anyhow = { workspace = true }
+p-macros = { workspace = true }
 
 [dependencies]
-nom = "8.0.0"
-nom_locate = "5.0.0"
+anyhow = { workspace = true }
+nom = { workspace = true }
+nom-language = { workspace = true }
+nom_locate = { workspace = true }
+common = { workspace = true }

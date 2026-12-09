@@ -1,0 +1,225 @@
+use std::collections::HashMap;
+
+use common::{spanned::Spanned, types::Type};
+
+use crate::{
+    common::binop::BinOp,
+    pexpr::PExpr,
+    pstmt::{
+        decls::{
+            Decl,
+            variants::{
+                EnumDeclaration, FunctionDeclaration, ListUnpacking, StructUnpacking,
+                TupleUnpacking, VariableDeclaration, VariableDeclarationAssignment,
+            },
+        },
+        impls::Impl,
+        when_match::WhenMatch,
+    },
+};
+
+pub mod decls;
+pub mod impls;
+mod parser;
+pub mod when_match;
+
+type FunImplComps<'a> = (
+    Spanned<&'a str>,
+    Vec<(Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)>,
+    Vec<PStmt<'a>>,
+);
+type FunDeclComps<'a> = (
+    Spanned<&'a str>,
+    Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+    Vec<Spanned<Type<'a>>>,
+    Option<Spanned<Type<'a>>>,
+);
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum PStmt<'a> {
+    Decl(Decl<'a>),
+    Impl(Impl<'a>),
+    Import(Import<'a>),
+    VariableReassignment {
+        ident: Spanned<&'a str>,
+        reassignment: Option<Spanned<BinOp>>,
+        new_value: Spanned<PExpr<'a>>,
+    },
+    ListReassignment {
+        indexee: Spanned<PExpr<'a>>,
+        index: Spanned<PExpr<'a>>,
+        reassignment: Option<Spanned<BinOp>>,
+        new_value: Spanned<PExpr<'a>>,
+    },
+    If {
+        condition: Spanned<PExpr<'a>>,
+        body: Vec<Self>,
+    },
+    While {
+        condition: Spanned<PExpr<'a>>,
+        body: Vec<Self>,
+    },
+    Block {
+        body: Vec<Self>,
+    },
+    FunctionInvocation {
+        ident: Spanned<&'a str>,
+        arguments: Vec<Spanned<PExpr<'a>>>,
+    },
+    Break,
+    Continue,
+    Return {
+        value: Option<Spanned<PExpr<'a>>>,
+    },
+    For {
+        start_stmt: VariableDeclarationAssignment<'a>,
+        condition: Spanned<PExpr<'a>>,
+        incrementer: VariableDeclarationAssignment<'a>,
+        body: Vec<Self>,
+    },
+    StructFieldReassignment {
+        ident: Spanned<&'a str>,
+        field: Spanned<&'a str>,
+        reassignment: Option<Spanned<BinOp>>,
+        new_value: Spanned<PExpr<'a>>,
+    },
+    WhenStatement {
+        ident: Spanned<&'a str>,
+        branches: Vec<(WhenMatch<'a>, Vec<Self>)>,
+    },
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct Import<'a> {
+    identifier: Spanned<&'a str>,
+}
+impl<'a> Import<'a> {
+    pub fn module(&self) -> &str {
+        self.identifier.node
+    }
+}
+
+impl<'a> PStmt<'a> {
+    pub fn as_decl(self) -> Option<Decl<'a>> {
+        match self {
+            Self::Decl(d) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub fn as_impl(self) -> Option<Impl<'a>> {
+        match self {
+            Self::Impl(i) => Some(i),
+            _ => None,
+        }
+    }
+
+    pub fn new_var_decl(identifier: Spanned<&'a str>, variable_type: Spanned<Type<'a>>) -> Self {
+        Self::Decl(Decl::VarDecl(VariableDeclaration {
+            identifier,
+            variable_type,
+        }))
+    }
+
+    pub fn new_var_decl_ass(
+        identifier: Spanned<&'a str>,
+        variable_type: Option<Spanned<Type<'a>>>,
+        value: Spanned<PExpr<'a>>,
+    ) -> Self {
+        Self::Decl(Decl::VarDeclAss(VariableDeclarationAssignment {
+            identifier,
+            variable_type,
+            value,
+        }))
+    }
+
+    pub fn new_fn_decl(
+        identifier: Spanned<&'a str>,
+        parameters: Vec<Spanned<Type<'a>>>,
+        generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+        return_type: Option<Spanned<Type<'a>>>,
+    ) -> Self {
+        Self::Decl(Decl::FnDecl(FunctionDeclaration {
+            identifier,
+            parameters,
+            generics,
+            return_type,
+        }))
+    }
+
+    pub fn new_fn_impl(
+        identifier: Spanned<&'a str>,
+        parameters: Vec<(Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)>,
+        body: Vec<Self>,
+    ) -> Self {
+        Self::Impl(Impl::new_fn(identifier, parameters, body))
+    }
+
+    pub fn new_struct_decl(
+        identifier: Spanned<&'a str>,
+        generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+        fields: HashMap<Spanned<&'a str>, Spanned<Type<'a>>>,
+    ) -> Self {
+        Self::Decl(Decl::new_struct(identifier, generics, fields))
+    }
+
+    pub fn new_type_alias(
+        identifier: Spanned<&'a str>,
+        generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+        b2_type: Spanned<Type<'a>>,
+    ) -> Self {
+        Self::Decl(Decl::new_type(identifier, generics, b2_type))
+    }
+
+    pub fn new_tuple_unpack(identifiers: Vec<Spanned<&'a str>>, value: Spanned<PExpr<'a>>) -> Self {
+        Self::Decl(Decl::TupUnpk(TupleUnpacking { identifiers, value }))
+    }
+
+    pub fn new_list_unpack(
+        identifiers: Vec<Spanned<&'a str>>,
+        remainder: Option<Spanned<&'a str>>,
+        value: Spanned<PExpr<'a>>,
+    ) -> Self {
+        Self::Decl(Decl::LstUnpk(ListUnpacking {
+            identifiers,
+            remainder,
+            value,
+        }))
+    }
+
+    pub fn new_struct_unpack(
+        identifiers: Vec<(Option<Spanned<&'a str>>, Spanned<&'a str>)>,
+        value: Spanned<PExpr<'a>>,
+    ) -> Self {
+        Self::Decl(Decl::StrUnpk(StructUnpacking { identifiers, value }))
+    }
+
+    pub fn new_enum_decl(
+        identifier: Spanned<&'a str>,
+        generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+        enumerations: Vec<(Spanned<&'a str>, Vec<Spanned<Type<'a>>>)>,
+    ) -> Self {
+        Self::Decl(Decl::EnumDecl(EnumDeclaration::new(
+            identifier,
+            generics,
+            enumerations,
+        )))
+    }
+
+    pub fn new_trait_impl(
+        trait_identifier: Spanned<&'a str>,
+        type_identifier: Vec<Spanned<&'a str>>,
+        body: Vec<PStmt<'a>>,
+    ) -> Self {
+        Self::Impl(Impl::new_trait(trait_identifier, type_identifier, body))
+    }
+
+    pub fn new_trait_decl(
+        identifier: Spanned<&'a str>,
+        restrictions: Vec<Spanned<&'a str>>,
+        decls: Vec<FunDeclComps<'a>>,
+        impls: Vec<FunImplComps<'a>>,
+    ) -> Self {
+        Self::Decl(Decl::new_trait(identifier, restrictions, decls, impls))
+    }
+}

@@ -20,11 +20,15 @@
           ...
         }:
         let
-          runtimeDeps = with pkgs; [ ];
+          runtimeDeps = with pkgs; [
+            tree-sitter
+            nodejs
+            python3
+          ];
           buildDeps = with pkgs; [ ];
           devDeps = with pkgs; [ ];
 
-          cargoToml = builtins.fromTOML (builtins.readFile ./Cargo.toml);
+          cargoToml = fromTOML (builtins.readFile ./Cargo.toml);
           msrv = cargoToml.package.rust-version;
 
           rustPackage =
@@ -44,10 +48,14 @@
                 # don't play nicely with the Nix build sandbox:
                 # doCheck = false;
               };
+          tsConfigDir = pkgs.writeTextDir "config.json" (
+              builtins.toJSON { parser-directories = [ "/var/empty" ]; }
+            );
 
           mkDevShell =
             rustc:
             pkgs.mkShell {
+              TREE_SITTER_DIR = tsConfigDir;
               shellHook = ''
                 export RUST_SRC_PATH=${pkgs.rustPlatform.rustLibSrc}
               '';

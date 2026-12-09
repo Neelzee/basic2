@@ -1,0 +1,15 @@
+BEGIN MODULE EnumExample
+ENUMS Days
+  Monday;
+  Tuesday;
+  Wednsday;
+  Thursday;
+  Friday;
+  Saturday;
+  Sunday;
+END
+LET smallSaturday = Days.Wednsday;
+DECL EveryDayIsSaturday() : Days.Saturday;
+IMPL EveryDayIsSaturday()
+  RETURN Days.Saturday;
+MODULE EnumExample END
