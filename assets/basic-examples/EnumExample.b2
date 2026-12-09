@@ -9,7 +9,7 @@ ENUMS Days
   Sunday;
 END
 LET smallSaturday = Days.Wednsday;
-DECL EveryDayIsSaturday() : Days.Saturday;
-IMPL EveryDayIsSaturday()
+DECL EveryDayIsSaturday(Days) : Days.Saturday;
+IMPL EveryDayIsSaturday(_)
   RETURN Days.Saturday;
 MODULE EnumExample END
