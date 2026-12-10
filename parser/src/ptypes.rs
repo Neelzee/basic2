@@ -5,15 +5,15 @@ use crate::utils::{
 use common::{
     consts::{
         pstms::{
-            ENUM_INDEXING,
+            ENUM_INDEXING_KW,
             fns::{
-                FUNCTION_GENERICS_DELIMITER, FUNCTION_GENERICS_END, FUNCTION_GENERICS_START,
-                FUNCTION_TYPE_ARROW_KW, FUNCTION_TYPE_END, FUNCTION_TYPE_START,
+                FUNCTION_GENERICS_DELIMITER_KW, FUNCTION_GENERICS_END_KW, FUNCTION_GENERICS_START_KW,
+                FUNCTION_TYPE_ARROW_KW, FUNCTION_TYPE_END_KW, FUNCTION_TYPE_START_KW,
             },
         },
         types::{
-            BOOL_TYPE_KW, FLOAT_TYPE_KW, INT_TYPE_KW, LIST_END, LIST_START, NIL_TYPE_KW,
-            SELF_TYPE_KW, STR_TYPE_KW, TUPLE_DELIMITER, TUPLE_END, TUPLE_START,
+            BOOL_TYPE_KW, FLOAT_TYPE_KW, INT_TYPE_KW, LIST_END_KW, LIST_START_KW, NIL_TYPE_KW,
+            SELF_TYPE_KW, STR_TYPE_KW, TUPLE_DELIMITER_KW, TUPLE_END_KW, TUPLE_START_KW,
         },
     },
     spanned::{Span, Spanned},
@@ -64,16 +64,16 @@ impl<'a> TypeParser {
                 context(
                     "tuple-type-fst",
                     preceded(
-                        preceded(multispace0, tag(TUPLE_START)),
+                        preceded(multispace0, tag(TUPLE_START_KW)),
                         preceded(multispace0, spanned(TypeParser::parse_type)),
                     ),
                 ),
-                preceded(multispace0, tag(TUPLE_DELIMITER)),
+                preceded(multispace0, tag(TUPLE_DELIMITER_KW)),
                 context(
                     "tuple-type-snd",
                     terminated(
                         preceded(multispace0, spanned(TypeParser::parse_type)),
-                        preceded(multispace0, tag(TUPLE_END)),
+                        preceded(multispace0, tag(TUPLE_END_KW)),
                     ),
                 ),
             )
@@ -91,9 +91,9 @@ impl<'a> TypeParser {
         context(
             "list-type-parsing",
             delimited(
-                pair(tag(LIST_START), space0),
+                pair(tag(LIST_START_KW), space0),
                 spanned(TypeParser::parse_type),
-                pair(space0, tag(LIST_END)),
+                pair(space0, tag(LIST_END_KW)),
             )
             .map(|t| Type::Poly(PolyType::List(Box::new(t)))),
         )
@@ -114,12 +114,12 @@ impl<'a> TypeParser {
                 context(
                     "generics",
                     delimited(
-                        tag(FUNCTION_GENERICS_START),
+                        tag(FUNCTION_GENERICS_START_KW),
                         separated_list1(
-                            (multispace0, tag(FUNCTION_GENERICS_DELIMITER), multispace0),
+                            (multispace0, tag(FUNCTION_GENERICS_DELIMITER_KW), multispace0),
                             spanned(parse_identifier),
                         ),
-                        tag(FUNCTION_GENERICS_END),
+                        tag(FUNCTION_GENERICS_END_KW),
                     ),
                 ),
             ),
@@ -157,7 +157,7 @@ impl<'a> TypeParser {
             "function-type",
             alt((
                 delimited(
-                    (tag(FUNCTION_TYPE_START), multispace0),
+                    (tag(FUNCTION_TYPE_START_KW), multispace0),
                     separated_pair(
                         context(
                             "input-type",
@@ -172,13 +172,13 @@ impl<'a> TypeParser {
                             spanned(TypeParser::parse_type).map(|t| Box::new(t)),
                         ),
                     ),
-                    (multispace0, tag(FUNCTION_TYPE_END)),
+                    (multispace0, tag(FUNCTION_TYPE_END_KW)),
                 )
                 .map(|(input, output)| Ok(Type::Poly(PolyType::FnType { input, output }))),
                 parse_poly_list_with(
-                    FUNCTION_TYPE_START,
+                    FUNCTION_TYPE_START_KW,
                     FUNCTION_TYPE_ARROW_KW,
-                    FUNCTION_TYPE_END,
+                    FUNCTION_TYPE_END_KW,
                     spanned(TypeParser::parse_type),
                 )
                 .map(|xs| TypeParser::fold_funs(xs)),
@@ -200,7 +200,7 @@ impl<'a> TypeParser {
             "enum-variant",
             separated_pair(
                 spanned(parse_identifier),
-                tag(ENUM_INDEXING),
+                tag(ENUM_INDEXING_KW),
                 spanned(parse_identifier),
             ),
         )

@@ -1,7 +1,7 @@
 use crate::utils::{B2PResult, Input};
 use common::{
     AsB2Type, ToB2,
-    consts::pexprs::{FLOAT_DOT_KW, FLOAT_KW, STRING_CHAR, STRING_KW},
+    consts::pexprs::{FLOAT_DOT_KW, FLOAT_KW, STRING_CHAR_KW, STRING_KW},
     types::Type,
 };
 use nom::{
@@ -82,7 +82,7 @@ impl<'a> Primitive<'a> {
             "string-primitive",
             delimited(
                 context("string-start", tag(STRING_KW)),
-                context("string-content", take_till(|c| c == STRING_CHAR)),
+                context("string-content", take_till(|c| c == STRING_CHAR_KW)),
                 context("string-end", tag(STRING_KW)),
             ),
         )

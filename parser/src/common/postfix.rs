@@ -5,7 +5,7 @@ use crate::{
 };
 use common::consts::{
     ops::{DECR_KW, INCR_KW},
-    types::{LIST_END, LIST_START},
+    types::{LIST_END_KW, LIST_START_KW},
 };
 use nom::{
     Parser, branch::alt, bytes::complete::tag, character::complete::multispace0, error::context,
@@ -36,9 +36,9 @@ impl<'a> Postfix<'a> {
         context(
             "post-fix-index",
             delimited(
-                tag(LIST_START).and(multispace0),
+                tag(LIST_START_KW).and(multispace0),
                 PExpr::parse_expr,
-                multispace0.and(tag(LIST_END)),
+                multispace0.and(tag(LIST_END_KW)),
             ),
         )
         .map(|expr| Self::Index(expr))
@@ -51,7 +51,7 @@ impl<'a> ToB2 for Postfix<'a> {
         match self {
             Postfix::Incr => INCR_KW.to_string(),
             Postfix::Decr => DECR_KW.to_string(),
-            Postfix::Index(lex_expr) => format!("{}{}{}", LIST_START, lex_expr.to_b2(), LIST_END),
+            Postfix::Index(lex_expr) => format!("{}{}{}", LIST_START_KW, lex_expr.to_b2(), LIST_END_KW),
         }
     }
 }

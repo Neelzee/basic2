@@ -22,16 +22,16 @@ use common::{
             CONTINUE_STMT_KW, END_STMT_KW, ENUM_END_KW, ENUM_START_KW, FOR_BODY_START_KW,
             FOR_CONDITION_END_KW, FOR_CONDITION_START_KW, FOR_END_KW, FOR_START_KW,
             IF_STATEMENT_BODY_START_KW, IF_STATEMENT_END_KW, IF_STATEMENT_START_KW,
-            IMPORT_MODULE_KW, RETURN_STMT_KW, TYPE_ALIAS_KW, VARIABLE_DECLARATION,
-            VARIABLE_REASIGNMENT, VARIABLE_TYPE_START, WHILE_STATEMENT_BODY_START_KW,
+            IMPORT_MODULE_KW, RETURN_STMT_KW, TYPE_ALIAS_KW, VARIABLE_DECLARATION_KW,
+            VARIABLE_REASIGNMENT_KW, VARIABLE_TYPE_START_KW, WHILE_STATEMENT_BODY_START_KW,
             WHILE_STATEMENT_END_KW, WHILE_STATEMENT_START_KW,
             fns::{
                 FUNCTION_BODY_END_KW, FUNCTION_DECLARATION_KW, FUNCTION_GENERIC_SKILL_KW,
-                FUNCTION_GENERIC_SKILL_SEP, FUNCTION_GENERICS_DELIMITER, FUNCTION_GENERICS_END,
-                FUNCTION_GENERICS_START, FUNCTION_IMPLEMENTATION_KW,
+                FUNCTION_GENERIC_SKILL_SEP_KW, FUNCTION_GENERICS_DELIMITER_KW, FUNCTION_GENERICS_END_KW,
+                FUNCTION_GENERICS_START_KW, FUNCTION_IMPLEMENTATION_KW,
                 FUNCTION_IMPLEMENTATION_START_KW, FUNCTION_INVOCATION_END,
-                FUNCTION_INVOCATION_START_KW, FUNCTION_PARAMETERS_DELIMITER,
-                FUNCTION_PARAMETERS_END, FUNCTION_PARAMETERS_START,
+                FUNCTION_INVOCATION_START_KW, FUNCTION_PARAMETERS_DELIMITER_KW,
+                FUNCTION_PARAMETERS_END_KW, FUNCTION_PARAMETERS_START_KW,
             },
             skill::{
                 SKILL_DECL_BODY_END_KW, SKILL_DECL_BODY_START_KW, SKILL_DECL_KW,
@@ -46,7 +46,7 @@ use common::{
                 WHEN_STATEMENT_BODY_END_KW, WHEN_STATEMENT_BODY_START_KW, WHEN_STATEMENT_START_KW,
             },
         },
-        types::{LIST_DELIMITER, LIST_END, LIST_START, TUPLE_DELIMITER, TUPLE_END, TUPLE_START},
+        types::{LIST_DELIMITER_KW, LIST_END_KW, LIST_START_KW, TUPLE_DELIMITER_KW, TUPLE_END_KW, TUPLE_START_KW},
     },
     spanned::{Span, Spanned},
     types::Type,
@@ -127,11 +127,11 @@ impl<'a> PStmt<'a> {
 
     pub fn parse_variable_declaration(input: Input<'a>) -> B2PResult<'a, Self> {
         delimited(
-            preceded(multispace0, tag(VARIABLE_DECLARATION)),
+            preceded(multispace0, tag(VARIABLE_DECLARATION_KW)),
             (
                 preceded(multispace0, spanned(parse_identifier)),
                 preceded(
-                    (multispace0, tag(VARIABLE_TYPE_START), multispace0),
+                    (multispace0, tag(VARIABLE_TYPE_START_KW), multispace0),
                     spanned(TypeParser::parse_type),
                 ),
             ),
@@ -143,18 +143,18 @@ impl<'a> PStmt<'a> {
 
     pub fn parse_variable_declaration_assignment(input: Input<'a>) -> B2PResult<'a, Self> {
         delimited(
-            preceded(multispace0, tag(VARIABLE_DECLARATION)),
+            preceded(multispace0, tag(VARIABLE_DECLARATION_KW)),
             (
                 preceded(multispace0, spanned(parse_identifier)),
                 preceded(
                     multispace0,
                     opt(preceded(
-                        (tag(VARIABLE_TYPE_START), multispace0),
+                        (tag(VARIABLE_TYPE_START_KW), multispace0),
                         spanned(TypeParser::parse_type),
                     )),
                 ),
                 preceded(
-                    (multispace0, tag(VARIABLE_REASIGNMENT)),
+                    (multispace0, tag(VARIABLE_REASIGNMENT_KW)),
                     preceded(multispace0, spanned(PExpr::parse_expr)),
                 ),
             ),
@@ -170,18 +170,18 @@ impl<'a> PStmt<'a> {
         input: Input<'a>,
     ) -> B2PResult<'a, VariableDeclarationAssignment<'a>> {
         delimited(
-            preceded(multispace0, tag(VARIABLE_DECLARATION)),
+            preceded(multispace0, tag(VARIABLE_DECLARATION_KW)),
             (
                 preceded(multispace0, spanned(parse_identifier)),
                 preceded(
                     multispace0,
                     opt(preceded(
-                        (tag(VARIABLE_TYPE_START), multispace0),
+                        (tag(VARIABLE_TYPE_START_KW), multispace0),
                         spanned(TypeParser::parse_type),
                     )),
                 ),
                 preceded(
-                    (multispace0, tag(VARIABLE_REASIGNMENT)),
+                    (multispace0, tag(VARIABLE_REASIGNMENT_KW)),
                     preceded(multispace0, spanned(PExpr::parse_expr)),
                 ),
             ),
@@ -224,7 +224,7 @@ impl<'a> PStmt<'a> {
             "reassignment",
             terminated(
                 preceded(space0, opt(spanned(BinOp::parse_symbol))),
-                tag(VARIABLE_REASIGNMENT),
+                tag(VARIABLE_REASIGNMENT_KW),
             ),
         )
         .parse(input)
@@ -320,15 +320,15 @@ impl<'a> PStmt<'a> {
         context(
             "parse-generics",
             parse_poly_list_with(
-                FUNCTION_GENERICS_START,
-                FUNCTION_GENERICS_DELIMITER,
-                FUNCTION_GENERICS_END,
+                FUNCTION_GENERICS_START_KW,
+                FUNCTION_GENERICS_DELIMITER_KW,
+                FUNCTION_GENERICS_END_KW,
                 (
                     spanned(parse_identifier),
                     opt(preceded(
                         (multispace0, tag(FUNCTION_GENERIC_SKILL_KW), multispace0),
                         separated_list0(
-                            (multispace0, tag(FUNCTION_GENERIC_SKILL_SEP), multispace0),
+                            (multispace0, tag(FUNCTION_GENERIC_SKILL_SEP_KW), multispace0),
                             spanned(parse_identifier),
                         ),
                     ))
@@ -348,9 +348,9 @@ impl<'a> PStmt<'a> {
                 context(
                     "function-parameters",
                     parse_poly_list_with(
-                        FUNCTION_PARAMETERS_START,
-                        FUNCTION_PARAMETERS_DELIMITER,
-                        FUNCTION_PARAMETERS_END,
+                        FUNCTION_PARAMETERS_START_KW,
+                        FUNCTION_PARAMETERS_DELIMITER_KW,
+                        FUNCTION_PARAMETERS_END_KW,
                         spanned(TypeParser::parse_type),
                     ),
                 ),
@@ -384,9 +384,9 @@ impl<'a> PStmt<'a> {
                         context(
                             "parameterers",
                             parse_poly_list_with(
-                                FUNCTION_PARAMETERS_START,
-                                FUNCTION_PARAMETERS_DELIMITER,
-                                FUNCTION_PARAMETERS_END,
+                                FUNCTION_PARAMETERS_START_KW,
+                                FUNCTION_PARAMETERS_DELIMITER_KW,
+                                FUNCTION_PARAMETERS_END_KW,
                                 parse_parameters,
                             ),
                         ),
@@ -411,9 +411,9 @@ impl<'a> PStmt<'a> {
                         context(
                             "parameterers",
                             parse_poly_list_with(
-                                FUNCTION_PARAMETERS_START,
-                                FUNCTION_PARAMETERS_DELIMITER,
-                                FUNCTION_PARAMETERS_END,
+                                FUNCTION_PARAMETERS_START_KW,
+                                FUNCTION_PARAMETERS_DELIMITER_KW,
+                                FUNCTION_PARAMETERS_END_KW,
                                 parse_parameters,
                             ),
                         ),
@@ -573,12 +573,12 @@ impl<'a> PStmt<'a> {
         context(
             "tuple-unpacking",
             delimited(
-                (tag(VARIABLE_DECLARATION), multispace0),
+                (tag(VARIABLE_DECLARATION_KW), multispace0),
                 (
                     parse_poly_list_with(
-                        TUPLE_START,
-                        TUPLE_DELIMITER,
-                        TUPLE_END,
+                        TUPLE_START_KW,
+                        TUPLE_DELIMITER_KW,
+                        TUPLE_END_KW,
                         spanned(parse_identifier),
                     ),
                     (multispace0, tag(UNPACK_KW), multispace0),
@@ -595,12 +595,12 @@ impl<'a> PStmt<'a> {
         let (rem, (idents, _, value)) = context(
             "list-unpacking",
             delimited(
-                (tag(VARIABLE_DECLARATION), multispace0),
+                (tag(VARIABLE_DECLARATION_KW), multispace0),
                 (
                     parse_poly_list_with(
-                        LIST_START,
-                        LIST_DELIMITER,
-                        LIST_END,
+                        LIST_START_KW,
+                        LIST_DELIMITER_KW,
+                        LIST_END_KW,
                         alt((
                             spanned(parse_identifier).map(|i| Ok(i)),
                             preceded(tag(LIST_UNPACKING_KW), spanned(parse_identifier))
@@ -640,12 +640,12 @@ impl<'a> PStmt<'a> {
         context(
             "struct-unpacking",
             delimited(
-                (tag(VARIABLE_DECLARATION), multispace0),
+                (tag(VARIABLE_DECLARATION_KW), multispace0),
                 (
                     parse_poly_list_with(
-                        LIST_START,
-                        LIST_DELIMITER,
-                        LIST_END,
+                        LIST_START_KW,
+                        LIST_DELIMITER_KW,
+                        LIST_END_KW,
                         (
                             terminated(opt(spanned(parse_identifier)), tag(STRUCT_FIELD_ACCESS_KW)),
                             spanned(parse_identifier),
@@ -709,9 +709,9 @@ impl<'a> PStmt<'a> {
                 context(
                     "index",
                     delimited(
-                        (tag(LIST_START), multispace0),
+                        (tag(LIST_START_KW), multispace0),
                         spanned(PExpr::parse_expr),
-                        (multispace0, tag(LIST_END)),
+                        (multispace0, tag(LIST_END_KW)),
                     ),
                 ),
                 context(
@@ -755,9 +755,9 @@ impl<'a> PStmt<'a> {
                                 (
                                     spanned(parse_identifier),
                                     opt(parse_poly_list_with(
-                                        FUNCTION_PARAMETERS_START,
-                                        FUNCTION_PARAMETERS_DELIMITER,
-                                        FUNCTION_PARAMETERS_END,
+                                        FUNCTION_PARAMETERS_START_KW,
+                                        FUNCTION_PARAMETERS_DELIMITER_KW,
+                                        FUNCTION_PARAMETERS_END_KW,
                                         spanned(TypeParser::parse_type),
                                     ))
                                     .map(|x| x.unwrap_or_default()),

@@ -13,11 +13,11 @@ use common::{
         pstms::{
             structs::STRUCT_FIELD_ACCESS_KW,
             when::{
-                WHEN_STATEMENT_BRANCH_END, WHEN_STATEMENT_CONDITION_END_KW,
+                WHEN_STATEMENT_BRANCH_END_KW, WHEN_STATEMENT_CONDITION_END_KW,
                 WHEN_STATEMENT_CONDITION_START_KW, WHEN_STATEMENT_TYPE_START_KW,
             },
         },
-        types::{LIST_DELIMITER, LIST_END, LIST_START},
+        types::{LIST_DELIMITER_KW, LIST_END_KW, LIST_START_KW},
     },
     spanned::Spanned,
     types::Type,
@@ -117,9 +117,9 @@ impl<'a> WhenMatch<'a> {
         context(
             "empty-list-branch",
             delimited(
-                (tag(LIST_START), multispace0, tag(LIST_END)),
+                (tag(LIST_START_KW), multispace0, tag(LIST_END_KW)),
                 Self::parse_condition_and_stmt,
-                (multispace0, tag(WHEN_STATEMENT_BRANCH_END)),
+                (multispace0, tag(WHEN_STATEMENT_BRANCH_END_KW)),
             ),
         )
         .map(|(condition, stmts)| (Self::EmptyList { condition }, stmts))
@@ -132,13 +132,13 @@ impl<'a> WhenMatch<'a> {
             terminated(
                 (
                     delimited(
-                        (tag(LIST_START), multispace0),
+                        (tag(LIST_START_KW), multispace0),
                         parse_identifier,
-                        (multispace0, tag(LIST_END)),
+                        (multispace0, tag(LIST_END_KW)),
                     ),
                     Self::parse_condition_and_stmt,
                 ),
-                (multispace0, tag(WHEN_STATEMENT_BRANCH_END)),
+                (multispace0, tag(WHEN_STATEMENT_BRANCH_END_KW)),
             ),
         )
         .map(|(identifier, (condition, stmts))| {
@@ -162,9 +162,9 @@ impl<'a> WhenMatch<'a> {
                         context(
                             "single-variables",
                             preceded(
-                                tag(LIST_START),
+                                tag(LIST_START_KW),
                                 separated_list0(
-                                    permutation((multispace0, tag(LIST_DELIMITER), multispace0)),
+                                    permutation((multispace0, tag(LIST_DELIMITER_KW), multispace0)),
                                     context("variadic-variables", parse_identifier),
                                 ),
                             ),
@@ -175,19 +175,19 @@ impl<'a> WhenMatch<'a> {
                                 opt(preceded(
                                     (
                                         multispace0,
-                                        tag(LIST_DELIMITER),
+                                        tag(LIST_DELIMITER_KW),
                                         multispace0,
                                         tag(LIST_UNPACKING_KW),
                                     ),
                                     spanned(parse_identifier),
                                 )),
-                                (multispace0, tag(LIST_END)),
+                                (multispace0, tag(LIST_END_KW)),
                             ),
                         ),
                     ),
                     Self::parse_condition_and_stmt,
                 ),
-                (multispace0, tag(WHEN_STATEMENT_BRANCH_END)),
+                (multispace0, tag(WHEN_STATEMENT_BRANCH_END_KW)),
             ),
         )
         .map(|((identifiers, remainder), (condition, stmts))| {
@@ -211,7 +211,7 @@ impl<'a> WhenMatch<'a> {
                     preceded(multispace0, parse_identifier),
                     Self::parse_condition_and_stmt,
                 ),
-                (multispace0, tag(WHEN_STATEMENT_BRANCH_END)),
+                (multispace0, tag(WHEN_STATEMENT_BRANCH_END_KW)),
             ),
         )
         .map(|(identifier, (condition, stmts))| {
@@ -237,7 +237,7 @@ impl<'a> WhenMatch<'a> {
                     ),
                     Self::parse_condition_and_stmt,
                 ),
-                (multispace0, tag(WHEN_STATEMENT_BRANCH_END)),
+                (multispace0, tag(WHEN_STATEMENT_BRANCH_END_KW)),
             ),
         )
         .map(|(b2_type, (condition, stmts))| (Self::Type { b2_type, condition }, stmts))
@@ -252,16 +252,16 @@ impl<'a> WhenMatch<'a> {
                     delimited(
                         multispace0,
                         parse_poly_list_with(
-                            LIST_START,
-                            LIST_DELIMITER,
-                            LIST_END,
+                            LIST_START_KW,
+                            LIST_DELIMITER_KW,
+                            LIST_END_KW,
                             preceded(tag(STRUCT_FIELD_ACCESS_KW), parse_identifier),
                         ),
                         (tag(WHEN_STATEMENT_CONDITION_END_KW), multispace0),
                     ),
                     Self::parse_condition_and_stmt,
                 ),
-                (multispace0, tag(WHEN_STATEMENT_BRANCH_END)),
+                (multispace0, tag(WHEN_STATEMENT_BRANCH_END_KW)),
             ),
         )
         .map(|(fields, (condition, stmts))| (Self::StructField { fields, condition }, stmts))

@@ -5,7 +5,7 @@ use crate::{
         helper_parsers::{parse_identifier, parse_statements},
     },
 };
-use common::consts::pstms::{BEGIN_MODULE_KW, END_MODULE_KW, MODULE_KW, ONE_SPACE};
+use common::consts::pstms::{BEGIN_MODULE_KW, END_MODULE_KW, MODULE_KW, ONE_SPACE_KW};
 use nom::{
     Parser,
     bytes::complete::tag,
@@ -45,9 +45,9 @@ impl<'a> PModule<'a> {
                         preceded(
                             (
                                 tag(BEGIN_MODULE_KW),
-                                tag(ONE_SPACE),
+                                tag(ONE_SPACE_KW),
                                 tag(MODULE_KW),
-                                tag(ONE_SPACE),
+                                tag(ONE_SPACE_KW),
                             ),
                             parse_identifier,
                         )
@@ -59,9 +59,9 @@ impl<'a> PModule<'a> {
                         preceded(
                             multispace0,
                             delimited(
-                                (tag(MODULE_KW), tag(ONE_SPACE)),
+                                (tag(MODULE_KW), tag(ONE_SPACE_KW)),
                                 parse_identifier,
-                                (tag(ONE_SPACE), tag(END_MODULE_KW)),
+                                (tag(ONE_SPACE_KW), tag(END_MODULE_KW)),
                             ),
                         )
                         .map(|s| s.to_string()),

@@ -5,8 +5,8 @@ use crate::{
 };
 use common::{
     consts::pstms::{
-        ASSIGNMENT_KW, MULTI_LINE_COMMENT_END, MULTI_LINE_COMMENT_START, SINGLE_LINE_COMMENT,
-        SINGLE_LINE_COMMENT_END, UNUSED_IDENTIFIER,
+        ASSIGNMENT_KW, MULTI_LINE_COMMENT_END_KW, MULTI_LINE_COMMENT_START_KW, SINGLE_LINE_COMMENT_KW,
+        SINGLE_LINE_COMMENT_END_KW, UNUSED_IDENTIFIER_KW,
     },
     spanned::{Span, Spanned},
 };
@@ -25,8 +25,8 @@ pub fn parse_identifier<'a>(input: Input<'a>) -> B2PResult<'a, &'a str> {
     context(
         "identifier",
         recognize((
-            alt((tag(UNUSED_IDENTIFIER), alpha1)),
-            many0(alt((alphanumeric1, tag(UNUSED_IDENTIFIER)))),
+            alt((tag(UNUSED_IDENTIFIER_KW), alpha1)),
+            many0(alt((alphanumeric1, tag(UNUSED_IDENTIFIER_KW)))),
         )),
     )
     .map(|s: Input<'a>| -> &'a str { &s })
@@ -116,9 +116,9 @@ pub fn parse_multi_comment(input: Input) -> B2PResult<Input> {
     context(
         "parse-multi-comment",
         delimited(
-            (tag(MULTI_LINE_COMMENT_START), multispace0),
-            take_until(MULTI_LINE_COMMENT_END),
-            (tag(MULTI_LINE_COMMENT_END), multispace0),
+            (tag(MULTI_LINE_COMMENT_START_KW), multispace0),
+            take_until(MULTI_LINE_COMMENT_END_KW),
+            (tag(MULTI_LINE_COMMENT_END_KW), multispace0),
         ),
     )
     .parse(input)
@@ -131,11 +131,11 @@ pub fn parse_single_comment(input: Input) -> B2PResult<Input> {
             preceded(
                 space0,
                 preceded(
-                    tag(SINGLE_LINE_COMMENT),
+                    tag(SINGLE_LINE_COMMENT_KW),
                     alt((take_till(|c| c == '\n'), eof)),
                 ),
             ),
-            alt((tag(SINGLE_LINE_COMMENT_END), eof)),
+            alt((tag(SINGLE_LINE_COMMENT_END_KW), eof)),
         ),
     )
     .parse(input)
