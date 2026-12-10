@@ -2,15 +2,15 @@ use crate::{
     ToB2,
     consts::{
         pstms::{
-            ENUM_INDEXING,
+            ENUM_INDEXING_KW,
             fns::{
-                FUNCTION_GENERICS_DELIMITER, FUNCTION_GENERICS_END, FUNCTION_GENERICS_START,
-                FUNCTION_TYPE_ARROW_KW, FUNCTION_TYPE_END, FUNCTION_TYPE_START,
+                FUNCTION_GENERICS_DELIMITER_KW, FUNCTION_GENERICS_END_KW, FUNCTION_GENERICS_START_KW,
+                FUNCTION_TYPE_ARROW_KW, FUNCTION_TYPE_END_KW, FUNCTION_TYPE_START_KW,
             },
         },
         types::{
-            BOOL_TYPE_KW, FLOAT_TYPE_KW, INT_TYPE_KW, LIST_END, LIST_START, NIL_TYPE_KW,
-            SELF_TYPE_KW, STR_TYPE_KW, TUPLE_DELIMITER, TUPLE_END, TUPLE_START,
+            BOOL_TYPE_KW, FLOAT_TYPE_KW, INT_TYPE_KW, LIST_END_KW, LIST_START_KW, NIL_TYPE_KW,
+            SELF_TYPE_KW, STR_TYPE_KW, TUPLE_DELIMITER_KW, TUPLE_END_KW, TUPLE_START_KW,
         },
     },
     spanned::Spanned,
@@ -101,14 +101,14 @@ impl<'a> ToB2 for MonoType<'a> {
             MonoType::SelfType => SELF_TYPE_KW.to_string(),
             MonoType::TypeVar(v) => v.to_string(),
             MonoType::TypeVarGen(v, items) => format!(
-                "{v}{FUNCTION_GENERICS_START}{}{FUNCTION_GENERICS_END}",
+                "{v}{FUNCTION_GENERICS_START_KW}{}{FUNCTION_GENERICS_END_KW}",
                 items
                     .into_iter()
                     .map(|s| s.node)
                     .collect::<Vec<_>>()
-                    .join(FUNCTION_GENERICS_DELIMITER)
+                    .join(FUNCTION_GENERICS_DELIMITER_KW)
             ),
-            MonoType::EnumVariant(id, var) => format!("{id}{ENUM_INDEXING}{var}"),
+            MonoType::EnumVariant(id, var) => format!("{id}{ENUM_INDEXING_KW}{var}"),
             MonoType::StructType(ident) => ident.to_string(),
         }
     }
@@ -118,13 +118,13 @@ impl<'a, T: ToB2> ToB2 for PolyType<T> {
     fn to_b2(&self) -> String {
         match self {
             PolyType::Tuple { fst, snd } => format!(
-                "{TUPLE_START}{}{TUPLE_DELIMITER}{}{TUPLE_END}",
+                "{TUPLE_START_KW}{}{TUPLE_DELIMITER_KW}{}{TUPLE_END_KW}",
                 fst.node.to_b2(),
                 snd.node.to_b2()
             ),
-            PolyType::List(t) => format!("{LIST_START}{}{LIST_END}", t.node.to_b2()),
+            PolyType::List(t) => format!("{LIST_START_KW}{}{LIST_END_KW}", t.node.to_b2()),
             PolyType::FnType { input, output } => format!(
-                "{FUNCTION_TYPE_START}{}{FUNCTION_TYPE_ARROW_KW}{}{FUNCTION_TYPE_END}",
+                "{FUNCTION_TYPE_START_KW}{}{FUNCTION_TYPE_ARROW_KW}{}{FUNCTION_TYPE_END_KW}",
                 input.node.to_b2(),
                 output.node.to_b2()
             ),

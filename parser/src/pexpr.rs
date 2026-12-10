@@ -14,21 +14,21 @@ use common::{
             OR_KW, POW_KW, SUB_KW,
         },
         pexprs::{
-            FUNCTION_CALL_DELIMITER, FUNCTION_CALL_END, FUNCTION_CALL_START, GROUP_END,
-            GROUP_START, NIL_VAL_KW,
+            FUNCTION_CALL_DELIMITER_KW, FUNCTION_CALL_END_KW, FUNCTION_CALL_START_KW, GROUP_END_KW,
+            GROUP_START_KW, NIL_VAL_KW,
         },
         pstms::{
-            ENUM_INDEXING,
+            ENUM_INDEXING_KW,
             fns::{
-                FUNCTION_PARAMETERS_DELIMITER, FUNCTION_PARAMETERS_END, FUNCTION_PARAMETERS_START,
+                FUNCTION_PARAMETERS_DELIMITER_KW, FUNCTION_PARAMETERS_END_KW, FUNCTION_PARAMETERS_START_KW,
             },
             structs::{
-                STRUCT_END_KW, STRUCT_FIELD_ACCESS_KW, STRUCT_FIELD_ASSIGNMENT, STRUCT_FIELD_END,
+                STRUCT_END_KW, STRUCT_FIELD_ACCESS_KW, STRUCT_FIELD_ASSIGNMENT_KW, STRUCT_FIELD_END_KW,
                 STRUCT_FIELD_IMPL_KW, STRUCT_KW, STRUCT_START_KW,
             },
             when::WHEN_STATEMENT_CONDITION_END_KW,
         },
-        types::{LIST_DELIMITER, LIST_END, LIST_START, TUPLE_DELIMITER, TUPLE_END, TUPLE_START},
+        types::{LIST_DELIMITER_KW, LIST_END_KW, LIST_START_KW, TUPLE_DELIMITER_KW, TUPLE_END_KW, TUPLE_START_KW},
     },
     spanned::Spanned,
 };
@@ -147,13 +147,13 @@ impl<'a> PExpr<'a> {
             "tuple-expr",
             separated_pair(
                 preceded(
-                    permutation((tag(TUPLE_START), multispace0)),
+                    permutation((tag(TUPLE_START_KW), multispace0)),
                     context("tuple-fst-expr", spanned(Self::parse_expr)),
                 ),
-                permutation((tag(TUPLE_DELIMITER), multispace0)),
+                permutation((tag(TUPLE_DELIMITER_KW), multispace0)),
                 terminated(
                     context("tuple-snd-expr", spanned(Self::parse_expr)),
-                    permutation((tag(TUPLE_END), multispace0)),
+                    permutation((tag(TUPLE_END_KW), multispace0)),
                 ),
             ),
         )
@@ -164,16 +164,16 @@ impl<'a> PExpr<'a> {
     pub fn parse_list(input: Input<'a>) -> B2PResult<'a, Self> {
         terminated(
             preceded(
-                context("list-start", tag(LIST_START)),
+                context("list-start", tag(LIST_START_KW)),
                 separated_list0(
                     context(
                         "list-delimiter",
-                        permutation((tag(LIST_DELIMITER), multispace0)),
+                        permutation((tag(LIST_DELIMITER_KW), multispace0)),
                     ),
                     context("list-element", spanned(Self::parse_expr)),
                 ),
             ),
-            context("list-end", permutation((tag(LIST_END), multispace0))),
+            context("list-end", permutation((tag(LIST_END_KW), multispace0))),
         )
         .map(|xs| Self::List(xs))
         .parse(input)
@@ -200,7 +200,7 @@ impl<'a> PExpr<'a> {
 
     pub fn parse_group(input: Input<'a>) -> B2PResult<'a, Self> {
         let (rem, expr) =
-            delimited(tag(GROUP_START), spanned(Self::parse_expr), tag(GROUP_END)).parse(input)?;
+            delimited(tag(GROUP_START_KW), spanned(Self::parse_expr), tag(GROUP_END_KW)).parse(input)?;
         Ok((rem, Self::Group(Box::new(expr))))
     }
 
@@ -212,19 +212,19 @@ impl<'a> PExpr<'a> {
                 context(
                     "function-arguments",
                     alt((
-                        tag(FUNCTION_CALL_START)
-                            .and(multispace0.and(tag(FUNCTION_CALL_END)))
+                        tag(FUNCTION_CALL_START_KW)
+                            .and(multispace0.and(tag(FUNCTION_CALL_END_KW)))
                             .map(|_| Vec::new()),
                         parse_poly_list_with(
-                            FUNCTION_CALL_START,
-                            FUNCTION_CALL_DELIMITER,
-                            FUNCTION_CALL_END,
+                            FUNCTION_CALL_START_KW,
+                            FUNCTION_CALL_DELIMITER_KW,
+                            FUNCTION_CALL_END_KW,
                             spanned(Self::parse_expr),
                         ),
                         delimited(
-                            tag(FUNCTION_CALL_START).and(multispace0),
+                            tag(FUNCTION_CALL_START_KW).and(multispace0),
                             spanned(Self::parse_expr),
-                            multispace0.and(tag(FUNCTION_CALL_END)),
+                            multispace0.and(tag(FUNCTION_CALL_END_KW)),
                         )
                         .map(|x| vec![x]),
                     )),
@@ -286,12 +286,12 @@ impl<'a> PExpr<'a> {
                 preceded(
                     space0,
                     preceded(
-                        tag(STRUCT_FIELD_ASSIGNMENT),
+                        tag(STRUCT_FIELD_ASSIGNMENT_KW),
                         preceded(space0, spanned(Self::parse_expr)),
                     ),
                 ),
             ),
-            tag(STRUCT_FIELD_END),
+            tag(STRUCT_FIELD_END_KW),
         )
         .map(|(f, _)| f)
         .parse(input)
@@ -302,12 +302,12 @@ impl<'a> PExpr<'a> {
             "enum",
             (
                 spanned(parse_identifier),
-                tag(ENUM_INDEXING),
+                tag(ENUM_INDEXING_KW),
                 spanned(parse_identifier),
                 opt(parse_poly_list_with(
-                    FUNCTION_PARAMETERS_START,
-                    FUNCTION_PARAMETERS_DELIMITER,
-                    FUNCTION_PARAMETERS_END,
+                    FUNCTION_PARAMETERS_START_KW,
+                    FUNCTION_PARAMETERS_DELIMITER_KW,
+                    FUNCTION_PARAMETERS_END_KW,
                     spanned(Self::parse_expr),
                 ))
                 .map(|x| x.unwrap_or_default()),
@@ -332,36 +332,36 @@ impl<'a> ToB2 for PExpr<'a> {
             PExpr::Literal(primitive) => primitive.to_b2(),
             PExpr::Tuple(fst, snd) => format!(
                 "{}{}{}{}{}",
-                TUPLE_START,
+                TUPLE_START_KW,
                 fst.to_b2(),
-                TUPLE_DELIMITER,
+                TUPLE_DELIMITER_KW,
                 snd.to_b2(),
-                TUPLE_END
+                TUPLE_END_KW
             ),
             PExpr::List(xs) => format!(
                 "{}{}{}",
-                LIST_START,
+                LIST_START_KW,
                 xs.iter()
                     .map(|x| x.to_b2())
                     .collect::<Vec<_>>()
-                    .join(LIST_DELIMITER),
-                LIST_END
+                    .join(LIST_DELIMITER_KW),
+                LIST_END_KW
             ),
             PExpr::Variable(xs) => xs.to_string(),
-            PExpr::Group(x) => format!("{}{}{}", GROUP_START, x.to_b2(), GROUP_END),
+            PExpr::Group(x) => format!("{}{}{}", GROUP_START_KW, x.to_b2(), GROUP_END_KW),
             PExpr::FunctionCall {
                 ident: identifier,
                 arguments,
             } => format!(
                 "{}{}{}{}",
                 identifier,
-                FUNCTION_CALL_START,
+                FUNCTION_CALL_START_KW,
                 arguments
                     .iter()
                     .map(|a| a.to_b2())
                     .collect::<Vec<_>>()
-                    .join(FUNCTION_CALL_DELIMITER),
-                FUNCTION_CALL_END
+                    .join(FUNCTION_CALL_DELIMITER_KW),
+                FUNCTION_CALL_END_KW
             ),
             PExpr::Op(op) => op.to_b2(),
             PExpr::Struct {
@@ -373,7 +373,7 @@ impl<'a> ToB2 for PExpr<'a> {
                     .iter()
                     .map(|(f, v)| format!("{STRUCT_FIELD_IMPL_KW} {f} {}", v.to_b2()))
                     .collect::<Vec<_>>()
-                    .join(STRUCT_FIELD_END)
+                    .join(STRUCT_FIELD_END_KW)
             ),
             PExpr::StructFieldAccessing {
                 ident: identifier,
@@ -387,15 +387,15 @@ impl<'a> ToB2 for PExpr<'a> {
                 values,
             } => {
                 if values.is_empty() {
-                    format!("{identifier}{ENUM_INDEXING}{instance}")
+                    format!("{identifier}{ENUM_INDEXING_KW}{instance}")
                 } else {
                     format!(
-                        "{identifier}{ENUM_INDEXING}{instance}{FUNCTION_PARAMETERS_START}{}{FUNCTION_PARAMETERS_END}",
+                        "{identifier}{ENUM_INDEXING_KW}{instance}{FUNCTION_PARAMETERS_START_KW}{}{FUNCTION_PARAMETERS_END_KW}",
                         values
                             .into_iter()
                             .map(|e| e.to_b2())
                             .collect::<Vec<_>>()
-                            .join(FUNCTION_PARAMETERS_DELIMITER)
+                            .join(FUNCTION_PARAMETERS_DELIMITER_KW)
                     )
                 }
             }
