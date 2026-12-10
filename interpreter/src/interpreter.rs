@@ -1,6 +1,5 @@
 use crate::interpreter::{
-    gst::GlobalSymbolTable,
-    gstate::{IE, IR},
+    gst::GlobalSymbolTable, gstate::{Completion, IE, IR},
 };
 use common::{
     spanned::Spanned,
@@ -33,8 +32,8 @@ pub enum InterpreterError<'a> {
 pub mod gst;
 pub mod gstate;
 
-fn nil<'a>() -> Spanned<PExpr<'a>> {
-    Spanned::empty(PExpr::Nil)
+fn nil<'a>() -> Completion<'a> {
+    Completion::Normal(Spanned::empty(PExpr::Nil))
 }
 
 pub fn index_expr<'a>(
@@ -123,7 +122,30 @@ pub fn index_expr<'a>(
     }
 }
 
-pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Spanned<PExpr<'a>>> {
+fn assign<'a>(
+    gst: GlobalSymbolTable<'a>,
+    ident: &'a str,
+    mut dcl: VariableDeclarationAssignment<'a>,
+) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
+    dcl.value = eval_expr(&gst, dcl.value)?;
+    Ok(gst.insert_var_ass(ident, dcl))
+}
+
+pub fn run_block<'a>(mut gst: GlobalSymbolTable<'a>, body: Vec<PStmt<'a>>) -> IR<'a, Completion<'a>> {
+    let mut val = nil();
+    for stmt in body {
+        match interpret(gst, stmt) {
+            IR::Ok { gst: g, val: v } if v.is_normal() => {
+                gst = g;
+                val = v;
+            },
+            other => return other,
+        }
+    }
+    IR::Ok { gst, val }
+}
+
+pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Completion<'a>> {
     match stmt {
         PStmt::Decl(dcl) => interpret_decl(gst, dcl).map(|_| nil()),
         PStmt::Impl(ipl) => interpret_impl(gst, ipl).map(|_| nil()),
@@ -132,16 +154,17 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
             ident: identifier,
             reassignment,
             new_value,
-        } => IR::Ok {
-            gst: gst.insert_var_ass(
-                identifier.node,
-                VariableDeclarationAssignment {
-                    identifier,
-                    variable_type: None,
-                    value: new_value,
-                },
-            ),
-            val: nil(),
+        } => match assign(
+            gst,
+            identifier.node,
+            VariableDeclarationAssignment {
+                identifier,
+                variable_type: None,
+                value: new_value,
+            },
+        ) {
+            Ok(gst) => IR::Ok { gst, val: nil() },
+            Err(e) => IR::Err(e),
         },
         PStmt::ListReassignment {
             indexee,
@@ -150,7 +173,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
             new_value,
         } => match &index.node {
             PExpr::Literal(Primitive::Int(i)) => match index_expr(&gst, *i, indexee, new_value) {
-                Ok(val) => IR::Ok { gst, val },
+                Ok(val) => IR::Ok { gst, val: Completion::Normal(val) },
                 Err(err) => IR::Err(err),
             },
             PExpr::Variable(_) => todo!(),
@@ -176,12 +199,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
             Ok(Spanned {
                 node: PExpr::Literal(Primitive::Bool(b)),
                 ..
-            }) if b => IR::Ok { gst, val: nil() }.scope(|(gst, _)| {
-                body.into_iter()
-                    .fold(IR::Ok { gst, val: nil() }, |acc, stmt| {
-                        acc.and_then(|(gst_prime, _)| interpret(gst_prime, stmt))
-                    })
-            }),
+            }) if b => IR::Ok { gst, val: nil() }.scope(|(gst, _)| run_block(gst, body)),
             Ok(Spanned {
                 node: PExpr::Literal(Primitive::Bool(_)),
                 ..
@@ -192,19 +210,30 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
         PStmt::While { condition, body } => {
             IR::Ok { gst, val: nil() }.scope(|(gst, _)| interpret_while(gst, condition, body))
         }
-        PStmt::Block { body } => IR::Ok { gst, val: nil() }.scope(|(gst, val)| {
-            body.into_iter().fold(IR::Ok { gst, val }, |acc, cur| {
-                acc.and_then(|(gst, _)| interpret(gst, cur))
-            })
-        }),
-        PStmt::FunctionInvocation { ident, arguments } => invoke_function(&gst, ident, arguments)
-            .map(|val| IR::Ok { gst, val })
-            .into(),
-        PStmt::Break => todo!(),
-        PStmt::Continue => todo!(),
-        PStmt::Return { value } => IR::Ok {
+        PStmt::Block { body } => IR::Ok { gst, val: nil() }.scope(|(gst, _)| run_block(gst, body)),
+        PStmt::FunctionInvocation { ident, arguments } => {
+            match invoke_function(&gst, ident, arguments) {
+                Ok(val) => IR::Ok {
+                    gst,
+                    val: Completion::Normal(val),
+                },
+                Err(e) => IR::Err(e),
+            }
+        }
+        PStmt::Break => IR::Ok {
             gst,
-            val: value.unwrap_or_default(),
+            val: Completion::Break,
+        },
+        PStmt::Continue => IR::Ok {
+            gst,
+            val: Completion::Continue,
+        },
+        PStmt::Return { value } => match eval_expr(&gst, value.unwrap_or_default()) {
+            Ok(v) => IR::Ok {
+                gst,
+                val: Completion::Return(v),
+            },
+            Err(e) => IR::Err(e),
         },
         PStmt::For {
             start_stmt,
@@ -213,8 +242,10 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
             body,
         } => IR::Ok { gst, val: nil() }.scope(|(gst, _)| {
             let ident = start_stmt.identifier.node;
-            let gst = gst.insert_var_ass(ident, start_stmt);
-            interpret_for(gst, ident, incrementer, condition, body)
+            match assign(gst, ident, start_stmt) {
+                Ok(gst) => interpret_for(gst, ident, incrementer, condition, body),
+                Err(e) => IR::Err(e),
+            }
         }),
         PStmt::StructFieldReassignment {
             ident,
@@ -496,58 +527,83 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Span
     }
 }
 
-fn interpret_for<'a>(
+enum LoopStep {
+    Next,
+    Exit,
+}
+
+/// Runs one loop iteration in its own scope.
+/// `Break` exits the loop, `Normal`/`Continue` go on, and `Return`/`Err` bubble up as `Err(..)`.
+fn loop_body<'a>(
     gst: GlobalSymbolTable<'a>,
+    body: &[PStmt<'a>],
+) -> Result<(GlobalSymbolTable<'a>, LoopStep), IR<'a, Completion<'a>>> {
+    match (IR::Ok { gst, val: nil() }).scope(|(g, _)| run_block(g, body.to_vec())) {
+        IR::Ok {
+            gst,
+            val: Completion::Break,
+        } => Ok((gst, LoopStep::Exit)),
+        IR::Ok {
+            gst,
+            val: Completion::Normal(_) | Completion::Continue,
+        } => Ok((gst, LoopStep::Next)),
+        other => Err(other),
+    }
+}
+
+fn eval_cond<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    cond: &Spanned<PExpr<'a>>,
+) -> Result<bool, IE<'a>> {
+    match eval_expr(gst, cond.clone())? {
+        Spanned {
+            node: PExpr::Literal(Primitive::Bool(b)),
+            ..
+        } => Ok(b),
+        v => Err(IE::ExpectedBoolGot(v)),
+    }
+}
+
+fn interpret_for<'a>(
+    mut gst: GlobalSymbolTable<'a>,
     ident: &'a str,
     incrementer: VariableDeclarationAssignment<'a>,
     condition: Spanned<PExpr<'a>>,
     body: Vec<PStmt<'a>>,
-) -> IR<'a, Spanned<PExpr<'a>>> {
-    match eval_expr(&gst, condition) {
-        Ok(Spanned {
-            node: PExpr::Literal(Primitive::Bool(b)),
-            ..
-        }) if b => body
-            .clone()
-            .into_iter()
-            .fold(IR::Ok { gst, val: nil() }, |acc, cur| {
-                acc.and_then(|(gst, _)| interpret(gst, cur))
-            })
-            .and_then(|(gst, _)| IR::Ok {
-                gst: gst.insert_var_ass(ident, incrementer),
-                val: nil(),
-            }),
-        Ok(Spanned {
-            node: PExpr::Literal(Primitive::Bool(_)),
-            ..
-        }) => IR::Ok { gst, val: nil() },
-        Ok(_) => unreachable!("non-bool should not appear as condition in for-stmt"),
-        Err(err) => IR::Err(err),
+) -> IR<'a, Completion<'a>> {
+    loop {
+        match eval_cond(&gst, &condition) {
+            Ok(true) => {}
+            Ok(false) => return IR::Ok { gst, val: nil() },
+            Err(e) => return IR::Err(e),
+        }
+        match loop_body(gst, &body) {
+            Ok((g, LoopStep::Next)) => match assign(g, ident, incrementer.clone()) {
+                Ok(g) => gst = g,
+                Err(e) => return IR::Err(e),
+            },
+            Ok((g, LoopStep::Exit)) => return IR::Ok { gst: g, val: nil() },
+            Err(early) => return early,
+        }
     }
 }
 
 fn interpret_while<'a>(
-    gst: GlobalSymbolTable<'a>,
+    mut gst: GlobalSymbolTable<'a>,
     condition: Spanned<PExpr<'a>>,
     body: Vec<PStmt<'a>>,
-) -> IR<'a, Spanned<PExpr<'a>>> {
-    match eval_expr(&gst, condition.clone()) {
-        Ok(Spanned {
-            node: PExpr::Literal(Primitive::Bool(b)),
-            ..
-        }) if b => body
-            .clone()
-            .into_iter()
-            .fold(IR::Ok { gst, val: nil() }, |acc, stmt| {
-                acc.and_then(|(gst_prime, _)| interpret(gst_prime, stmt))
-            })
-            .and_then(|(gst, _)| interpret_while(gst, condition, body)),
-        Ok(Spanned {
-            node: PExpr::Literal(Primitive::Bool(_)),
-            ..
-        }) => IR::Ok { gst, val: nil() },
-        Ok(v) => IR::Err(IE::ExpectedBoolGot(v)),
-        Err(err) => IR::Err(err),
+) -> IR<'a, Completion<'a>> {
+    loop {
+        match eval_cond(&gst, &condition) {
+            Ok(true) => {}
+            Ok(false) => return IR::Ok { gst, val: nil() },
+            Err(e) => return IR::Err(e),
+        }
+        match loop_body(gst, &body) {
+            Ok((g, LoopStep::Next)) => gst = g,
+            Ok((g, LoopStep::Exit)) => return IR::Ok { gst: g, val: nil() },
+            Err(early) => return early,
+        }
     }
 }
 
@@ -680,9 +736,9 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
             }
             _ => todo!("How to unpack this?"),
         },
-        Decl::VarDeclAss(vda) => IR::Ok {
-            gst: gst.insert_var_ass(vda.identifier.node, vda),
-            val: (),
+        Decl::VarDeclAss(vda) => match assign(gst, vda.identifier.node, vda) {
+            Ok(gst) => IR::Ok { gst, val: () },
+            Err(e) => IR::Err(e),
         },
         Decl::FnDecl(fdd) => IR::Ok {
             gst: gst.insert_fn_decl(fdd.identifier.node, fdd),
@@ -960,37 +1016,39 @@ fn invoke_function<'a>(
                 return Err(IE::FnErrMissingArgument(identifier, i, par_id.clone()));
             }
             (Some(arg), _) | (_, Some(arg)) => {
+                // Evaluate in the caller's scope, not the callee's
+                let value = eval_expr(gst, arg)?;
                 function_gst = function_gst.insert_var_ass(
                     par_id.node,
                     VariableDeclarationAssignment {
                         identifier: par_id.clone(),
                         variable_type: None,
-                        value: arg,
+                        value,
                     },
                 );
             }
         }
     }
 
-    for stmt in fun.body.iter() {
-        match stmt {
-            PStmt::Return { value } => {
-                let val: Spanned<PExpr<'a>> =
-                    eval_expr(&function_gst, value.clone().unwrap_or_default())?;
-                return Ok(val.clone());
-            }
-            _ => match interpret(function_gst.clone(), stmt.clone()) {
-                IR::Ok { gst, .. } => {
-                    function_gst = gst;
-                }
-                IR::Err(ie) => {
-                    return Err(ie);
-                }
-            },
-        }
+    match run_block(function_gst, fun.body.clone()) {
+        IR::Ok {
+            val: Completion::Return(v),
+            ..
+        } => Ok(v),
+        IR::Ok {
+            val: Completion::Normal(_),
+            ..
+        } => Ok(Spanned::empty(PExpr::Nil)),
+        IR::Ok {
+            val: Completion::Break,
+            ..
+        } => Err(IE::BreakOutsideLoop),
+        IR::Ok {
+            val: Completion::Continue,
+            ..
+        } => Err(IE::ContinueOutsideLoop),
+        IR::Err(e) => Err(e),
     }
-
-    Ok(nil())
 }
 
 fn eval_operation<'a>(

@@ -52,11 +52,30 @@ pub enum IE<'a> {
     ),
     // NOTE: Needed?
     MissingVariableDeclaration(Spanned<&'a str>),
+    BreakOutsideLoop,
+    ContinueOutsideLoop,
 }
 
 pub enum IR<'a, T> {
     Ok { gst: GlobalSymbolTable<'a>, val: T },
     Err(IE<'a>),
+}
+
+#[derive(Debug, Clone)]
+pub enum Completion<'a> {
+    Normal(Spanned<PExpr<'a>>),
+    Break,
+    Continue,
+    Return(Spanned<PExpr<'a>>),
+}
+
+impl<'a> Completion<'a> {
+    pub fn is_normal(&self) -> bool {
+        match self {
+            Completion::Normal(_) => true,
+            _ => false,
+        }
+    }
 }
 
 impl<'a, T> IR<'a, T> {
