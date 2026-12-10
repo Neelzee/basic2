@@ -4,23 +4,51 @@
   "word": "ident",
   "rules": {
     "source_file": {
-      "type": "SEQ",
+      "type": "CHOICE",
       "members": [
         {
-          "type": "STRING",
-          "value": "BEGIN"
-        },
-        {
-          "type": "STRING",
-          "value": "MODULE"
-        },
-        {
-          "type": "FIELD",
-          "name": "module_name",
-          "content": {
-            "type": "SYMBOL",
-            "name": "ident"
-          }
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "STRING",
+              "value": "BEGIN"
+            },
+            {
+              "type": "STRING",
+              "value": "MODULE"
+            },
+            {
+              "type": "FIELD",
+              "name": "module_name",
+              "content": {
+                "type": "SYMBOL",
+                "name": "ident"
+              }
+            },
+            {
+              "type": "REPEAT",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_statement"
+              }
+            },
+            {
+              "type": "STRING",
+              "value": "MODULE"
+            },
+            {
+              "type": "FIELD",
+              "name": "module_name",
+              "content": {
+                "type": "SYMBOL",
+                "name": "ident"
+              }
+            },
+            {
+              "type": "STRING",
+              "value": "END"
+            }
+          ]
         },
         {
           "type": "REPEAT",
@@ -28,22 +56,6 @@
             "type": "SYMBOL",
             "name": "_statement"
           }
-        },
-        {
-          "type": "STRING",
-          "value": "MODULE"
-        },
-        {
-          "type": "FIELD",
-          "name": "module_name",
-          "content": {
-            "type": "SYMBOL",
-            "name": "ident"
-          }
-        },
-        {
-          "type": "STRING",
-          "value": "END"
         }
       ]
     },
@@ -140,8 +152,12 @@
           "value": "USE"
         },
         {
-          "type": "SYMBOL",
-          "name": "ident"
+          "type": "FIELD",
+          "name": "module",
+          "content": {
+            "type": "SYMBOL",
+            "name": "ident"
+          }
         },
         {
           "type": "STRING",
@@ -766,8 +782,12 @@
           "value": "ALIAS"
         },
         {
-          "type": "SYMBOL",
-          "name": "ident"
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "SYMBOL",
+            "name": "ident"
+          }
         },
         {
           "type": "CHOICE",
@@ -803,8 +823,12 @@
           "value": "SKILL"
         },
         {
-          "type": "SYMBOL",
-          "name": "ident"
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "SYMBOL",
+            "name": "ident"
+          }
         },
         {
           "type": "CHOICE",
@@ -820,8 +844,12 @@
                   "type": "SEQ",
                   "members": [
                     {
-                      "type": "SYMBOL",
-                      "name": "ident"
+                      "type": "FIELD",
+                      "name": "restriction",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "ident"
+                      }
                     },
                     {
                       "type": "REPEAT",
@@ -833,8 +861,12 @@
                             "value": ";"
                           },
                           {
-                            "type": "SYMBOL",
-                            "name": "ident"
+                            "type": "FIELD",
+                            "name": "restriction",
+                            "content": {
+                              "type": "SYMBOL",
+                              "name": "ident"
+                            }
                           }
                         ]
                       }
@@ -877,8 +909,12 @@
           "value": "KNOWS"
         },
         {
-          "type": "SYMBOL",
-          "name": "ident"
+          "type": "FIELD",
+          "name": "skill",
+          "content": {
+            "type": "SYMBOL",
+            "name": "ident"
+          }
         },
         {
           "type": "STRING",
@@ -1171,8 +1207,12 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "SYMBOL",
-          "name": "ident"
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "SYMBOL",
+            "name": "ident"
+          }
         },
         {
           "type": "CHOICE",
@@ -1185,8 +1225,12 @@
                   "value": "KNOWS"
                 },
                 {
-                  "type": "SYMBOL",
-                  "name": "ident"
+                  "type": "FIELD",
+                  "name": "skill",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "ident"
+                  }
                 }
               ]
             },
@@ -1500,8 +1544,12 @@
           "value": "STRUCTURE"
         },
         {
-          "type": "SYMBOL",
-          "name": "ident"
+          "type": "FIELD",
+          "name": "struct",
+          "content": {
+            "type": "SYMBOL",
+            "name": "ident"
+          }
         },
         {
           "type": "CHOICE",

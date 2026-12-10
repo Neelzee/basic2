@@ -22,10 +22,13 @@ export default grammar({
   conflicts: $ => [[$._expr, $.enum_type], [$.nil, $.type], [$.enum, $.enum_type], [$.generic_param, $.enum_type]],
 
   rules: {
-    source_file: $ => seq(
-      KW.BEGIN_MODULE_KW, KW.MODULE_KW, field("module_name", $.ident),
+    source_file: $ => choice(
+      seq(
+        KW.BEGIN_MODULE_KW, KW.MODULE_KW, field("module_name", $.ident),
+        repeat($._statement),
+        KW.MODULE_KW, field("module_name", $.ident), KW.END_MODULE_KW,
+      ),
       repeat($._statement),
-      KW.MODULE_KW, field("module_name", $.ident), KW.END_MODULE_KW,
     ),
 
     _statement: $ => choice(
@@ -51,7 +54,7 @@ export default grammar({
       $.return_stmt,
     ),
 
-    use_stmt: $ => seq(KW.IMPORT_MODULE_KW, $.ident, KW.END_STMT_KW),
+    use_stmt: $ => seq(KW.IMPORT_MODULE_KW, field("module", $.ident), KW.END_STMT_KW),
 
     continue_stmt: _ => seq(KW.CONTINUE_STMT_KW, KW.END_STMT_KW),
     break_stmt: _ => seq(KW.BREAK_STMT_KW, KW.END_STMT_KW),
@@ -175,7 +178,7 @@ export default grammar({
     type_alias: $ =>
       seq(
         KW.TYPE_ALIAS_KW,
-        $.ident,
+        field("name", $.ident),
         optional($.generic),
         KW.ASSIGNMENT_KW,
         $.type,
@@ -185,8 +188,8 @@ export default grammar({
     skill_stmt: $ =>
       seq(
         KW.SKILL_DECL_KW,
-        $.ident,
-        optional(seq(KW.SKILL_RESTRICTION_KW, sep1($.ident, KW.SKILL_RESTRICTION_SEP_KW))),
+        field("name", $.ident),
+        optional(seq(KW.SKILL_RESTRICTION_KW, sep1(field("restriction", $.ident), KW.SKILL_RESTRICTION_SEP_KW))),
         KW.SKILL_DECL_BODY_START_KW,
         repeat($._statement),
         KW.SKILL_DECL_BODY_END_KW,
@@ -196,7 +199,7 @@ export default grammar({
       seq(
         $.type,
         KW.SKILL_IMPL_KW,
-        $.ident,
+        field("skill", $.ident),
         KW.SKILL_IMPL_BODY_START_KW,
         repeat($._statement),
         KW.SKILL_IMPL_BODY_END_KW,
@@ -241,7 +244,7 @@ export default grammar({
       ),
 
     generic_param: $ =>
-      seq($.ident, optional(seq(KW.FUNCTION_GENERIC_SKILL_KW, $.ident))),
+      seq(field("name", $.ident), optional(seq(KW.FUNCTION_GENERIC_SKILL_KW, field("skill", $.ident)))),
 
     _pattern: $ =>
       choice(
@@ -299,7 +302,7 @@ export default grammar({
     struct: $ =>
       seq(
         KW.STRUCT_KW,
-        $.ident,
+        field("struct", $.ident),
         optional($.type_args),
         KW.STRUCT_START_KW,
         repeat(seq(

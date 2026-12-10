@@ -26,9 +26,18 @@
 
 (type ["INT" "FLOAT" "BOOL" "STR" "NIL" "IT"] @type.builtin)
 (enum_type enum: (ident) @type)
-(type_alias (ident) @type)
+(type_alias name: (ident) @type)
 (struct_decl struct: (ident) @type)
-(generic_param (ident) @type)
+(generic_param name: (ident) @type)
+(struct struct: (ident) @type)
+
+; skills are interface-like types
+(skill_stmt name: (ident) @type.interface)
+(skill_stmt restriction: (ident) @type.interface)
+(skill_impl_stmt skill: (ident) @type.interface)
+(generic_param skill: (ident) @type.interface)
+
+(use_stmt module: (ident) @module)
 
 (fn_decl function: (ident) @function)
 (fn_impl function: (ident) @function)

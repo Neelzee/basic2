@@ -806,16 +806,27 @@
   {
     "type": "generic_param",
     "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "ident",
-          "named": true
-        }
-      ]
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      },
+      "skill": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -1554,7 +1565,18 @@
   {
     "type": "skill_impl_stmt",
     "named": true,
-    "fields": {},
+    "fields": {
+      "skill": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
       "required": true,
@@ -1585,10 +1607,6 @@
         },
         {
           "type": "for_stmt",
-          "named": true
-        },
-        {
-          "type": "ident",
           "named": true
         },
         {
@@ -1653,10 +1671,31 @@
   {
     "type": "skill_stmt",
     "named": true,
-    "fields": {},
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      },
+      "restriction": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "block_stmt",
@@ -1684,10 +1723,6 @@
         },
         {
           "type": "for_stmt",
-          "named": true
-        },
-        {
-          "type": "ident",
           "named": true
         },
         {
@@ -1752,7 +1787,7 @@
     "fields": {
       "module_name": {
         "multiple": true,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "ident",
@@ -1877,6 +1912,16 @@
           }
         ]
       },
+      "struct": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      },
       "value": {
         "multiple": true,
         "required": false,
@@ -1953,13 +1998,9 @@
       }
     },
     "children": {
-      "multiple": true,
-      "required": true,
+      "multiple": false,
+      "required": false,
       "types": [
-        {
-          "type": "ident",
-          "named": true
-        },
         {
           "type": "type_args",
           "named": true
@@ -2264,17 +2305,24 @@
   {
     "type": "type_alias",
     "named": true,
-    "fields": {},
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
       "required": true,
       "types": [
         {
           "type": "generic",
-          "named": true
-        },
-        {
-          "type": "ident",
           "named": true
         },
         {
@@ -2381,16 +2429,17 @@
   {
     "type": "use_stmt",
     "named": true,
-    "fields": {},
-    "children": {
-      "multiple": false,
-      "required": true,
-      "types": [
-        {
-          "type": "ident",
-          "named": true
-        }
-      ]
+    "fields": {
+      "module": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
