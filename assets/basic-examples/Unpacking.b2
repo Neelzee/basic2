@@ -11,5 +11,5 @@ LET me = STRUCTURE Person WITH
   IMPL lastName = "Fitjar";
   IMPL age = 24;
 END;
-LET [::firstName, ::lastName] >< me;
+LET [name::firstName, ::lastName] >< me;
 MODULE Unpacking END
