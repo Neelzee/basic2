@@ -44,7 +44,10 @@ pub enum IE<'a> {
         ident: Spanned<&'a str>,
         field: Spanned<&'a str>,
     },
-    TraitErrMissingDeclaration(Spanned<&'a str>),
+    TraitErrMissingDeclaration {
+        r#type: Spanned<Type<'a>>,
+        skill: Spanned<&'a str>
+    },
     MoreArgumentsSuppliedToFunctionThanExpected(
         Spanned<&'a str>,
         Vec<Spanned<PExpr<'a>>>,

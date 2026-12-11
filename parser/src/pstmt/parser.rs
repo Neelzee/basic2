@@ -800,20 +800,16 @@ impl<'a> PStmt<'a> {
             "trait-impl",
             terminated(
                 (
-                    // TODO: Make this also be type, if known?
                     context(
                         "type-identifier",
                         terminated(
-                            spanned(parse_identifier),
+                            spanned(TypeParser::parse_type),
                             (multispace0, tag(SKILL_IMPL_KW), multispace0),
                         ),
                     ),
                     context(
-                        "skills",
-                        separated_list1(
-                            (multispace0, tag(SKILL_RESTRICTION_SEP_KW), multispace0),
-                            spanned(parse_identifier),
-                        ),
+                        "skill",
+                        spanned(parse_identifier),
                     ),
                     context(
                         "body",
@@ -843,13 +839,10 @@ impl<'a> PStmt<'a> {
                 (
                     terminated(
                         (
-                            spanned(parse_identifier),
+                            spanned(TypeParser::parse_type),
                             opt(preceded(
                                 (multispace0, tag(SKILL_RESTRICTION_KW)),
-                                separated_list0(
-                                    (multispace0, tag(SKILL_RESTRICTION_SEP_KW), multispace0),
-                                    delimited(multispace0, spanned(parse_identifier), multispace0),
-                                ),
+                                spanned(parse_identifier),
                             ))
                             .map(|x| x.unwrap_or_default()),
                         ),
@@ -863,7 +856,7 @@ impl<'a> PStmt<'a> {
                 (multispace0, tag(SKILL_DECL_BODY_END_KW)),
             ),
         )
-        .map(|((identifier, restrictions), impls_decls)| {
+        .map(|((identifier, skill), impls_decls)| {
             let mut decls = Vec::new();
             let mut impls = Vec::new();
             for id in impls_decls {
@@ -872,7 +865,7 @@ impl<'a> PStmt<'a> {
                     Err(d) => decls.push(d),
                 }
             }
-            Self::new_trait_decl(identifier, restrictions, decls, impls)
+            Self::new_trait_decl(identifier, skill, decls, impls)
         })
         .parse(input)
     }

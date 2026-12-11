@@ -1,4 +1,3 @@
-; Neovim: last match wins, so the generic fallback goes first.
 (ident) @variable
 
 (comment) @comment
@@ -31,7 +30,6 @@
 (generic_param name: (ident) @type)
 (struct struct: (ident) @type)
 
-; skills are interface-like types
 (skill_stmt name: (ident) @type.interface)
 (skill_stmt restriction: (ident) @type.interface)
 (skill_impl_stmt skill: (ident) @type.interface)

@@ -207,19 +207,19 @@ impl<'a> PStmt<'a> {
     }
 
     pub fn new_trait_impl(
+        type_identifier: Spanned<Type<'a>>,
         trait_identifier: Spanned<&'a str>,
-        type_identifier: Vec<Spanned<&'a str>>,
         body: Vec<PStmt<'a>>,
     ) -> Self {
-        Self::Impl(Impl::new_trait(trait_identifier, type_identifier, body))
+        Self::Impl(Impl::new_trait(type_identifier, trait_identifier, body))
     }
 
     pub fn new_trait_decl(
-        identifier: Spanned<&'a str>,
-        restrictions: Vec<Spanned<&'a str>>,
+        identifier: Spanned<Type<'a>>,
+        skill: Spanned<&'a str>,
         decls: Vec<FunDeclComps<'a>>,
         impls: Vec<FunImplComps<'a>>,
     ) -> Self {
-        Self::Decl(Decl::new_trait(identifier, restrictions, decls, impls))
+        Self::Decl(Decl::new_trait(identifier, skill, decls, impls))
     }
 }

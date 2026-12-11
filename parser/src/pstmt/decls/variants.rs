@@ -137,22 +137,22 @@ impl<'a> EnumDeclaration<'a> {
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct TraitDecl<'a> {
-    pub identifier: Spanned<&'a str>,
-    pub restrictions: Vec<Spanned<&'a str>>,
+    pub identifier: Spanned<Type<'a>>,
+    pub skill: Spanned<&'a str>,
     pub decls: Vec<FunDeclComps<'a>>,
     pub impls: Vec<FunImplComps<'a>>,
 }
 
 impl<'a> TraitDecl<'a> {
     pub fn new(
-        identifier: Spanned<&'a str>,
-        restrictions: Vec<Spanned<&'a str>>,
+        identifier: Spanned<Type<'a>>,
+        skill: Spanned<&'a str>,
         decls: Vec<FunDeclComps<'a>>,
         impls: Vec<FunImplComps<'a>>,
     ) -> Self {
         Self {
             identifier,
-            restrictions,
+            skill,
             decls,
             impls,
         }

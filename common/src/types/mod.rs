@@ -3,13 +3,13 @@ use crate::spanned::Spanned;
 mod impls;
 mod parser;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Type<'a> {
     Mono(MonoType<'a>),
     Poly(PolyType<Self>),
 }
 
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Eq, Hash)]
 pub enum MonoType<'a> {
     #[default]
     Nil,
@@ -37,7 +37,7 @@ pub enum MonoType<'a> {
     StructType(Spanned<&'a str>),
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum PolyType<T> {
     Tuple {
         fst: Box<Spanned<T>>,

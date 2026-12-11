@@ -131,3 +131,4 @@ impl<'a, T: ToB2> ToB2 for PolyType<T> {
         }
     }
 }
+

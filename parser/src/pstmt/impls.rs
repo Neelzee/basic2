@@ -1,4 +1,4 @@
-use common::spanned::Spanned;
+use common::{spanned::Spanned, types::Type};
 
 use crate::{pexpr::PExpr, pstmt::PStmt};
 
@@ -18,10 +18,8 @@ pub struct FunctionImplementation<'a> {
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct TraitImpl<'a> {
-    /// Trait identifier?
-    pub trait_identifier: Spanned<&'a str>,
-    /// What is this?
-    pub type_identifier: Vec<Spanned<&'a str>>,
+    pub type_identifier: Spanned<Type<'a>>,
+    pub skill_identifier: Spanned<&'a str>,
     pub body: Vec<PStmt<'a>>,
 }
 
@@ -53,12 +51,12 @@ impl<'a> Impl<'a> {
     }
 
     pub fn new_trait(
-        trait_identifier: Spanned<&'a str>,
-        type_identifier: Vec<Spanned<&'a str>>,
+        type_identifier: Spanned<Type<'a>>,
+        skill_identifier: Spanned<&'a str>,
         body: Vec<PStmt<'a>>,
     ) -> Self {
         Self::TraitImpl(TraitImpl {
-            trait_identifier,
+            skill_identifier,
             type_identifier,
             body,
         })

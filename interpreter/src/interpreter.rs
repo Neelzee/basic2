@@ -532,8 +532,6 @@ enum LoopStep {
     Exit,
 }
 
-/// Runs one loop iteration in its own scope.
-/// `Break` exits the loop, `Normal`/`Continue` go on, and `Return`/`Err` bubble up as `Err(..)`.
 fn loop_body<'a>(
     gst: GlobalSymbolTable<'a>,
     body: &[PStmt<'a>],
@@ -753,7 +751,7 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
             val: (),
         },
         Decl::TraitDecl(tdl) => IR::Ok {
-            gst: gst.insert_trait_decl(tdl.identifier.node, tdl),
+            gst: gst.insert_trait_decl(tdl.identifier.clone().node, tdl),
             val: (),
         },
         Decl::EnumDecl(edl) => IR::Ok {
@@ -793,12 +791,15 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
             }
             None => IR::Err(IE::FnErrMissingDeclaration(identifier)),
         },
-        Impl::TraitImpl(til) => match gst.lookup_trait_decl(til.trait_identifier.node) {
+        Impl::TraitImpl(til) => match gst.lookup_trait_decl(&til.type_identifier.node) {
             Some(_) => IR::Ok {
-                gst: gst.insert_trait_impl(til.trait_identifier.node, til),
+                gst: gst.insert_trait_impl(til.type_identifier.clone().node, til),
                 val: (),
             },
-            None => IR::Err(IE::TraitErrMissingDeclaration(til.trait_identifier)),
+            None => IR::Err(IE::TraitErrMissingDeclaration {
+                r#type: til.type_identifier,
+                skill:  til.skill_identifier
+            }),
         },
     }
 }
@@ -1055,7 +1056,22 @@ fn eval_operation<'a>(
     gst: &GlobalSymbolTable<'a>,
     op: B2Op<'a>,
 ) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
-    todo!()
+   match op.inner() {
+        B2OpInner::Prefix(UniOp::Neg, expr) => {
+            let r#type = infer_type(gst, expr);
+            match gst.lookup_trait_impl(&r#type) {
+                Some(_) => todo!(),
+                None => Err(IE::TraitErrMissingDeclaration {
+                    r#type: Spanned::empty(r#type),
+                    skill: Spanned::empty(UniOp::Neg.skill()),
+                })
+            }
+        },
+        B2OpInner::Postfix(expr, Postfix::Incr) => todo!(),
+        B2OpInner::Postfix(expr, Postfix::Decr) => todo!(),
+        B2OpInner::Postfix(expr, Postfix::Index(idx)) => todo!(),
+        B2OpInner::Binary(l, op, r) => todo!(),
+   }
 }
 
 fn eval_expr<'a>(
