@@ -1,6 +1,7 @@
 BEGIN MODULE FunctionImplementation
 DECL g(): FLOAT;
 IMPL g() DOES
+  RETURN 0.0;
 END
 DECL h(): NIL;
 IMPL h() RETURN;
