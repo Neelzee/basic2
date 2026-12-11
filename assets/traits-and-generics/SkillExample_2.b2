@@ -1,0 +1,69 @@
+BEGIN MODULE SkillExample
+ENUMS Maybe[T]
+  Something(T);
+  Nothing;
+END
+
+ENUMS Result[T; F]
+  Accomplished(T);
+  Failed(F);
+END
+
+SKILL Failable[T; F] WHERE
+  DECL success(IT) : BOOL;
+
+  DECL failure(IT) : BOOL;
+  IMPL failure(it) RETURN !it.success();
+
+  DECL map[K; F](IT, { T => Failable[K; F] }) : Failable[K; F];
+END
+
+Result[T; F] KNOWS Failable[T; F] WITH
+  IMPL success(it) DOES
+    WHEN it THEN
+      Result.Accomplished(_) FOLLOWS
+        RETURN TRUE;
+      END
+      Result.Failed(_) FOLLOWS
+        RETURN FALSE;
+      END
+    END
+  END
+
+  IMPL arrow(it, f) DOES
+    WHEN it THEN
+      Result.Accomplished(t) FOLLOWS
+        RETURN f(t);
+      END
+      F FOLLOWS
+        RETURN F;
+      END
+    END
+  END
+END
+
+Maybe[T] KNOWS Failable[T; NIL] WITH
+  IMPL success(it) DOES
+    WHEN it THEN
+      Maybe.Something(_) FOLLOWS
+        RETURN TRUE;
+      END
+      Maybe.Nothing; FOLLOWS
+        RETURN FALSE;
+      END
+    END
+  END
+
+  IMPL arrow(it, f) DOES
+    WHEN it THEN
+      Maybe.Something(t) FOLLOWS
+        RETURN f(t);
+      END
+      F FOLLOWS
+        RETURN F;
+      END
+    END
+  END
+END
+
+MODULE SkillExample END
