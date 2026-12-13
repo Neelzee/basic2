@@ -22,6 +22,13 @@ impl<T: Default> Default for Spanned<T> {
 }
 
 impl<T> Spanned<T> {
+    pub fn new(span: Span, node: T) -> Self {
+        Self {
+            span,
+            node
+        }
+    }
+
     pub fn empty(node: T) -> Self {
         Self {
             span: Span::default(),
