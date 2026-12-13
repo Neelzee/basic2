@@ -1,9 +1,9 @@
-pub const STRUCT_KW: &str = "STRUCTURE";
-pub const STRUCT_DECL_KW: &str = "WHERE";
-pub const STRUCT_START_KW: &str = "WITH";
-pub const STRUCT_FIELD_DECL_KW: &str = "DECL";
-pub const STRUCT_FIELD_IMPL_KW: &str = "IMPL";
-pub const STRUCT_FIELD_ASSIGNMENT_KW: &str = "=";
-pub const STRUCT_END_KW: &str = "END";
-pub const STRUCT_FIELD_END_KW: &str = ";";
-pub const STRUCT_FIELD_ACCESS_KW: &str = "::";
+pub const STRUCT_KW: &'static str = "STRUCTURE";
+pub const STRUCT_DECL_KW: &'static str = "WHERE";
+pub const STRUCT_START_KW: &'static str = "WITH";
+pub const STRUCT_FIELD_DECL_KW: &'static str = "DECL";
+pub const STRUCT_FIELD_IMPL_KW: &'static str = "IMPL";
+pub const STRUCT_FIELD_ASSIGNMENT_KW: &'static str = "=";
+pub const STRUCT_END_KW: &'static str = "END";
+pub const STRUCT_FIELD_END_KW: &'static str = ";";
+pub const STRUCT_FIELD_ACCESS_KW: &'static str = "::";

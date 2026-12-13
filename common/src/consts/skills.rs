@@ -1,1 +1,20 @@
-pub const NEGATION_SKILL: &'static str = "NEGATION";
+pub const NEGATION_SKILL_KW: &'static str = "NEGATION";
+pub const INCR_SKILL_KW: &'static str = "INCREMENT";
+pub const DECR_SKILL_KW: &'static str = "DECREMENT";
+pub const INDEX_SKILL_KW: &'static str = "INDEXABLE";
+pub const UNPACKABLE_SKILL_KW: &'static str = "UNPACKABLE";
+
+pub const OR_SKILL_KW: &'static str = "LOGICOR";
+pub const AND_SKILL_KW: &'static str = "LOGICAND";
+pub const MOD_SKILL_KW: &'static str = "MODULO";
+pub const LT_SKILL_KW: &'static str = "LLESS";
+pub const GT_SKILL_KW: &'static str = "GREATER";
+pub const GEQ_SKILL_KW: &'static str = "GREATEREQUAL";
+pub const LEQ_SKILL_KW: &'static str = "LESSEQUAL";
+pub const EQ_SKILL_KW: &'static str = "EQUALITY";
+pub const NEQ_SKILL_KW: &'static str = "NOTEQUALITY";
+pub const POW_SKILL_KW: &'static str = "POW";
+pub const DIV_SKILL_KW: &'static str = "DIVISION";
+pub const SUB_SKILL_KW: &'static str = "SUBTRACTION";
+pub const MUL_SKILL_KW: &'static str = "MULTIPLICATION";
+pub const ADD_SKILL_KW: &'static str = "ADDITION";
