@@ -4,8 +4,7 @@ use crate::{
     utils::{B2PResult, Input},
 };
 use common::consts::{
-    ops::{DECR_KW, INCR_KW},
-    types::{LIST_END_KW, LIST_START_KW},
+    ops::{DECR_KW, INCR_KW}, skills::{DECR_SKILL_KW, INCR_SKILL_KW, INDEX_SKILL_KW}, types::{LIST_END_KW, LIST_START_KW},
 };
 use nom::{
     Parser, branch::alt, bytes::complete::tag, character::complete::multispace0, error::context,
@@ -43,6 +42,14 @@ impl<'a> Postfix<'a> {
         )
         .map(|expr| Self::Index(expr))
         .parse(input)
+    }
+
+    pub fn skill(&self) -> &'static str {
+        match self {
+            Postfix::Incr => INCR_SKILL_KW,
+            Postfix::Decr => DECR_SKILL_KW,
+            Postfix::Index(_) => INDEX_SKILL_KW,
+        }
     }
 }
 

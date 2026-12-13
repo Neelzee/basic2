@@ -2,8 +2,7 @@ use crate::interpreter::{
     gst::GlobalSymbolTable, gstate::{Completion, IE, IR},
 };
 use common::{
-    spanned::Spanned,
-    types::{MonoType, Type},
+    consts::skills::INDEX_SKILL_KW, spanned::Spanned, types::{MonoType, Type},
 };
 use parser::{
     common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp},
@@ -171,29 +170,14 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
             index,
             reassignment,
             new_value,
-        } => match &index.node {
-            PExpr::Literal(Primitive::Int(i)) => match index_expr(&gst, *i, indexee, new_value) {
-                Ok(val) => IR::Ok { gst, val: Completion::Normal(val) },
-                Err(err) => IR::Err(err),
-            },
-            PExpr::Variable(_) => todo!(),
-            PExpr::Group(lex_expr) => todo!(),
-            PExpr::FunctionCall {
-                ident: identifier,
-                arguments,
-            } => todo!(),
-            PExpr::StructFieldAccessing {
-                ident: identifier,
-                field,
-            } => todo!(),
-
-            PExpr::Nil
-            | PExpr::Tuple(_, _)
-            | PExpr::List(_)
-            | PExpr::Op(_)
-            | PExpr::Struct { .. }
-            | PExpr::Literal(_)
-            | PExpr::Enum { .. } => IR::Err(IE::IndexingErrorInvalidType { indexee, index }),
+        } => {
+            let indexee_type = infer_type(&gst, &indexee);
+            let index_type = infer_type(&gst, &index);
+            let r#type = Type::tuple(Spanned::empty(indexee_type), Spanned::empty(index_type));
+            match gst.lookup_trait_impl((INDEX_SKILL_KW, r#type.clone())) {
+                Some(_) => todo!(),
+                None => IR::Err(IE::TraitErrMissingDeclaration { r#type: Spanned::empty(r#type), skill: Spanned::empty(INDEX_SKILL_KW) }),
+            }
         },
         PStmt::If { condition, body } => match eval_expr(&gst, condition) {
             Ok(Spanned {
@@ -751,7 +735,7 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
             val: (),
         },
         Decl::TraitDecl(tdl) => IR::Ok {
-            gst: gst.insert_trait_decl(tdl.identifier.clone().node, tdl),
+            gst: gst.insert_trait_decl((tdl.skill.node, tdl.identifier.clone().node), tdl),
             val: (),
         },
         Decl::EnumDecl(edl) => IR::Ok {
@@ -791,9 +775,9 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
             }
             None => IR::Err(IE::FnErrMissingDeclaration(identifier)),
         },
-        Impl::TraitImpl(til) => match gst.lookup_trait_decl(&til.type_identifier.node) {
+        Impl::TraitImpl(til) => match gst.lookup_trait_decl((til.skill_identifier.node, til.type_identifier.clone().node)) {
             Some(_) => IR::Ok {
-                gst: gst.insert_trait_impl(til.type_identifier.clone().node, til),
+                gst: gst.insert_trait_impl((til.skill_identifier.node, til.type_identifier.clone().node), til),
                 val: (),
             },
             None => IR::Err(IE::TraitErrMissingDeclaration {
@@ -1058,19 +1042,78 @@ fn eval_operation<'a>(
 ) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
    match op.inner() {
         B2OpInner::Prefix(UniOp::Neg, expr) => {
+            let skill = UniOp::Neg.skill();
             let r#type = infer_type(gst, expr);
-            match gst.lookup_trait_impl(&r#type) {
-                Some(_) => todo!(),
+            match gst.lookup_trait_impl((skill, r#type.clone())) {
+                Some(TraitImpl { body, .. }) => match (IR::Ok { gst: gst.clone(), val: nil() })
+                    .scope(|(gst_p, _)|
+                    run_block(gst_p, body.clone())
+                ) {
+                    IR::Ok {  val, .. } => Ok(val.inner_or_nil()),
+                    IR::Err(e) => Err(e)
+                },
                 None => Err(IE::TraitErrMissingDeclaration {
                     r#type: Spanned::empty(r#type),
                     skill: Spanned::empty(UniOp::Neg.skill()),
                 })
             }
         },
-        B2OpInner::Postfix(expr, Postfix::Incr) => todo!(),
-        B2OpInner::Postfix(expr, Postfix::Decr) => todo!(),
-        B2OpInner::Postfix(expr, Postfix::Index(idx)) => todo!(),
-        B2OpInner::Binary(l, op, r) => todo!(),
+        B2OpInner::Postfix(expr, Postfix::Index(idx)) => {
+            let skill = Postfix::Index(PExpr::Nil).skill();
+            let r#type = infer_type(gst, expr);
+            match gst.lookup_trait_impl((skill, r#type.clone())) {
+                Some(TraitImpl { body, .. }) => match (IR::Ok { gst: gst.clone(), val: nil() })
+                    .scope(|(gst_p, _)| {
+                        match assign(gst_p, skill, VariableDeclarationAssignment { identifier: Spanned::empty(skill), variable_type: None, value: Spanned::empty(idx.clone()) }) {
+                            Ok(gst_p) => run_block(gst_p, body.clone()),
+                            Err(err) => IR::Err(err),
+                        }
+                    }
+                ) {
+                    IR::Ok {  val, .. } => Ok(val.inner_or_nil()),
+                    IR::Err(e) => Err(e)
+                },
+                None => Err(IE::TraitErrMissingDeclaration {
+                    r#type: Spanned::empty(r#type),
+                    skill: Spanned::empty(Postfix::Decr.skill()),
+                })
+            }
+        },
+        B2OpInner::Postfix(expr, op) => {
+            let skill = op.skill();
+            let r#type = infer_type(gst, expr);
+            match gst.lookup_trait_impl((skill, r#type.clone())) {
+                Some(TraitImpl { body, .. }) => match (IR::Ok { gst: gst.clone(), val: nil() })
+                    .scope(|(gst_p, _)|
+                    run_block(gst_p, body.clone())
+                ) {
+                    IR::Ok {  val, .. } => Ok(val.inner_or_nil()),
+                    IR::Err(e) => Err(e)
+                },
+                None => Err(IE::TraitErrMissingDeclaration {
+                    r#type: Spanned::empty(r#type),
+                    skill: Spanned::empty(skill),
+                })
+            }
+        },
+        B2OpInner::Binary(l, op, r) => {
+            let skill = op.skill();
+            let l_type = infer_type(gst, l);
+            let r_type = infer_type(gst, r);
+            let r#type = Type::tuple(Spanned::empty(l_type), Spanned::empty(r_type));
+            match gst.lookup_trait_impl((skill, r#type.clone())) {
+                Some(TraitImpl { body, .. }) => match (IR::Ok { gst: gst.clone(), val: nil() })
+                    .scope(|(gst_p, _)| run_block(gst_p, body.clone())
+                ) {
+                    IR::Ok {  val, .. } => Ok(val.inner_or_nil()),
+                    IR::Err(e) => Err(e)
+                },
+                None => Err(IE::TraitErrMissingDeclaration {
+                    r#type: Spanned::empty(r#type),
+                    skill: Spanned::empty(op.skill()),
+                })
+            }
+        }
    }
 }
 

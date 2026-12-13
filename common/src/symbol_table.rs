@@ -15,13 +15,13 @@ impl<'a, T, K: Eq + std::hash::Hash> SymbolTable<'a, T, K> {
         }
     }
 
-    pub fn lookup_type(&self, (scope, ident): (usize, &K)) -> Option<&T> {
+    pub fn lookup_type(&self, (scope, ident): (usize, K)) -> Option<&T> {
         match scope {
-            0 => self.symbols.get(&scope).and_then(|st| st.get(ident)),
+            0 => self.symbols.get(&scope).and_then(|st| st.get(&ident)),
             _ => self
                 .symbols
                 .get(&scope)
-                .and_then(|st| st.get(ident))
+                .and_then(|st| st.get(&ident))
                 .or_else(|| self.lookup_type((scope - 1, ident))),
         }
     }

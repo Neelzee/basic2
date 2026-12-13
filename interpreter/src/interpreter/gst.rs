@@ -20,8 +20,8 @@ pub struct GlobalSymbolTable<'a> {
     vars: SymbolTable<'a, VariableDeclarationAssignment<'a>>,
     fn_decls: SymbolTable<'a, FunctionDeclaration<'a>>,
     fn_impls: SymbolTable<'a, FunctionImplementation<'a>>,
-    trait_decls: SymbolTable<'a, TraitDecl<'a>, Type<'a>>,
-    trait_impls: SymbolTable<'a, TraitImpl<'a>, Type<'a>>,
+    trait_decls: SymbolTable<'a, TraitDecl<'a>, (&'a str, Type<'a>)>,
+    trait_impls: SymbolTable<'a, TraitImpl<'a>, (&'a str, Type<'a>)>,
     struct_decls: SymbolTable<'a, StructDeclaration<'a>>,
     type_decls: SymbolTable<'a, TypeAlias<'a>>,
     enum_decls: SymbolTable<'a, EnumDeclaration<'a>>,
@@ -77,13 +77,13 @@ impl<'a> GlobalSymbolTable<'a> {
                     Decl::FnDecl(d) => gst.insert_fn_decl(d.identifier.node, d),
                     Decl::StructDecl(d) => gst.insert_struct_decl(d.identifier.node, d),
                     Decl::TypeDecl(d) => gst.insert_type_decl(d.identifier.node, d),
-                    Decl::TraitDecl(d) => gst.insert_trait_decl(d.identifier.clone().node, d),
+                    Decl::TraitDecl(d) => gst.insert_trait_decl((d.skill_identifier.node, d.type_identifier.clone().node), d),
                     Decl::EnumDecl(d) => gst.insert_enum_decl(d.identifier.node, d),
                     _ => gst,
                 },
                 PStmt::Impl(impls) => match impls {
                     Impl::FnImpl(d) => gst.insert_fn_impl(d.identifier.node, d),
-                    Impl::TraitImpl(d) => gst.insert_trait_impl(d.type_identifier.clone().node, d),
+                    Impl::TraitImpl(d) => gst.insert_trait_impl((d.skill_identifier.node, d.type_identifier.clone().node), d),
                 },
                 PStmt::VariableReassignment { .. }
                 | PStmt::ListReassignment { .. }
@@ -147,20 +147,20 @@ impl<'a> GlobalSymbolTable<'a> {
         self
     }
 
-    pub fn lookup_trait_decl(&self, ident: &'a Type<'a>) -> Option<&TraitDecl<'a>> {
+    pub fn lookup_trait_decl(&self, ident: (&'a str, Type<'a>)) -> Option<&TraitDecl<'a>> {
         self.trait_decls.lookup_type((self.current_scope, ident))
     }
 
-    pub fn insert_trait_decl(mut self, ident: Type<'a>, d: TraitDecl<'a>) -> Self {
+    pub fn insert_trait_decl(mut self, ident: (&'a str, Type<'a>), d: TraitDecl<'a>) -> Self {
         self.trait_decls = self.trait_decls.insert_type((self.current_scope, ident), d);
         self
     }
 
-    pub fn lookup_trait_impl(&self, ident: &'a Type<'a>) -> Option<&TraitImpl<'a>> {
+    pub fn lookup_trait_impl(&self, ident: (&'a str, Type<'a>)) -> Option<&TraitImpl<'a>> {
         self.trait_impls.lookup_type((self.current_scope, ident))
     }
 
-    pub fn insert_trait_impl(mut self, ident: Type<'a>, d: TraitImpl<'a>) -> Self {
+    pub fn insert_trait_impl(mut self, ident: (&'a str, Type<'a>), d: TraitImpl<'a>) -> Self {
         self.trait_impls = self.trait_impls.insert_type((self.current_scope, ident), d);
         self
     }

@@ -1,8 +1,8 @@
-use crate::interpreter::gst::GlobalSymbolTable;
+use crate::interpreter::{gst::GlobalSymbolTable, nil};
 use common::{spanned::Spanned, types::Type};
 use parser::{pexpr::PExpr, pstmt::when_match::WhenMatch};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum IE<'a> {
     WhenErrorExpectedTypeGotList {
         r#match: WhenMatch<'a>,
@@ -77,6 +77,14 @@ impl<'a> Completion<'a> {
         match self {
             Completion::Normal(_) => true,
             _ => false,
+        }
+    }
+
+    pub fn inner_or_nil(self) -> Spanned<PExpr<'a>> {
+        match self {
+            Completion::Normal(spanned) |
+            Completion::Return(spanned) => spanned,
+            _ => Spanned::empty(PExpr::Nil),
         }
     }
 }
