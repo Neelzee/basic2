@@ -1,0 +1,24 @@
+BEGIN MODULE AddExample
+SKILL ADDITION WHERE
+  DECL addition(IT, IT) : IT;
+END
+
+ENUMS Maybe[T]
+  Something(T);
+  Nothing;
+END
+
+Maybe[T KNOWS ADDITION] KNOWS ADDITION WITH
+  IMPL addition(l, r) DOES
+    WHEN (l, r) THEN
+      (Maybe.Something(l), Maybe.Something(r)) FOLLOWS
+        RETURN l + r;
+      END
+      _ FOLLOWS
+        RETURN Maybe.Nothing;
+      END
+    END
+  END
+END
+
+MODULE AddExample END
