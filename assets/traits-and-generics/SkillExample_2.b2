@@ -13,7 +13,6 @@ SKILL Failable[T; F] WHERE
   DECL success(IT) : BOOL;
 
   DECL failure(IT) : BOOL;
-  IMPL failure(it) RETURN !it.success();
 
   DECL map[K; F](IT, { T => Failable[K; F] }) : Failable[K; F];
 END
@@ -30,7 +29,7 @@ Result[T; F] KNOWS Failable[T; F] WITH
     END
   END
 
-  IMPL arrow(it, f) DOES
+  IMPL map(it, f) DOES
     WHEN it THEN
       Result.Accomplished(t) FOLLOWS
         RETURN f(t);
@@ -48,13 +47,13 @@ Maybe[T] KNOWS Failable[T; NIL] WITH
       Maybe.Something(_) FOLLOWS
         RETURN TRUE;
       END
-      Maybe.Nothing; FOLLOWS
+      Maybe.Nothing FOLLOWS
         RETURN FALSE;
       END
     END
   END
 
-  IMPL arrow(it, f) DOES
+  IMPL map(it, f) DOES
     WHEN it THEN
       Maybe.Something(t) FOLLOWS
         RETURN f(t);
