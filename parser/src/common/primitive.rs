@@ -17,14 +17,14 @@ use nom::{
 use std::ops::Neg;
 
 #[derive(Debug, PartialEq, Clone)]
-pub enum Primitive<'a> {
+pub enum Primitive {
     Int(i32),
     Float(f32),
-    Str(&'a str),
+    Str(String),
     Bool(bool),
 }
 
-impl<'a> Primitive<'a> {
+impl<'a> Primitive {
     pub fn parse_primitive(input: Input<'a>) -> B2PResult<'a, Self> {
         alt((
             Self::parse_str,
@@ -86,12 +86,12 @@ impl<'a> Primitive<'a> {
                 context("string-end", tag(STRING_KW)),
             ),
         )
-        .map(|s: Input<'a>| Self::Str(&s))
+        .map(|s: Input<'a>| Self::Str(s.to_string()))
         .parse(input)
     }
 }
 
-impl<'a> ToB2 for Primitive<'a> {
+impl<'a> ToB2 for Primitive {
     fn to_b2(&self) -> String {
         match self {
             Primitive::Int(i) => i.to_string(),
@@ -109,25 +109,25 @@ fn is_negative(input: Input) -> B2PResult<bool> {
         .parse(input)
 }
 
-impl<'a> From<i32> for Primitive<'a> {
+impl<'a> From<i32> for Primitive {
     fn from(value: i32) -> Self {
         Self::Int(value)
     }
 }
 
-impl<'a> From<&'a str> for Primitive<'a> {
+impl<'a> From<&'a str> for Primitive {
     fn from(value: &'a str) -> Self {
-        Self::Str(value)
+        Self::Str(value.to_string())
     }
 }
 
-impl<'a> From<bool> for Primitive<'a> {
+impl<'a> From<bool> for Primitive {
     fn from(value: bool) -> Self {
         Self::Bool(value)
     }
 }
 
-impl<'a> AsB2Type<'a> for Primitive<'a> {
+impl<'a> AsB2Type<'a> for Primitive {
     fn as_b2_type(&self) -> Type<'a> {
         match self {
             Primitive::Int(_) => Type::int(),

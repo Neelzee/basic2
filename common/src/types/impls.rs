@@ -4,8 +4,9 @@ use crate::{
         pstms::{
             ENUM_INDEXING_KW,
             fns::{
-                FUNCTION_GENERICS_DELIMITER_KW, FUNCTION_GENERICS_END_KW, FUNCTION_GENERICS_START_KW,
-                FUNCTION_TYPE_ARROW_KW, FUNCTION_TYPE_END_KW, FUNCTION_TYPE_START_KW,
+                FUNCTION_GENERICS_DELIMITER_KW, FUNCTION_GENERICS_END_KW,
+                FUNCTION_GENERICS_START_KW, FUNCTION_TYPE_ARROW_KW, FUNCTION_TYPE_END_KW,
+                FUNCTION_TYPE_START_KW,
             },
         },
         types::{
@@ -18,23 +19,27 @@ use crate::{
 };
 
 impl<'a> Type<'a> {
-    pub fn nil() -> Self {
+    pub const fn sentinel() -> Self {
+        Self::Mono(MonoType::SentinelType)
+    }
+
+    pub const fn nil() -> Self {
         Self::Mono(MonoType::Nil)
     }
 
-    pub fn int() -> Self {
+    pub const fn int() -> Self {
         Self::Mono(MonoType::Int)
     }
 
-    pub fn float() -> Self {
+    pub const fn float() -> Self {
         Self::Mono(MonoType::Float)
     }
 
-    pub fn str() -> Self {
+    pub const fn str() -> Self {
         Self::Mono(MonoType::Str)
     }
 
-    pub fn bool() -> Self {
+    pub const fn bool() -> Self {
         Self::Mono(MonoType::Bool)
     }
 
@@ -110,6 +115,7 @@ impl<'a> ToB2 for MonoType<'a> {
             ),
             MonoType::EnumVariant(id, var) => format!("{id}{ENUM_INDEXING_KW}{var}"),
             MonoType::StructType(ident) => ident.to_string(),
+            MonoType::SentinelType => unreachable!("Sentinel type"),
         }
     }
 }
@@ -131,4 +137,3 @@ impl<'a, T: ToB2> ToB2 for PolyType<T> {
         }
     }
 }
-

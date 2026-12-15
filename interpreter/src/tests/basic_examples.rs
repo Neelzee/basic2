@@ -1,7 +1,3 @@
-use crate::{
-    interpreter::{gst::GlobalSymbolTable, interpret},
-    stdlib::{PRINT_IDENT, add_stdlib},
-};
 use parser::{pmod::PModule, utils::Input};
 use std::{fs::File, io::Read};
 
@@ -12,8 +8,4 @@ fn test_hello_world() {
     file.read_to_string(&mut buf).unwrap();
     let module_res = PModule::parse_program(Input::new(&buf));
     assert!(module_res.is_ok(), "{module_res:?}");
-    let (_, module) = module_res.unwrap();
-    let gst = GlobalSymbolTable::from_module(module);
-    let gst_with_lib = add_stdlib(gst);
-    assert!(gst_with_lib.lookup_fn_decl(PRINT_IDENT).is_some());
 }

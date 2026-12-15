@@ -11,7 +11,6 @@ pub enum Impl<'a> {
 #[derive(Debug, PartialEq, Clone)]
 pub struct FunctionImplementation<'a> {
     pub identifier: Spanned<&'a str>,
-    /// Function parameters, an identifier, and an optional default value
     pub parameters: Vec<(Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)>,
     pub body: Vec<PStmt<'a>>,
 }
@@ -20,7 +19,9 @@ pub struct FunctionImplementation<'a> {
 pub struct TraitImpl<'a> {
     pub type_identifier: Spanned<Type<'a>>,
     pub skill_identifier: Spanned<&'a str>,
+    pub skill_generics: Vec<Spanned<Type<'a>>>,
     pub body: Vec<PStmt<'a>>,
+    pub is_native: bool,
 }
 
 impl<'a> Impl<'a> {
@@ -53,12 +54,16 @@ impl<'a> Impl<'a> {
     pub fn new_trait(
         type_identifier: Spanned<Type<'a>>,
         skill_identifier: Spanned<&'a str>,
+        skill_generics: Vec<Spanned<Type<'a>>>,
         body: Vec<PStmt<'a>>,
+        is_native: bool,
     ) -> Self {
         Self::TraitImpl(TraitImpl {
             skill_identifier,
+            skill_generics,
             type_identifier,
             body,
+            is_native,
         })
     }
 }

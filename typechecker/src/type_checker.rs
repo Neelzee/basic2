@@ -66,6 +66,7 @@ pub fn typecheck_statement<'a>(
             new_value,
         } => todo!(),
         PStmt::WhenStatement { ident, branches } => todo!(),
+        PStmt::ByInstinct => todo!(),
     }
 }
 

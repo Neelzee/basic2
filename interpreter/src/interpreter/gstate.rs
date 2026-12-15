@@ -35,6 +35,10 @@ pub enum IE<'a> {
     FnErrMissingImplementation(Spanned<&'a str>),
     FnErrMissingDeclaration(Spanned<&'a str>),
     FnErrArgumentMissMatch(Spanned<&'a str>, usize, usize),
+    FnErrArgumentParity {
+        expected: usize,
+        got: usize,
+    },
     StructAccessingOnNonStruct(Spanned<&'a str>, Spanned<&'a str>, Type<'a>),
     StructAccessingOnNonExistingField {
         ident: Spanned<&'a str>,
@@ -46,7 +50,7 @@ pub enum IE<'a> {
     },
     TraitErrMissingDeclaration {
         r#type: Spanned<Type<'a>>,
-        skill: Spanned<&'a str>
+        skill: Spanned<&'a str>,
     },
     MoreArgumentsSuppliedToFunctionThanExpected(
         Spanned<&'a str>,
@@ -82,8 +86,7 @@ impl<'a> Completion<'a> {
 
     pub fn inner_or_nil(self) -> Spanned<PExpr<'a>> {
         match self {
-            Completion::Normal(spanned) |
-            Completion::Return(spanned) => spanned,
+            Completion::Normal(spanned) | Completion::Return(spanned) => spanned,
             _ => Spanned::empty(PExpr::Nil),
         }
     }

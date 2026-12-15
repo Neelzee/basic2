@@ -7,8 +7,9 @@ use common::{
         pstms::{
             ENUM_INDEXING_KW,
             fns::{
-                FUNCTION_GENERICS_DELIMITER_KW, FUNCTION_GENERICS_END_KW, FUNCTION_GENERICS_START_KW,
-                FUNCTION_TYPE_ARROW_KW, FUNCTION_TYPE_END_KW, FUNCTION_TYPE_START_KW,
+                FUNCTION_GENERICS_DELIMITER_KW, FUNCTION_GENERICS_END_KW,
+                FUNCTION_GENERICS_START_KW, FUNCTION_TYPE_ARROW_KW, FUNCTION_TYPE_END_KW,
+                FUNCTION_TYPE_START_KW,
             },
         },
         types::{
@@ -116,7 +117,11 @@ impl<'a> TypeParser {
                     delimited(
                         tag(FUNCTION_GENERICS_START_KW),
                         separated_list1(
-                            (multispace0, tag(FUNCTION_GENERICS_DELIMITER_KW), multispace0),
+                            (
+                                multispace0,
+                                tag(FUNCTION_GENERICS_DELIMITER_KW),
+                                multispace0,
+                            ),
                             spanned(parse_identifier),
                         ),
                         tag(FUNCTION_GENERICS_END_KW),

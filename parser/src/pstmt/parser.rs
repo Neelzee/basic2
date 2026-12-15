@@ -22,13 +22,13 @@ use common::{
             CONTINUE_STMT_KW, END_STMT_KW, ENUM_END_KW, ENUM_START_KW, FOR_BODY_START_KW,
             FOR_CONDITION_END_KW, FOR_CONDITION_START_KW, FOR_END_KW, FOR_START_KW,
             IF_STATEMENT_BODY_START_KW, IF_STATEMENT_END_KW, IF_STATEMENT_START_KW,
-            IMPORT_MODULE_KW, RETURN_STMT_KW, TYPE_ALIAS_KW, VARIABLE_DECLARATION_KW,
-            VARIABLE_REASIGNMENT_KW, VARIABLE_TYPE_START_KW, WHILE_STATEMENT_BODY_START_KW,
-            WHILE_STATEMENT_END_KW, WHILE_STATEMENT_START_KW,
+            IMPORT_MODULE_KW, NATIVE_IMPL_KW, RETURN_STMT_KW, TYPE_ALIAS_KW,
+            VARIABLE_DECLARATION_KW, VARIABLE_REASIGNMENT_KW, VARIABLE_TYPE_START_KW,
+            WHILE_STATEMENT_BODY_START_KW, WHILE_STATEMENT_END_KW, WHILE_STATEMENT_START_KW,
             fns::{
                 FUNCTION_BODY_END_KW, FUNCTION_DECLARATION_KW, FUNCTION_GENERIC_SKILL_KW,
-                FUNCTION_GENERIC_SKILL_SEP_KW, FUNCTION_GENERICS_DELIMITER_KW, FUNCTION_GENERICS_END_KW,
-                FUNCTION_GENERICS_START_KW, FUNCTION_IMPLEMENTATION_KW,
+                FUNCTION_GENERIC_SKILL_SEP_KW, FUNCTION_GENERICS_DELIMITER_KW,
+                FUNCTION_GENERICS_END_KW, FUNCTION_GENERICS_START_KW, FUNCTION_IMPLEMENTATION_KW,
                 FUNCTION_IMPLEMENTATION_START_KW, FUNCTION_INVOCATION_END,
                 FUNCTION_INVOCATION_START_KW, FUNCTION_PARAMETERS_DELIMITER_KW,
                 FUNCTION_PARAMETERS_END_KW, FUNCTION_PARAMETERS_START_KW,
@@ -46,7 +46,10 @@ use common::{
                 WHEN_STATEMENT_BODY_END_KW, WHEN_STATEMENT_BODY_START_KW, WHEN_STATEMENT_START_KW,
             },
         },
-        types::{LIST_DELIMITER_KW, LIST_END_KW, LIST_START_KW, TUPLE_DELIMITER_KW, TUPLE_END_KW, TUPLE_START_KW},
+        types::{
+            LIST_DELIMITER_KW, LIST_END_KW, LIST_START_KW, TUPLE_DELIMITER_KW, TUPLE_END_KW,
+            TUPLE_START_KW,
+        },
     },
     spanned::{Span, Spanned},
     types::Type,
@@ -85,6 +88,7 @@ impl<'a> PStmt<'a> {
                 Self::parse_function_invocation,
                 Self::parse_struct_declaration,
                 Self::parse_break,
+                Self::parse_by_instinct,
                 Self::parse_return,
                 Self::parse_import_module,
                 Self::parse_for_statement,
@@ -95,6 +99,12 @@ impl<'a> PStmt<'a> {
             ]),
         )
         .parse(input)
+    }
+
+    pub fn parse_by_instinct(input: Input<'a>) -> B2PResult<'a, Self> {
+        delimited(multispace0, tag(NATIVE_IMPL_KW), tag(END_STMT_KW))
+            .map(|_| Self::ByInstinct)
+            .parse(input)
     }
 
     pub fn parse_break(input: Input<'a>) -> B2PResult<'a, Self> {
@@ -809,13 +819,25 @@ impl<'a> PStmt<'a> {
                     ),
                     context(
                         "skill",
-                        spanned(parse_identifier),
+                        (
+                            spanned(parse_identifier),
+                            opt(parse_poly_list_with(
+                                FUNCTION_GENERICS_START_KW,
+                                FUNCTION_GENERICS_DELIMITER_KW,
+                                FUNCTION_GENERICS_END_KW,
+                                spanned(TypeParser::parse_type),
+                            ))
+                            .map(|x| x.unwrap_or_default()),
+                        ),
                     ),
                     context(
                         "body",
                         preceded(
                             (multispace0, tag(SKILL_IMPL_BODY_START_KW)),
-                            parse_statements,
+                            alt((
+                                parse_statements.map(|k| Ok(k)),
+                                Self::parse_by_instinct.map(|k| Err(k)),
+                            )),
                         ),
                     ),
                 ),
@@ -825,8 +847,15 @@ impl<'a> PStmt<'a> {
                 ),
             ),
         )
-        .map(|(trait_identifier, type_identifier, body)| {
-            Self::new_trait_impl(trait_identifier, type_identifier, body)
+        .map(|(type_identifier, (skill, skill_generics), body)| {
+            let is_native = body.is_err();
+            Self::new_trait_impl(
+                type_identifier,
+                skill,
+                skill_generics,
+                body.unwrap_or_default(),
+                is_native,
+            )
         })
         .parse(input)
     }
@@ -839,24 +868,31 @@ impl<'a> PStmt<'a> {
                 (
                     terminated(
                         (
-                            spanned(TypeParser::parse_type),
+                            spanned(parse_identifier),
+                            opt(Self::parse_generics).map(|x| x.unwrap_or_default()),
                             opt(preceded(
-                                (multispace0, tag(SKILL_RESTRICTION_KW)),
-                                spanned(parse_identifier),
+                                (multispace0, tag(SKILL_RESTRICTION_KW), multispace0),
+                                separated_list1(
+                                    (multispace0, tag(SKILL_RESTRICTION_SEP_KW), multispace0),
+                                    spanned(parse_identifier),
+                                ),
                             ))
                             .map(|x| x.unwrap_or_default()),
                         ),
                         (multispace0, tag(SKILL_DECL_BODY_START_KW), multispace0),
                     ),
-                    many0(alt((
-                        Self::parse_function_impl_components.map(|o| Ok(o)),
-                        Self::parse_function_decl_comps.map(|o| Err(o)),
-                    ))),
+                    many0(preceded(
+                        multispace0,
+                        alt((
+                            Self::parse_function_impl_components.map(|o| Ok(o)),
+                            Self::parse_function_decl_comps.map(|o| Err(o)),
+                        )),
+                    )),
                 ),
                 (multispace0, tag(SKILL_DECL_BODY_END_KW)),
             ),
         )
-        .map(|((identifier, skill), impls_decls)| {
+        .map(|((skill, generics, restrictions), impls_decls)| {
             let mut decls = Vec::new();
             let mut impls = Vec::new();
             for id in impls_decls {
@@ -865,7 +901,7 @@ impl<'a> PStmt<'a> {
                     Err(d) => decls.push(d),
                 }
             }
-            Self::new_trait_decl(identifier, skill, decls, impls)
+            Self::new_trait_decl(skill, generics, restrictions, decls, impls)
         })
         .parse(input)
     }

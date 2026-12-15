@@ -30,6 +30,14 @@ impl<'a> B2Op<'a> {
     pub fn inner(&self) -> &B2OpInner<'a> {
         &self.0
     }
+
+    pub fn skill(&self) -> (&'static str, &'static str) {
+        match self.inner() {
+            Operation::Prefix(op, _) => op.skill(),
+            Operation::Postfix(_, op) => op.skill(),
+            Operation::Binary(_, op, _) => op.skill(),
+        }
+    }
 }
 
 impl<'a> ToB2 for B2Op<'a> {

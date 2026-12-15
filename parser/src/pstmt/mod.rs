@@ -87,6 +87,7 @@ pub enum PStmt<'a> {
         ident: Spanned<&'a str>,
         branches: Vec<(WhenMatch<'a>, Vec<Self>)>,
     },
+    ByInstinct,
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -209,17 +210,32 @@ impl<'a> PStmt<'a> {
     pub fn new_trait_impl(
         type_identifier: Spanned<Type<'a>>,
         trait_identifier: Spanned<&'a str>,
+        skill_generics: Vec<Spanned<Type<'a>>>,
         body: Vec<PStmt<'a>>,
+        is_native: bool,
     ) -> Self {
-        Self::Impl(Impl::new_trait(type_identifier, trait_identifier, body))
+        Self::Impl(Impl::new_trait(
+            type_identifier,
+            trait_identifier,
+            skill_generics,
+            body,
+            is_native,
+        ))
     }
 
     pub fn new_trait_decl(
-        identifier: Spanned<Type<'a>>,
-        skill: Spanned<&'a str>,
+        identifier: Spanned<&'a str>,
+        generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+        restrictions: Vec<Spanned<&'a str>>,
         decls: Vec<FunDeclComps<'a>>,
         impls: Vec<FunImplComps<'a>>,
     ) -> Self {
-        Self::Decl(Decl::new_trait(identifier, skill, decls, impls))
+        Self::Decl(Decl::new_trait(
+            identifier,
+            generics,
+            restrictions,
+            decls,
+            impls,
+        ))
     }
 }

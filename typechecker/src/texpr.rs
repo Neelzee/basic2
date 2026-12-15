@@ -5,7 +5,7 @@ use common::spanned::Spanned;
 use parser::common::primitive::Primitive;
 
 enum TExpr<'a> {
-    Literal(Spanned<Primitive<'a>>),
+    Literal(Spanned<Primitive>),
     Tuple {
         fst: Box<Spanned<Self>>,
         ft: B2Type<'a>,

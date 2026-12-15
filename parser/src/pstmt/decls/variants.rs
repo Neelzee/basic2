@@ -137,22 +137,28 @@ impl<'a> EnumDeclaration<'a> {
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct TraitDecl<'a> {
-    pub identifier: Spanned<Type<'a>>,
-    pub skill: Spanned<&'a str>,
+    pub identifier: Spanned<&'a str>,
+    /// Generic parameters of the skill, with their bounds: `SKILL Failable[T; F] WHERE`
+    pub generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+    /// Skills a type must already know before it can know this one:
+    /// `SKILL Semigroup KNOWS Magma WHERE`
+    pub restrictions: Vec<Spanned<&'a str>>,
     pub decls: Vec<FunDeclComps<'a>>,
     pub impls: Vec<FunImplComps<'a>>,
 }
 
 impl<'a> TraitDecl<'a> {
     pub fn new(
-        identifier: Spanned<Type<'a>>,
-        skill: Spanned<&'a str>,
+        identifier: Spanned<&'a str>,
+        generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+        restrictions: Vec<Spanned<&'a str>>,
         decls: Vec<FunDeclComps<'a>>,
         impls: Vec<FunImplComps<'a>>,
     ) -> Self {
         Self {
             identifier,
-            skill,
+            generics,
+            restrictions,
             decls,
             impls,
         }

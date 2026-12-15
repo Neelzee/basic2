@@ -52,3 +52,5 @@ pub const ENUM_INDEXING_KW: &'static str = ".";
 
 pub const UNUSED_IDENTIFIER_KW: &'static str = "_";
 pub const UNUSED_IDENTIFIER_CHAR: char = '_';
+
+pub const NATIVE_IMPL_KW: &'static str = "BY INSTINCT";

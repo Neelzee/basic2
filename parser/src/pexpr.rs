@@ -20,15 +20,19 @@ use common::{
         pstms::{
             ENUM_INDEXING_KW,
             fns::{
-                FUNCTION_PARAMETERS_DELIMITER_KW, FUNCTION_PARAMETERS_END_KW, FUNCTION_PARAMETERS_START_KW,
+                FUNCTION_PARAMETERS_DELIMITER_KW, FUNCTION_PARAMETERS_END_KW,
+                FUNCTION_PARAMETERS_START_KW,
             },
             structs::{
-                STRUCT_END_KW, STRUCT_FIELD_ACCESS_KW, STRUCT_FIELD_ASSIGNMENT_KW, STRUCT_FIELD_END_KW,
-                STRUCT_FIELD_IMPL_KW, STRUCT_KW, STRUCT_START_KW,
+                STRUCT_END_KW, STRUCT_FIELD_ACCESS_KW, STRUCT_FIELD_ASSIGNMENT_KW,
+                STRUCT_FIELD_END_KW, STRUCT_FIELD_IMPL_KW, STRUCT_KW, STRUCT_START_KW,
             },
             when::WHEN_STATEMENT_CONDITION_END_KW,
         },
-        types::{LIST_DELIMITER_KW, LIST_END_KW, LIST_START_KW, TUPLE_DELIMITER_KW, TUPLE_END_KW, TUPLE_START_KW},
+        types::{
+            LIST_DELIMITER_KW, LIST_END_KW, LIST_START_KW, TUPLE_DELIMITER_KW, TUPLE_END_KW,
+            TUPLE_START_KW,
+        },
     },
     spanned::Spanned,
 };
@@ -49,7 +53,7 @@ use std::collections::HashMap;
 pub enum PExpr<'a> {
     #[default]
     Nil,
-    Literal(Primitive<'a>),
+    Literal(Primitive),
     Tuple(Box<Spanned<Self>>, Box<Spanned<Self>>),
     List(Vec<Spanned<Self>>),
     Variable(&'a str),
@@ -199,8 +203,12 @@ impl<'a> PExpr<'a> {
     }
 
     pub fn parse_group(input: Input<'a>) -> B2PResult<'a, Self> {
-        let (rem, expr) =
-            delimited(tag(GROUP_START_KW), spanned(Self::parse_expr), tag(GROUP_END_KW)).parse(input)?;
+        let (rem, expr) = delimited(
+            tag(GROUP_START_KW),
+            spanned(Self::parse_expr),
+            tag(GROUP_END_KW),
+        )
+        .parse(input)?;
         Ok((rem, Self::Group(Box::new(expr))))
     }
 
