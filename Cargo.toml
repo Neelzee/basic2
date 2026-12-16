@@ -2,6 +2,7 @@
 name = "basic2"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.100.1"
 
 [workspace]
 members = [
@@ -10,7 +11,7 @@ members = [
   , "interpreter"
   , "typechecker"
   , "common"
-  ]
+  , "web"]
 
 [workspace.dependencies]
 rstest = "0.26.1"

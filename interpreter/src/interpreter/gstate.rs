@@ -63,6 +63,50 @@ pub enum IE<'a> {
     ContinueOutsideLoop,
 }
 
+impl IE<'_> {
+    pub fn location(&self) -> (usize, usize) {
+        match self {
+            Self::WhenErrorExpectedTypeGotList { list, .. } => list
+                .first()
+                .map(|x| (x.span.start, x.span.end))
+                .unwrap_or_default(),
+            Self::WhenErrorExpectedStructGotList { list, .. } => list
+                .first()
+                .map(|x| (x.span.start, x.span.end))
+                .unwrap_or_default(),
+            Self::UnpackingNonUnpackableType(_)
+            | Self::UnpackingCountMissmatch { .. }
+            | Self::IndexingErrorOutOfBounds { .. } => (0, 0),
+            Self::IndexingErrorInvalidIndexee { indexee } => (indexee.span.start, indexee.span.end),
+            Self::FnErrMissingArgument(s, _, e) => (s.span.start, e.span.end),
+            Self::IndexingErrorInvalidType {
+                index: s,
+                indexee: e,
+            } => (s.span.start, e.span.end),
+            Self::ExpectedBoolGot(spanned) => (spanned.span.start, spanned.span.end),
+            Self::FnErrMissingImplementation(spanned)
+            | Self::FnErrMissingDeclaration(spanned)
+            | Self::UndefinedVariable(spanned) => (spanned.span.start, spanned.span.end),
+            Self::FnErrArgumentMissMatch(spanned, _, _) => (spanned.span.start, spanned.span.end),
+            Self::FnErrArgumentParity { .. } => (0, 0),
+            Self::StructAccessingOnNonStruct(s, e, _) => (s.span.start, e.span.end),
+            Self::StructAccessingOnNonExistingStruct { ident: s, field: e }
+            | Self::StructAccessingOnNonExistingField { ident: s, field: e } => {
+                (s.span.start, e.span.end)
+            }
+            Self::TraitErrMissingDeclaration { r#type, .. } => {
+                (r#type.span.start, r#type.span.end)
+            }
+            Self::MissingVariableDeclaration(spanned)
+            | Self::MoreArgumentsSuppliedToFunctionThanExpected(spanned, _, _) => {
+                (spanned.span.start, spanned.span.end)
+            }
+            Self::BreakOutsideLoop |
+            Self::ContinueOutsideLoop => (0, 0),
+        }
+    }
+}
+
 pub enum IR<'a, T> {
     Ok { gst: GlobalSymbolTable<'a>, val: T },
     Err(IE<'a>),

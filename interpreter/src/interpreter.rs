@@ -11,9 +11,7 @@ use common::{
     types::{MonoType, Type},
 };
 use parser::{
-    common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp},
-    pexpr::PExpr,
-    pstmt::{
+    common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp}, pexpr::PExpr, pstmt::{
         Import, PStmt,
         decls::{
             Decl::{self, FnDecl},
@@ -25,8 +23,7 @@ use parser::{
         },
         impls::{FunctionImplementation, Impl, TraitImpl},
         when_match::WhenMatch,
-    },
-    ptypes::TypeParser,
+    }, ptypes::TypeParser, utils::Input,
 };
 use std::collections::HashMap;
 
@@ -1037,4 +1034,58 @@ pub fn assign<'a>(
 ) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
     dcl.value = eval_expr(&gst, dcl.value)?;
     Ok(gst.insert_var_ass(ident, dcl))
+}
+
+#[derive(Debug)]
+pub struct EvalError {
+    pub line: usize,
+    pub col: usize,
+    pub message: String,
+}
+
+pub fn eval_line<'a>(
+    gst: GlobalSymbolTable<'a>,
+    line: &'a str,
+) -> Result<(GlobalSymbolTable<'a>, PExpr<'a>), EvalError> {
+    let input = Input::new(line);
+    let (expr, stmt): (Option<PExpr>, Option<PStmt>) = match PStmt::parse_statement(input.clone()) {
+        Ok(stmt) => (None, Some(stmt.1)),
+        Err(_) => match PExpr::parse_expr(input) {
+            Ok((_, val)) => (Some(val), None),
+            Err(ie) => {
+                let message = format!("[Error] {:?}", ie.clone());
+                return Err(EvalError { line: 0, col: 0, message });
+            }
+        },
+    };
+    if let Some(stmt) = stmt {
+        match interpret(gst, stmt) {
+            IR::Ok { gst, val: Completion::Normal(val) } |IR::Ok { gst, val: Completion::Return(val) } => {
+                return Ok((gst, val.node));
+            }
+            IR::Ok { gst, .. } => {
+                return Ok((gst, PExpr::Nil));
+            }
+            IR::Err(ie) => {
+                let message = format!("[Error] {ie:?}");
+                let (line, col) = ie.location();
+                return Err(EvalError { line, col, message });
+            }
+        }
+    }
+
+    if let Some(expr) = expr {
+        match eval_expr(&gst, Spanned::empty(expr)) {
+            Ok(val) => {
+                return Ok((gst, val.node));
+            }
+            Err(ie) => {
+                let message = format!("[Error] {ie:?}");
+                let (line, col) = ie.location();
+                return Err(EvalError { line, col, message });
+            }
+        }
+    }
+
+    unreachable!("Could not get expression or a statement from: {}", line);
 }

@@ -26,7 +26,11 @@
             python3
           ];
           buildDeps = with pkgs; [ ];
-          devDeps = with pkgs; [ ];
+          devDeps = with pkgs; [
+            wasm-pack
+            wasm-bindgen-cli
+            binaryen
+          ];
 
           cargoToml = fromTOML (builtins.readFile ./Cargo.toml);
           msrv = cargoToml.package.rust-version;
@@ -60,7 +64,9 @@
                 export RUST_SRC_PATH=${pkgs.rustPlatform.rustLibSrc}
               '';
               buildInputs = runtimeDeps;
-              nativeBuildInputs = buildDeps ++ devDeps ++ [ rustc ];
+              nativeBuildInputs = buildDeps ++ devDeps ++ [
+                (rustc.override { targets = [ "wasm32-unknown-unknown" ]; })
+              ];
             };
         in
         {
