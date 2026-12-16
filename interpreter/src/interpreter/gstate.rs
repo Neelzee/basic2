@@ -1,5 +1,5 @@
 use crate::interpreter::{gst::GlobalSymbolTable, nil};
-use common::{spanned::Spanned, types::Type};
+use common::{ToB2, spanned::Spanned, types::Type};
 use parser::{pexpr::PExpr, pstmt::when_match::WhenMatch};
 
 #[derive(Debug, Clone)]
@@ -96,15 +96,125 @@ impl IE<'_> {
             | Self::StructAccessingOnNonExistingField { ident: s, field: e } => {
                 (s.span.start, e.span.end)
             }
-            Self::TraitErrMissingDeclaration { r#type, .. } => {
-                (r#type.span.start, r#type.span.end)
-            }
+            Self::TraitErrMissingDeclaration { r#type, .. } => (r#type.span.start, r#type.span.end),
             Self::MissingVariableDeclaration(spanned)
             | Self::MoreArgumentsSuppliedToFunctionThanExpected(spanned, _, _) => {
                 (spanned.span.start, spanned.span.end)
             }
-            Self::BreakOutsideLoop |
-            Self::ContinueOutsideLoop => (0, 0),
+            Self::BreakOutsideLoop | Self::ContinueOutsideLoop => (0, 0),
+        }
+    }
+
+    pub fn convert_error(&self) -> String {
+        match self {
+            IE::WhenErrorExpectedTypeGotList { list, r#type, .. } => format!(
+                "Expected type: {}, got list: [{}]",
+                r#type.to_b2(),
+                list.into_iter()
+                    .map(|x| x.to_b2())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            IE::WhenErrorExpectedStructGotList { list, .. } => format!(
+                "Expected struct, got list: [{}]",
+                list.into_iter()
+                    .map(|x| x.to_b2())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            IE::ExpectedBoolGot(spanned) => format!("Expected BOOL, got {}", spanned.to_b2()),
+            IE::UnpackingNonUnpackableType(t) => format!("Cannot unpack type: {}", t.to_b2()),
+            IE::IndexingErrorOutOfBounds { index, bounds } => {
+                format!("Index: {index} out of bounds: {bounds}")
+            }
+            IE::IndexingErrorInvalidIndexee { indexee } => {
+                format!("{} cannot be indexee", indexee.to_b2())
+            }
+            IE::IndexingErrorInvalidType { index, indexee } => format!(
+                "{} (at {}, {}) cannot be inxed by {} (at {}, {})",
+                index.to_b2(),
+                index.span.start,
+                index.span.end,
+                indexee.to_b2(),
+                indexee.span.start,
+                indexee.span.end
+            ),
+            IE::UnpackingCountMissmatch {
+                ident_count,
+                expr_count,
+            } => format!(
+                "Unpacking count missmatch: identifiers: {}, expressions: {}",
+                ident_count, expr_count
+            ),
+            IE::UndefinedVariable(ident) => format!(
+                "Unknown variable {} (at {}, {})",
+                ident.node, ident.span.start, ident.span.end
+            ),
+            IE::FnErrMissingImplementation(ident) => format!(
+                "No function implementation for function: {} (at {}, {})",
+                ident.node, ident.span.start, ident.span.end
+            ),
+            IE::UnknownNativeFunction(ident) => format!(
+                "No native function called {} (at {}, {}) (how did you get this error?)",
+                ident.node, ident.span.start, ident.span.end
+            ),
+            IE::FnErrMissingDeclaration(ident) => format!(
+                "No function declaration for function: {} (at {}, {})",
+                ident.node, ident.span.start, ident.span.end
+            ),
+            IE::FnErrArgumentParity { expected, got } => {
+                format!("Function arity error, expected {expected}, got {got}")
+            }
+            IE::StructAccessingOnNonStruct(_, _, kind) => {
+                format!("TYPE {} is not a STRUCTURE", kind.to_b2())
+            }
+            IE::StructAccessingOnNonExistingField { ident, field } => format!(
+                "STRUCTURE {} does not have field {}",
+                ident.node, field.node
+            ),
+            IE::StructAccessingOnNonExistingStruct { ident, field } => format!(
+                "STRUCTURE {} does not exist, on field access at {}, {}",
+                ident.node, field.span.start, field.span.end
+            ),
+            IE::TraitErrMissingDeclaration { r#type, skill } => {
+                format!("TYPE {} does not know SKILL {}", r#type.to_b2(), skill.node)
+            }
+            IE::MoreArgumentsSuppliedToFunctionThanExpected(
+                ident,
+                arguments,
+                expected_arguments,
+            ) => format!(
+                "Function ({}, (at {}, {})), expected {} arguments, (defined as: {}), but got {} arguments (defined as: {})",
+                ident.node,
+                ident.span.start,
+                ident.span.end,
+                expected_arguments.len(),
+                expected_arguments
+                    .into_iter()
+                    .map(|x| -> String {
+                        match x {
+                            (s, None) => s.node.to_string(),
+                            (s, Some(b)) => format!("{} = {}", s.node, b.to_b2()),
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                arguments.len(),
+                arguments
+                    .into_iter()
+                    .map(|x| x.to_b2())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            ),
+            IE::MissingVariableDeclaration(ident) => format!(
+                "Missing variable declaration: {} (at {}, {})",
+                ident.node, ident.span.start, ident.span.end
+            ),
+            IE::BreakOutsideLoop => format!("Cannot BREAK outside loop"),
+            IE::ContinueOutsideLoop => format!("Cannot CONTINUE outside loop"),
+            IE::FnErrMissingArgument(_, _, _) | IE::FnErrArgumentMissMatch(_, _, _) => {
+                format!("{self:?}")
+            }
         }
     }
 }

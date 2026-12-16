@@ -1127,7 +1127,7 @@ pub fn eval_line<'a>(
                 return Ok((gst, PExpr::Nil));
             }
             IR::Err(ie) => {
-                let message = format!("[Error] {ie:?}");
+                let message = format!("[Error] {}", ie.convert_error());
                 let (line, col) = ie.location();
                 return Err(EvalError { line, col, message });
             }
