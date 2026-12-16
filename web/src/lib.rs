@@ -1,22 +1,34 @@
 use common::ToB2;
 use interpreter::interpreter::{
     eval_line,
-    gst::{GlobalSymbolTable, native},
+    gst::{GlobalSymbolTable, Printer, native},
     gstate::IR,
     interpret,
 };
 use parser::{pexpr::PExpr, pmod::PModule, utils::{Input, convert_error}};
+use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::prelude::wasm_bindgen;
+
+fn new_gst(out: &Rc<RefCell<String>>) -> GlobalSymbolTable<'static> {
+    let out = out.clone();
+    native(GlobalSymbolTable::new()).with_printer(Printer::new(move |s| {
+        let mut buf = out.borrow_mut();
+        buf.push_str(s);
+        buf.push('\n');
+    }))
+}
 
 #[wasm_bindgen]
 pub struct Repl {
     gst: GlobalSymbolTable<'static>,
+    out: Rc<RefCell<String>>,
 }
 
 #[wasm_bindgen]
 pub struct EvalResult {
     ok: bool,
     output: String,
+    stdout: String,
     line: usize,
     col: usize,
     message: String,
@@ -30,6 +42,10 @@ impl EvalResult {
 
     pub fn output(&self) -> String {
         self.output.clone()
+    }
+
+    pub fn stdout(&self) -> String {
+        self.stdout.clone()
     }
 
     pub fn message(&self) -> String {
@@ -50,20 +66,25 @@ impl Repl {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
         console_error_panic_hook::set_once();
+        let out = Rc::new(RefCell::new(String::new()));
         Self {
-            gst: native(GlobalSymbolTable::new()),
+            gst: new_gst(&out),
+            out,
         }
     }
 
     pub fn eval(&mut self, line: &str) -> EvalResult {
         // Nothing to see here
         let line: &'static str = Box::leak(line.to_owned().into_boxed_str());
-        match eval_line(self.gst.clone(), line) {
+        let result = eval_line(self.gst.clone(), line);
+        let stdout = std::mem::take(&mut *self.out.borrow_mut());
+        match result {
             Ok((gst, expr)) => {
                 self.gst = gst;
                 EvalResult {
                     ok: true,
                     output: expr.to_b2(),
+                    stdout,
                     line: 0,
                     col: 0,
                     message: String::new(),
@@ -72,6 +93,7 @@ impl Repl {
             Err(err) => EvalResult {
                 ok: false,
                 output: String::new(),
+                stdout,
                 line: err.line,
                 col: err.col,
                 message: err.message,
@@ -80,14 +102,16 @@ impl Repl {
     }
 
     pub fn reset(&mut self) {
-        self.gst = native(GlobalSymbolTable::new());
+        self.out.borrow_mut().clear();
+        self.gst = new_gst(&self.out);
     }
 }
 
 #[wasm_bindgen]
 pub fn run_program(src: &str) -> EvalResult {
     console_error_panic_hook::set_once();
-    let mut gst = native(GlobalSymbolTable::new());
+    let out = Rc::new(RefCell::new(String::new()));
+    let mut gst = new_gst(&out);
     let input = Input::new(src);
     match PModule::parse_program(input) {
         Ok((_, module)) => {
@@ -103,6 +127,7 @@ pub fn run_program(src: &str) -> EvalResult {
                         return EvalResult {
                             ok: false,
                             output: String::new(),
+                            stdout: out.take(),
                             line,
                             col,
                             message: format!("{:?}", err),
@@ -113,6 +138,7 @@ pub fn run_program(src: &str) -> EvalResult {
             EvalResult {
                 ok: true,
                 output: output.to_b2(),
+                stdout: out.take(),
                 line: 0,
                 col: 0,
                 message: String::new()
@@ -121,6 +147,7 @@ pub fn run_program(src: &str) -> EvalResult {
         Err(err) => EvalResult {
             ok: false,
             output: err.to_string(),
+            stdout: String::new(),
             line: 0,
             col: 0,
             message: convert_error(input, err),

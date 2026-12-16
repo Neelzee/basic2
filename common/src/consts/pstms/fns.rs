@@ -1,6 +1,7 @@
 pub const FUNCTION_IMPLEMENTATION_KW: &'static str = "IMPL";
 pub const FUNCTION_IMPLEMENTATION_START_KW: &'static str = "DOES";
 pub const FUNCTION_DECLARATION_KW: &'static str = "DECL";
+pub const NATIVE_FUNCTION_KW: &'static str = "NATIVE";
 pub const FUNCTION_BODY_END_KW: &'static str = "END";
 pub const FUNCTION_PARAMETERS_START_KW: &'static str = "(";
 pub const FUNCTION_PARAMETERS_END_KW: &'static str = ")";

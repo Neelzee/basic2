@@ -33,6 +33,7 @@ pub enum IE<'a> {
     FnErrMissingArgument(Spanned<&'a str>, usize, Spanned<&'a str>),
     UndefinedVariable(Spanned<&'a str>),
     FnErrMissingImplementation(Spanned<&'a str>),
+    UnknownNativeFunction(Spanned<&'a str>),
     FnErrMissingDeclaration(Spanned<&'a str>),
     FnErrArgumentMissMatch(Spanned<&'a str>, usize, usize),
     FnErrArgumentParity {
@@ -85,6 +86,7 @@ impl IE<'_> {
             } => (s.span.start, e.span.end),
             Self::ExpectedBoolGot(spanned) => (spanned.span.start, spanned.span.end),
             Self::FnErrMissingImplementation(spanned)
+            | Self::UnknownNativeFunction(spanned)
             | Self::FnErrMissingDeclaration(spanned)
             | Self::UndefinedVariable(spanned) => (spanned.span.start, spanned.span.end),
             Self::FnErrArgumentMissMatch(spanned, _, _) => (spanned.span.start, spanned.span.end),

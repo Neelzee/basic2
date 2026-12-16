@@ -11,19 +11,23 @@ use common::{
     types::{MonoType, Type},
 };
 use parser::{
-    common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp}, pexpr::PExpr, pstmt::{
+    common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp},
+    pexpr::PExpr,
+    pstmt::{
         Import, PStmt,
         decls::{
             Decl::{self, FnDecl},
             variants::{
-                EnumDeclaration, FunctionDeclaration, ListUnpacking, StructDeclaration,
-                StructUnpacking, TraitDecl, TupleUnpacking, TypeAlias, VariableDeclaration,
-                VariableDeclarationAssignment,
+                EnumDeclaration, FunctionDeclaration, ListUnpacking,
+                StructDeclaration, StructUnpacking, TraitDecl, TupleUnpacking, TypeAlias,
+                VariableDeclaration, VariableDeclarationAssignment,
             },
         },
         impls::{FunctionImplementation, Impl, TraitImpl},
         when_match::WhenMatch,
-    }, ptypes::TypeParser, utils::Input,
+    },
+    ptypes::TypeParser,
+    utils::Input,
 };
 use std::collections::HashMap;
 
@@ -33,6 +37,7 @@ pub enum InterpreterError<'a> {
 
 pub mod gst;
 pub mod gstate;
+pub mod native;
 pub mod skills;
 
 pub fn run_block<'a>(
@@ -142,15 +147,12 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
             IR::Ok { gst, val: nil() }.scope(|(gst, _)| interpret_while(gst, condition, body))
         }
         PStmt::Block { body } => IR::Ok { gst, val: nil() }.scope(|(gst, _)| run_block(gst, body)),
-        PStmt::FunctionInvocation { ident, arguments } => match gst.lookup_fn_impl(&ident) {
-            Some(fun) => match invoke_function(&gst, fun, arguments) {
-                Ok(val) => IR::Ok {
-                    gst,
-                    val: Completion::Normal(val),
-                },
-                Err(e) => IR::Err(e),
+        PStmt::FunctionInvocation { ident, arguments } => match call_function(&gst, ident, arguments) {
+            Ok(val) => IR::Ok {
+                gst,
+                val: Completion::Normal(val),
             },
-            None => IR::Err(IE::FnErrMissingImplementation(ident)),
+            Err(e) => IR::Err(e),
         },
 
         PStmt::Break => IR::Ok {
@@ -689,6 +691,16 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
             gst: gst.insert_enum_decl(edl.identifier.node, edl),
             val: (),
         },
+        Decl::NativeDecl(decl) => match native::lookup_native(decl.identifier.node) {
+            Some(f) => {
+                let ident = decl.identifier.node;
+                IR::Ok {
+                    gst: gst.insert_fn_decl(ident, decl).insert_native_fn(ident, f),
+                    val: (),
+                }
+            }
+            None => IR::Err(IE::UnknownNativeFunction(decl.identifier)),
+        },
     }
 }
 
@@ -705,20 +717,18 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
                 if pars != args {
                     return IR::Err(IE::FnErrArgumentMissMatch(identifier, pars, args));
                 }
-                body.into_iter()
-                    .fold(
-                        IR::Ok {
-                            gst: gst.scope(),
-                            val: (),
+                let ident = identifier.node;
+                IR::Ok {
+                    gst: gst.insert_fn_impl(
+                        ident,
+                        FunctionImplementation {
+                            identifier,
+                            parameters,
+                            body,
                         },
-                        move |gst_p, stmt| {
-                            gst_p.and_then(|(gst_q, _)| interpret(gst_q, stmt).map(|_| ()))
-                        },
-                    )
-                    .and_then(|(gst, val)| IR::Ok {
-                        gst: gst.drop_scope(),
-                        val,
-                    })
+                    ),
+                    val: (),
+                }
             }
             None => IR::Err(IE::FnErrMissingDeclaration(identifier)),
         },
@@ -783,10 +793,7 @@ pub fn unpack_expr<'a>(
         PExpr::FunctionCall {
             ident: identifier,
             arguments,
-        } => match gst.lookup_fn_impl(identifier.node) {
-            Some(fun) => unpack_expr(gst, invoke_function(&gst, fun, arguments)?),
-            None => todo!(),
-        },
+        } => unpack_expr(gst, call_function(&gst, identifier, arguments)?),
         PExpr::Op(b2_op) => Ok(vec![eval_operation(&gst, Spanned::new(span, *b2_op))?]),
         PExpr::Struct {
             field_implementations: _xs,
@@ -842,6 +849,51 @@ pub fn unpack_expr<'a>(
             None => Err(IE::UndefinedVariable(identifier)),
         },
         PExpr::Enum { values, .. } => Ok(values),
+    }
+}
+
+pub fn call_function<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    ident: Spanned<&'a str>,
+    arguments: Vec<Spanned<PExpr<'a>>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    if let Some(native) = gst.lookup_native_fn(ident.node) {
+        let arguments = arguments
+            .into_iter()
+            .map(|arg| eval_expr(gst, arg))
+            .collect::<Result<Vec<_>, _>>()?;
+        return native(gst, arguments);
+    }
+    if let Some(fun) = gst.lookup_fn_impl(ident.node) {
+        return invoke_function(gst, fun, arguments);
+    }
+    match gst.lookup_skill_of_method(ident.node) {
+        Some(skill) => call_skill_method(gst, skill, ident, arguments),
+        None => Err(IE::FnErrMissingImplementation(ident)),
+    }
+}
+
+fn call_skill_method<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    skill: &'a str,
+    method: Spanned<&'a str>,
+    arguments: Vec<Spanned<PExpr<'a>>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    let arguments = arguments
+        .into_iter()
+        .map(|arg| eval_expr(gst, arg))
+        .collect::<Result<Vec<_>, _>>()?;
+    let Some(first) = arguments.first() else {
+        return Err(IE::FnErrArgumentParity { expected: 1, got: 0 });
+    };
+    let r#type = infer_type(gst, &first.node);
+    match gst.lookup_method_impl((skill, method.node, r#type.clone())) {
+        Some(MethodImpl::Source(fun)) => invoke_function(gst, fun, arguments),
+        Some(MethodImpl::Native(fun)) => fun(arguments),
+        None => Err(IE::TraitErrMissingDeclaration {
+            r#type: Spanned::new(first.span.clone(), r#type),
+            skill: Spanned::new(method.span, skill),
+        }),
     }
 }
 
@@ -988,10 +1040,7 @@ pub fn eval_expr<'a>(
         PExpr::FunctionCall {
             ident: identifier,
             arguments,
-        } => match gst.lookup_fn_impl(identifier.node) {
-            Some(fun) => invoke_function(gst, fun, arguments),
-            None => Err(IE::FnErrMissingImplementation(identifier)),
-        },
+        } => call_function(gst, identifier, arguments),
         PExpr::Op(op) => eval_operation(gst, Spanned::new(span, *op)),
         PExpr::StructFieldAccessing {
             ident: identifier,
@@ -1054,13 +1103,24 @@ pub fn eval_line<'a>(
             Ok((_, val)) => (Some(val), None),
             Err(ie) => {
                 let message = format!("[Error] {:?}", ie.clone());
-                return Err(EvalError { line: 0, col: 0, message });
+                return Err(EvalError {
+                    line: 0,
+                    col: 0,
+                    message,
+                });
             }
         },
     };
     if let Some(stmt) = stmt {
         match interpret(gst, stmt) {
-            IR::Ok { gst, val: Completion::Normal(val) } |IR::Ok { gst, val: Completion::Return(val) } => {
+            IR::Ok {
+                gst,
+                val: Completion::Normal(val),
+            }
+            | IR::Ok {
+                gst,
+                val: Completion::Return(val),
+            } => {
                 return Ok((gst, val.node));
             }
             IR::Ok { gst, .. } => {

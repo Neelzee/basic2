@@ -2,7 +2,11 @@ use crate::{
     common::binop::BinOp,
     pexpr::PExpr,
     pstmt::{
-        FunDeclComps, FunImplComps, Import, PStmt, decls::variants::VariableDeclarationAssignment,
+        FunDeclComps, FunImplComps, Import, PStmt,
+        decls::{
+            Decl,
+            variants::{FunctionDeclaration, VariableDeclarationAssignment},
+        },
         when_match::WhenMatch,
     },
     ptypes::TypeParser,
@@ -26,7 +30,7 @@ use common::{
             VARIABLE_DECLARATION_KW, VARIABLE_REASIGNMENT_KW, VARIABLE_TYPE_START_KW,
             WHILE_STATEMENT_BODY_START_KW, WHILE_STATEMENT_END_KW, WHILE_STATEMENT_START_KW,
             fns::{
-                FUNCTION_BODY_END_KW, FUNCTION_DECLARATION_KW, FUNCTION_GENERIC_SKILL_KW,
+                FUNCTION_BODY_END_KW, FUNCTION_DECLARATION_KW, NATIVE_FUNCTION_KW, FUNCTION_GENERIC_SKILL_KW,
                 FUNCTION_GENERIC_SKILL_SEP_KW, FUNCTION_GENERICS_DELIMITER_KW,
                 FUNCTION_GENERICS_END_KW, FUNCTION_GENERICS_START_KW, FUNCTION_IMPLEMENTATION_KW,
                 FUNCTION_IMPLEMENTATION_START_KW, FUNCTION_INVOCATION_END,
@@ -82,6 +86,7 @@ impl<'a> PStmt<'a> {
                 Self::parse_if_statement,
                 Self::parse_while_statement,
                 Self::parse_when_statement,
+                Self::parse_native_function_declaration,
                 Self::parse_function_declaration,
                 Self::parse_function_implementation,
                 Self::parse_block_statement,
@@ -314,6 +319,25 @@ impl<'a> PStmt<'a> {
         let (i, body) = many0(preceded(multispace0, Self::parse_statement)).parse(i)?;
         let (rem, _end_kw) = preceded(multispace0, tag(WHILE_STATEMENT_END_KW)).parse(i)?;
         Ok((rem, Self::While { condition, body }))
+    }
+
+    pub fn parse_native_function_declaration(input: Input<'a>) -> B2PResult<'a, Self> {
+        context(
+            "native-function-declaration",
+            preceded(
+                (tag(NATIVE_FUNCTION_KW), multispace1),
+                Self::parse_function_decl_comps,
+            ),
+        )
+        .map(|(identifier, generics, parameters, return_type)| {
+            Self::Decl(Decl::NativeDecl(FunctionDeclaration {
+                identifier,
+                parameters,
+                generics,
+                return_type,
+            }))
+        })
+        .parse(input)
     }
 
     pub fn parse_function_declaration(input: Input<'a>) -> B2PResult<'a, Self> {

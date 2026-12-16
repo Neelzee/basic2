@@ -20,7 +20,7 @@ SKILL Semigroup KNOWS Magma WHERE
   DECL combine(IT, IT) : IT;
 END
 
-DECL print2[T KNOWS SHOWABLE]([T]) : NIL;
+DECL print2[T KNOWS PRINTABLE]([T]) : NIL;
 IMPL print2(xs = []) WHEN xs THEN
   [] FOLLOWS
     INVOKE PRINT("Nothing to print!");

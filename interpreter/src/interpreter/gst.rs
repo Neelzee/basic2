@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use common::{
     AsB2Type, ToB2, consts::skills::{
         ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW, DIV_METHOD_SKILL_KW, DIV_SKILL_KW, GT_METHOD_SKILL_KW, GT_SKILL_KW, MOD_METHOD_SKILL_KW, MOD_SKILL_KW, MUL_METHOD_SKILL_KW, MUL_SKILL_KW, NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW, OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW, PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
@@ -15,11 +17,32 @@ use parser::{
     },
 };
 
-use crate::interpreter::gstate::IE;
-
-type NativeKey<'a> = (&'a str, &'a str, Type<'a>);
+use crate::interpreter::{gstate::IE, native::NativeFnImpl};
 
 type NativeFn = for<'a> fn(Vec<Spanned<PExpr<'a>>>) -> Result<Spanned<PExpr<'a>>, IE<'a>>;
+
+#[derive(Clone)]
+pub struct Printer(Rc<dyn Fn(&str)>);
+
+impl Printer {
+    pub fn new(f: impl Fn(&str) + 'static) -> Self {
+        Self(Rc::new(f))
+    }
+
+    pub fn stdout() -> Self {
+        Self(Rc::new(move |x| println!("{x}")))
+    }
+
+    pub fn print(&self, s: &str) {
+        (self.0)(s)
+    }
+}
+
+impl std::fmt::Debug for Printer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Printer").finish()
+    }
+}
 
 fn float_method<'a>(
     xs: Vec<Spanned<PExpr<'a>>>,
@@ -132,7 +155,7 @@ fn logic_method<'a>(
 }
 
 pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
-    gst.insert_method_impl(
+    let gst = gst.insert_method_impl(
         (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::int()),
         MethodImpl::Native(|xs| int_method(xs, |l, r| l + r)),
     )
@@ -224,19 +247,36 @@ pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
         MethodImpl::Native(|xs| logic_method(xs, |l, r| l || r)),
     )
     .insert_method_impl(
-        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::sentinel()),
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::bool()),
         MethodImpl::Native(showable)
     )
+    .insert_method_impl(
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::int()),
+        MethodImpl::Native(showable)
+    )
+    .insert_method_impl(
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::str()),
+        MethodImpl::Native(show_str)
+    )
+    .insert_method_impl(
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::float()),
+        MethodImpl::Native(showable)
+    );
+    super::native::load_prelude(gst)
+}
+
+fn show_str<'a>(xs: Vec<Spanned<PExpr<'a>>>) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    match xs.as_slice() {
+        [x @ Spanned { node: PExpr::Literal(Primitive::Str(_)), .. }] => Ok(x.clone()),
+        _ => Err(IE::FnErrArgumentParity { expected: 1, got: xs.len() }),
+    }
 }
 
 fn showable<'a>(xs: Vec<Spanned<PExpr<'a>>>) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
-    Ok(xs.into_iter().fold(Spanned::empty(PExpr::Nil), |acc, c| {
-        match acc.node {
-            PExpr::Literal(Primitive::Str(s)) => Spanned::new(c.span, PExpr::Literal(Primitive::Str(format!("{}, {}", s, c.node.to_b2())))),
-            PExpr::Nil => Spanned::new(c.span, PExpr::Literal(Primitive::Str(c.node.to_b2()))),
-            _ => unreachable!()
-        }
-    }))
+    match xs.as_slice() {
+        [x] => Ok(Spanned::new(x.span.clone(), PExpr::Literal(Primitive::Str(x.node.to_b2())))),
+        _ => Err(IE::FnErrArgumentParity { expected: 1, got: xs.len() })
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -251,11 +291,14 @@ pub struct GlobalSymbolTable<'a> {
     vars: SymbolTable<'a, VariableDeclarationAssignment<'a>>,
     fn_decls: SymbolTable<'a, FunctionDeclaration<'a>>,
     fn_impls: SymbolTable<'a, FunctionImplementation<'a>>,
+    native_fns: SymbolTable<'a, NativeFnImpl>,
     skill_methods: SymbolTable<'a, MethodImpl<'a>, (&'a str, &'a str, Type<'a>)>,
     skill_decls: SymbolTable<'a, TraitDecl<'a>>,
+    skill_of_method: SymbolTable<'a, &'a str>,
     struct_decls: SymbolTable<'a, StructDeclaration<'a>>,
     type_decls: SymbolTable<'a, TypeAlias<'a>>,
     enum_decls: SymbolTable<'a, EnumDeclaration<'a>>,
+    printer: Printer,
 }
 
 impl<'a> GlobalSymbolTable<'a> {
@@ -265,12 +308,20 @@ impl<'a> GlobalSymbolTable<'a> {
             vars: SymbolTable::new(),
             fn_decls: SymbolTable::new(),
             fn_impls: SymbolTable::new(),
+            native_fns: SymbolTable::new(),
             skill_decls: SymbolTable::new(),
+            skill_of_method: SymbolTable::new(),
             struct_decls: SymbolTable::new(),
             type_decls: SymbolTable::new(),
             enum_decls: SymbolTable::new(),
             skill_methods: SymbolTable::new(),
+            printer: Printer::stdout(),
         }
+    }
+
+    pub fn with_printer(mut self, p: Printer) -> Self {
+        self.printer = p;
+        self
     }
 
     pub fn scope(self) -> Self {
@@ -290,12 +341,19 @@ impl<'a> GlobalSymbolTable<'a> {
             vars: self.vars.drop_scope(self.current_scope),
             fn_decls: self.fn_decls.drop_scope(self.current_scope),
             fn_impls: self.fn_impls.drop_scope(self.current_scope),
+            native_fns: self.native_fns.drop_scope(self.current_scope),
             skill_decls: self.skill_decls.drop_scope(self.current_scope),
+            skill_of_method: self.skill_of_method.drop_scope(self.current_scope),
             struct_decls: self.struct_decls.drop_scope(self.current_scope),
             type_decls: self.type_decls.drop_scope(self.current_scope),
             enum_decls: self.enum_decls.drop_scope(self.current_scope),
             skill_methods: self.skill_methods.drop_scope(self.current_scope),
+            printer: self.printer,
         }
+    }
+
+    pub fn print(&self, s: &str) {
+        self.printer.print(s);
     }
 
     pub fn lookup_var(&self, ident: &'a str) -> Option<&VariableDeclarationAssignment<'a>> {
@@ -341,11 +399,29 @@ impl<'a> GlobalSymbolTable<'a> {
         self
     }
 
+    pub fn lookup_native_fn(&self, ident: &'a str) -> Option<NativeFnImpl> {
+        self.native_fns.lookup((self.current_scope, ident)).copied()
+    }
+
+    pub fn insert_native_fn(mut self, ident: &'a str, f: NativeFnImpl) -> Self {
+        self.native_fns = self.native_fns.insert((self.current_scope, ident), f);
+        self
+    }
+
     pub fn lookup_trait_decl(&self, ident: &'a str) -> Option<&TraitDecl<'a>> {
         self.skill_decls.lookup_type((self.current_scope, ident))
     }
 
+    pub fn lookup_skill_of_method(&self, method: &'a str) -> Option<&'a str> {
+        self.skill_of_method.lookup((self.current_scope, method)).copied()
+    }
+
     pub fn insert_trait_decl(mut self, ident: &'a str, d: TraitDecl<'a>) -> Self {
+        for (method, ..) in &d.decls {
+            self.skill_of_method = self
+                .skill_of_method
+                .insert((self.current_scope, method.node), ident);
+        }
         self.skill_decls = self.skill_decls.insert_type((self.current_scope, ident), d);
         self
     }

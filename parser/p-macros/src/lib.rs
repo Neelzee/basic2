@@ -1,5 +1,3 @@
-/// Wraps a value in a `Spanned` with an empty span. Tests don't care about spans:
-/// `Spanned`'s `PartialEq` only compares `node`.
 #[macro_export]
 macro_rules! sp {
     ($e:expr) => {
@@ -7,7 +5,6 @@ macro_rules! sp {
     };
 }
 
-/// `id!(foo)` is a spanned identifier: `Spanned<&str>` holding "foo".
 #[macro_export]
 macro_rules! id {
     ($i:ident) => {
@@ -67,9 +64,6 @@ macro_rules! b2 {
             field_implementations: hashmap![$( ($crate::id!($field), $crate::sp!($expr.into())), )*]
         }
     };
-    // DECL has an arm per (ident | expr) x (param | return) combination: an
-    // already-parsed `$x:expr` can't be re-matched as an `ident` by `ltype!`/
-    // `create_return_type!`, so each combination needs its own arm.
     (
         DECL $ident:ident( $( $i:ident ),* )$(: $ret:ident)?;
     ) => {
@@ -304,7 +298,6 @@ macro_rules! lfnt {
     };
 }
 
-/// One type component: a keyword (`INT`) or an arbitrary `Type` expression.
 #[macro_export]
 macro_rules! ltarg {
     ($i:ident) => {

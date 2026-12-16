@@ -24,9 +24,6 @@ pub fn spanned_type<'a>(gst: &GlobalSymbolTable<'a>, e: &Spanned<PExpr<'a>>) -> 
     }
 }
 
-/// Result type of `skill.method` applied to `operand`, read from the skill's
-/// declaration: `DECL less(IT, IT) : BOOL` gives BOOL, `DECL addition(IT, IT) : IT`
-/// gives the operand's type. Without a declaration, falls back to the operand's type.
 fn op_result_type<'a>(
     gst: &GlobalSymbolTable<'a>,
     skill: &'a str,
@@ -42,7 +39,6 @@ fn op_result_type<'a>(
         .unwrap_or(operand)
 }
 
-/// Replaces `IT` (`SelfType`) in `t` with `with`.
 fn subst_self<'a>(t: &Type<'a>, with: &Type<'a>) -> Type<'a> {
     let sub = |x: &Spanned<Type<'a>>| Spanned::new(x.span.clone(), subst_self(&x.node, with));
     match t {
