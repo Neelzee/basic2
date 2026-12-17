@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use common::{
     AsB2Type, ToB2, consts::skills::{
-        ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW, DIV_METHOD_SKILL_KW, DIV_SKILL_KW, GT_METHOD_SKILL_KW, GT_SKILL_KW, MOD_METHOD_SKILL_KW, MOD_SKILL_KW, MUL_METHOD_SKILL_KW, MUL_SKILL_KW, NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW, OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW, PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
+        ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW, DIV_METHOD_SKILL_KW, DIV_SKILL_KW, EQ_METHOD_SKILL_KW, EQ_SKILL_KW, GEQ_METHOD_SKILL_KW, GEQ_SKILL_KW, GT_METHOD_SKILL_KW, GT_SKILL_KW, LEQ_METHOD_SKILL_KW, LEQ_SKILL_KW, LT_METHOD_SKILL_KW, LT_SKILL_KW, MOD_METHOD_SKILL_KW, MOD_SKILL_KW, MUL_METHOD_SKILL_KW, MUL_SKILL_KW, NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW, NEQ_METHOD_SKILL_KW, NEQ_SKILL_KW, OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW, PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
     }, spanned::{Span, Spanned}, symbol_table::SymbolTable, types::Type,
 };
 use parser::{
@@ -18,6 +18,8 @@ use parser::{
 };
 
 use crate::interpreter::{gstate::IE, native::NativeFnImpl};
+
+use super::native::load_prelude;
 
 type NativeFn = for<'a> fn(Vec<Spanned<PExpr<'a>>>) -> Result<Spanned<PExpr<'a>>, IE<'a>>;
 
@@ -154,128 +156,299 @@ fn logic_method<'a>(
     }
 }
 
-pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
-    let gst = gst.insert_method_impl(
-        (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::int()),
-        MethodImpl::Native(|xs| int_method(xs, |l, r| l + r)),
-    )
-    .insert_method_impl(
-        (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::int()),
-        MethodImpl::Native(|xs| int_method(xs, |l, r| l + r)),
-    )
-    .insert_method_impl(
-        (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::int()),
-        MethodImpl::Native(|xs| int_method(xs, |l, r| l * r)),
-    )
-    .insert_method_impl(
-        (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::int()),
-        MethodImpl::Native(|xs| int_method(xs, |l, r| l / r)),
-    )
-    .insert_method_impl(
-        (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::int()),
-        MethodImpl::Native(|xs| int_method(xs, |l, r| if r.is_negative() {
-            1 / l.pow(r.abs() as u32)
-        } else {
-            l.pow(r as u32)
-        })),
-    )
-    .insert_method_impl(
-        (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::int()),
-        MethodImpl::Native(|xs| int_method(xs, |l, r| l % r)),
-    ).insert_method_impl(
-        (GT_SKILL_KW, GT_METHOD_SKILL_KW, Type::int()),
-        MethodImpl::Native(|xs| int_method(xs, |l, r| l % r)),
-    ).insert_method_impl(
-        (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::float()),
-        MethodImpl::Native(|xs| float_method(xs, |l, r| l + r)),
-    )
-    .insert_method_impl(
-        (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::float()),
-        MethodImpl::Native(|xs| float_method(xs, |l, r| l + r)),
-    )
-    .insert_method_impl(
-        (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::float()),
-        MethodImpl::Native(|xs| float_method(xs, |l, r| l * r)),
-    )
-    .insert_method_impl(
-        (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::float()),
-        MethodImpl::Native(|xs| float_method(xs, |l, r| l / r)),
-    )
-    .insert_method_impl(
-        (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::float()),
-        MethodImpl::Native(|xs| float_method(xs, |l, r| if r <= 0f32 {
-            1f32 / l.powf(r.abs())
-        } else {
-            l.powf(r)
-        })),
-    )
-    .insert_method_impl(
-        (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::float()),
-        MethodImpl::Native(|xs| float_method(xs, |l, r| l % r)),
-    )
-
-    .insert_method_impl(
-        (NEGATION_SKILL_KW, NEGATION_METHOD_SKILL_KW, Type::bool()),
-        MethodImpl::Native(|xs| match xs.as_slice() {
-            [
-                Spanned {
-                    node: PExpr::Literal(expr),
-                    span,
-                },
-            ] => match expr {
-                Primitive::Bool(expr) => Ok(Spanned::new(
-                    span.clone(),
-                    PExpr::Literal(Primitive::Bool(!expr)),
-                )),
-                _ => unreachable!(
-                    "Negation on {:?} should be checked before reaching this",
-                    expr,
-                ),
+fn comparrision_float<'a>(
+    xs: Vec<Spanned<PExpr<'a>>>,
+    f: impl Fn(f32, f32) -> bool,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    match xs.as_slice() {
+        [
+            Spanned {
+                node: PExpr::Literal(l),
+                ..
             },
-            _ => Err(IE::FnErrArgumentParity {
-                expected: 1,
-                got: xs.len(),
-            }),
+            Spanned {
+                node: PExpr::Literal(r),
+                ..
+            },
+        ] => match (l, r) {
+            (Primitive::Int(l), Primitive::Float(r)) => Ok(Spanned::empty(PExpr::Literal(
+                Primitive::Bool(f(*l as f32, *r)),
+            ))),
+            (Primitive::Float(l), Primitive::Int(r)) => Ok(Spanned::empty(PExpr::Literal(
+                Primitive::Bool(f(*l, *r as f32)),
+            ))),
+            (Primitive::Float(l), Primitive::Float(r)) => {
+                Ok(Spanned::empty(PExpr::Literal(Primitive::Bool(f(*l, *r)))))
+            }
+            args => unreachable!("Should not reach this: {:?}", args),
+        },
+        _ => Err(IE::FnErrArgumentParity {
+            expected: 2,
+            got: xs.len(),
         }),
+    }
+}
+
+fn comparrision_int<'a>(
+    xs: Vec<Spanned<PExpr<'a>>>,
+    f: impl Fn(i32, i32) -> bool,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    match xs.as_slice() {
+        [
+            Spanned {
+                node: PExpr::Literal(l),
+                ..
+            },
+            Spanned {
+                node: PExpr::Literal(r),
+                ..
+            },
+        ] => match (l, r) {
+            (Primitive::Int(l), Primitive::Int(r)) => {
+                Ok(Spanned::empty(PExpr::Literal(Primitive::Bool(f(*l, *r)))))
+            }
+            args => unreachable!("Should not reach this: {:?}", args),
+        },
+        _ => Err(IE::FnErrArgumentParity {
+            expected: 2,
+            got: xs.len(),
+        }),
+    }
+}
+
+fn comparrision_str<'a>(
+    xs: Vec<Spanned<PExpr<'a>>>,
+    f: impl Fn(&str, &str) -> bool,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    match xs.as_slice() {
+        [
+            Spanned {
+                node: PExpr::Literal(l),
+                ..
+            },
+            Spanned {
+                node: PExpr::Literal(r),
+                ..
+            },
+        ] => match (l, r) {
+            (Primitive::Str(l), Primitive::Str(r)) => {
+                Ok(Spanned::empty(PExpr::Literal(Primitive::Bool(f(l, r)))))
+            }
+            args => unreachable!("Should not reach this: {:?}", args),
+        },
+        _ => Err(IE::FnErrArgumentParity {
+            expected: 2,
+            got: xs.len(),
+        }),
+    }
+}
+
+pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
+    load_prelude(
+        gst.insert_method_impl(
+            (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(|xs| int_method(xs, |l, r| l + r)),
+        )
+        .insert_method_impl(
+            (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(|xs| int_method(xs, |l, r| l + r)),
+        )
+        .insert_method_impl(
+            (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(|xs| int_method(xs, |l, r| l * r)),
+        )
+        .insert_method_impl(
+            (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(|xs| int_method(xs, |l, r| l / r)),
+        )
+        .insert_method_impl(
+            (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(|xs| {
+                int_method(xs, |l, r| {
+                    if r.is_negative() {
+                        1 / l.pow(r.abs() as u32)
+                    } else {
+                        l.pow(r as u32)
+                    }
+                })
+            }),
+        )
+        .insert_method_impl(
+            (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(|xs| int_method(xs, |l, r| l % r)),
+        )
+        .insert_method_impl(
+            (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(|xs| float_method(xs, |l, r| l + r)),
+        )
+        .insert_method_impl(
+            (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(|xs| float_method(xs, |l, r| l + r)),
+        )
+        .insert_method_impl(
+            (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(|xs| float_method(xs, |l, r| l * r)),
+        )
+        .insert_method_impl(
+            (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(|xs| float_method(xs, |l, r| l / r)),
+        )
+        .insert_method_impl(
+            (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(|xs| {
+                float_method(xs, |l, r| {
+                    if r <= 0f32 {
+                        1f32 / l.powf(r.abs())
+                    } else {
+                        l.powf(r)
+                    }
+                })
+            }),
+        )
+        .insert_method_impl(
+            (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(|xs| float_method(xs, |l, r| l % r)),
+        )
+        .insert_method_impl(
+            (NEGATION_SKILL_KW, NEGATION_METHOD_SKILL_KW, Type::bool()),
+            MethodImpl::Native(|xs| match xs.as_slice() {
+                [
+                    Spanned {
+                        node: PExpr::Literal(expr),
+                        span,
+                    },
+                ] => match expr {
+                    Primitive::Bool(expr) => Ok(Spanned::new(
+                        span.clone(),
+                        PExpr::Literal(Primitive::Bool(!expr)),
+                    )),
+                    _ => unreachable!(
+                        "Negation on {:?} should be checked before reaching this",
+                        expr,
+                    ),
+                },
+                _ => Err(IE::FnErrArgumentParity {
+                    expected: 1,
+                    got: xs.len(),
+                }),
+            }),
+        )
+        .insert_method_impl(
+            (AND_SKILL_KW, AND_METHOD_SKILL_KW, Type::bool()),
+            MethodImpl::Native(|xs| logic_method(xs, |l, r| l && r)),
+        )
+        .insert_method_impl(
+            (OR_SKILL_KW, OR_METHOD_SKILL_KW, Type::bool()),
+            MethodImpl::Native(|xs| logic_method(xs, |l, r| l || r)),
+        )
+        .insert_method_impl(
+            (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::bool()),
+            MethodImpl::Native(showable),
+        )
+        .insert_method_impl(
+            (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(showable),
+        )
+        .insert_method_impl(
+            (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::str()),
+            MethodImpl::Native(show_str),
+        )
+        .insert_method_impl(
+            (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(showable),
+        )
+        .insert_method_impl(
+            (GT_SKILL_KW, GT_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l < r)),
+        )
+        .insert_method_impl(
+            (LT_SKILL_KW, LT_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l > r)),
+        )
+        .insert_method_impl(
+            (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l == r)),
+        )
+        .insert_method_impl(
+            (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l != r)),
+        )
+        .insert_method_impl(
+            (GEQ_SKILL_KW, GEQ_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l <= r)),
+        )
+        .insert_method_impl(
+            (LEQ_SKILL_KW, LEQ_METHOD_SKILL_KW, Type::int()),
+            MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l >= r)),
+        )
+        .insert_method_impl(
+            (GT_SKILL_KW, GT_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l < r)),
+        )
+        .insert_method_impl(
+            (LT_SKILL_KW, LT_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l > r)),
+        )
+        .insert_method_impl(
+            (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l == r)),
+        )
+        .insert_method_impl(
+            (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l != r)),
+        )
+        .insert_method_impl(
+            (GEQ_SKILL_KW, GEQ_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l <= r)),
+        )
+        .insert_method_impl(
+            (LEQ_SKILL_KW, LEQ_METHOD_SKILL_KW, Type::float()),
+            MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l >= r)),
+        )
+        .insert_method_impl(
+            (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::str()),
+            MethodImpl::Native(|xs| comparrision_str(xs, |l, r| l == r)),
+        )
+        .insert_method_impl(
+            (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::str()),
+            MethodImpl::Native(|xs| comparrision_str(xs, |l, r| l != r)),
+        )
+        .insert_method_impl(
+            (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::bool()),
+            MethodImpl::Native(|xs| logic_method(xs, |l, r| l == r)),
+        )
+        .insert_method_impl(
+            (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::bool()),
+            MethodImpl::Native(|xs| logic_method(xs, |l, r| l != r)),
+        )
     )
-    .insert_method_impl(
-        (AND_SKILL_KW, AND_METHOD_SKILL_KW, Type::bool()),
-        MethodImpl::Native(|xs| logic_method(xs, |l, r| l && r)),
-    )
-    .insert_method_impl(
-        (OR_SKILL_KW, OR_METHOD_SKILL_KW, Type::bool()),
-        MethodImpl::Native(|xs| logic_method(xs, |l, r| l || r)),
-    )
-    .insert_method_impl(
-        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::bool()),
-        MethodImpl::Native(showable)
-    )
-    .insert_method_impl(
-        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::int()),
-        MethodImpl::Native(showable)
-    )
-    .insert_method_impl(
-        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::str()),
-        MethodImpl::Native(show_str)
-    )
-    .insert_method_impl(
-        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::float()),
-        MethodImpl::Native(showable)
-    );
-    super::native::load_prelude(gst)
 }
 
 fn show_str<'a>(xs: Vec<Spanned<PExpr<'a>>>) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
     match xs.as_slice() {
-        [x @ Spanned { node: PExpr::Literal(Primitive::Str(_)), .. }] => Ok(x.clone()),
-        _ => Err(IE::FnErrArgumentParity { expected: 1, got: xs.len() }),
+        [
+            x @ Spanned {
+                node: PExpr::Literal(Primitive::Str(_)),
+                ..
+            },
+        ] => Ok(x.clone()),
+        _ => Err(IE::FnErrArgumentParity {
+            expected: 1,
+            got: xs.len(),
+        }),
     }
 }
 
 fn showable<'a>(xs: Vec<Spanned<PExpr<'a>>>) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
     match xs.as_slice() {
-        [x] => Ok(Spanned::new(x.span.clone(), PExpr::Literal(Primitive::Str(x.node.to_b2())))),
-        _ => Err(IE::FnErrArgumentParity { expected: 1, got: xs.len() })
+        [x] => Ok(Spanned::new(
+            x.span.clone(),
+            PExpr::Literal(Primitive::Str(x.node.to_b2())),
+        )),
+        _ => Err(IE::FnErrArgumentParity {
+            expected: 1,
+            got: xs.len(),
+        }),
     }
 }
 
@@ -413,7 +586,9 @@ impl<'a> GlobalSymbolTable<'a> {
     }
 
     pub fn lookup_skill_of_method(&self, method: &'a str) -> Option<&'a str> {
-        self.skill_of_method.lookup((self.current_scope, method)).copied()
+        self.skill_of_method
+            .lookup((self.current_scope, method))
+            .copied()
     }
 
     pub fn insert_trait_decl(mut self, ident: &'a str, d: TraitDecl<'a>) -> Self {
@@ -428,7 +603,7 @@ impl<'a> GlobalSymbolTable<'a> {
 
     pub fn lookup_method_impl(
         &self,
-        ident@(s, m, _): (&'a str, &'a str, Type<'a>),
+        ident @ (s, m, _): (&'a str, &'a str, Type<'a>),
     ) -> Option<&MethodImpl<'a>> {
         self.skill_methods
             .lookup_type((self.current_scope, ident))
