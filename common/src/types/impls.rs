@@ -105,11 +105,15 @@ impl<'a> ToB2 for MonoType<'a> {
             MonoType::Bool => BOOL_TYPE_KW.to_string(),
             MonoType::SelfType => SELF_TYPE_KW.to_string(),
             MonoType::TypeVar(v) => v.to_string(),
-            MonoType::TypeVarGen(v, items) => format!(
-                "{v}{FUNCTION_GENERICS_START_KW}{}{FUNCTION_GENERICS_END_KW}",
-                items
+            MonoType::TypeVarGen { ident, generics } => format!(
+                "{ident}{FUNCTION_GENERICS_START_KW}{}{FUNCTION_GENERICS_END_KW}",
+                generics
                     .into_iter()
-                    .map(|s| s.node)
+                    .map(|(s, r)| if let Some(r) = r {
+                        format!("{s} KNOWS {r}")
+                    } else {
+                        s.node.to_string()
+                    })
                     .collect::<Vec<_>>()
                     .join(FUNCTION_GENERICS_DELIMITER_KW)
             ),

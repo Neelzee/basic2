@@ -35,29 +35,29 @@ pub fn parse_identifier<'a>(input: Input<'a>) -> B2PResult<'a, &'a str> {
 
 /// Parses a list-like input, with a specified start, end and delimiter. The delimiter includes multispace0
 /// ```rust
-/// use parser::{utils::{helper_parsers::parse_poly_list_with, Span}, ptypes::TypeParser};
+/// use parser::{utils::{helper_parsers::parse_poly_list_with, Input}, ptypes::TypeParser};
 /// use common::types::{Type, MonoType};
 /// use nom::Parser;
 ///
 /// let input = "(INT, STR, BOOL)";
-/// let result = parse_poly_list_with("(", ",", ")", TypeParser::parse_type).parse(Span::new(input));
+/// let result = parse_poly_list_with("(", ",", ")", TypeParser::parse_type).parse(Input::new(input));
 /// assert!(result.is_ok(), "{result:?}");
 /// assert_eq!(result.unwrap().0.to_string(), "");
 ///
 /// let other_input = "(INT, STR, BOOL) some-other-string";
-/// let result = parse_poly_list_with("(", ",", ")", TypeParser::parse_type).parse(Span::new(other_input));
+/// let result = parse_poly_list_with("(", ",", ")", TypeParser::parse_type).parse(Input::new(other_input));
 /// assert!(result.is_ok(), "{result:?}");
 /// assert_eq!(result.unwrap().0.to_string(), " some-other-string");
 ///
 ///
 /// let other_input = "(INT) some-other-string";
-/// let result = parse_poly_list_with("(", ",", ")", TypeParser::parse_type).parse(Span::new(other_input));
+/// let result = parse_poly_list_with("(", ",", ")", TypeParser::parse_type).parse(Input::new(other_input));
 /// assert!(result.is_ok(), "{result:?}");
 /// assert_eq!(result.unwrap().1, vec![Type::Mono(MonoType::Int)]);
 ///
 ///
 /// let other_input = "INT some-other-string";
-/// let result = parse_poly_list_with("(", ",", ")", TypeParser::parse_type).parse(Span::new(other_input));
+/// let result = parse_poly_list_with("(", ",", ")", TypeParser::parse_type).parse(Input::new(other_input));
 /// assert!(result.is_err(), "{result:?}");
 ///
 /// ```

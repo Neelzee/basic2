@@ -17,7 +17,10 @@ use common::{
                 WHEN_STATEMENT_CONDITION_START_KW, WHEN_STATEMENT_TYPE_START_KW,
             },
         },
-        types::{LIST_DELIMITER_KW, LIST_END_KW, LIST_START_KW},
+        types::{
+            LIST_DELIMITER_KW, LIST_END_KW, LIST_START_KW, TUPLE_DELIMITER_KW, TUPLE_END_KW,
+            TUPLE_START_KW,
+        },
     },
     spanned::Spanned,
     types::Type,
@@ -48,6 +51,16 @@ pub enum WhenMatch<'a> {
     VariadicList {
         idents: Vec<&'a str>,
         remainder: Option<Spanned<&'a str>>,
+        condition: Option<Spanned<PExpr<'a>>>,
+    },
+    TupleBranch {
+        fst: PExpr<'a>,
+        snd: PExpr<'a>,
+        condition: Option<Spanned<PExpr<'a>>>,
+    },
+    EnumBranch {
+        /// Enum expression
+        r#enum: PExpr<'a>,
         condition: Option<Spanned<PExpr<'a>>>,
     },
     /// x
@@ -81,6 +94,8 @@ impl<'a> WhenMatch<'a> {
                 Self::parse_catch_all,
                 Self::parse_type,
                 Self::parse_struct,
+                Self::parse_tuple,
+                Self::parse_enum,
             )),
         )
         .parse(input)
@@ -241,6 +256,67 @@ impl<'a> WhenMatch<'a> {
             ),
         )
         .map(|(b2_type, (condition, stmts))| (Self::Type { b2_type, condition }, stmts))
+        .parse(input)
+    }
+
+    pub fn parse_enum(input: Input<'a>) -> WMResult<'a> {
+        context(
+            "enum-branch",
+            terminated(
+                preceded(
+                    multispace0,
+                    (
+                        delimited(multispace0, context("enum", PExpr::parse_enum), multispace0),
+                        Self::parse_condition_and_stmt,
+                    ),
+                ),
+                preceded(multispace0, tag(WHEN_STATEMENT_BRANCH_END_KW)),
+            ),
+        )
+        .map(|(r#enum, (condition, stmts))| (Self::EnumBranch { r#enum, condition }, stmts))
+        .parse(input)
+    }
+
+    pub fn parse_tuple(input: Input<'a>) -> WMResult<'a> {
+        context(
+            "tuple-branch",
+            terminated(
+                preceded(
+                    multispace0,
+                    (
+                        (
+                            preceded(
+                                (multispace0, tag(TUPLE_START_KW), multispace0),
+                                context("fst", PExpr::parse_expr),
+                            ),
+                            terminated(
+                                preceded(
+                                    (multispace0, tag(TUPLE_DELIMITER_KW), multispace0),
+                                    context("snd", PExpr::parse_expr),
+                                ),
+                                (
+                                    multispace0,
+                                    tag(TUPLE_END_KW),
+                                    multispace0,
+                                ),
+                            ),
+                        ),
+                        Self::parse_condition_and_stmt,
+                    ),
+                ),
+                preceded(multispace0, tag(WHEN_STATEMENT_BRANCH_END_KW)),
+            ),
+        )
+        .map(|((fst, snd), (condition, stmts))| {
+            (
+                Self::TupleBranch {
+                    fst,
+                    snd,
+                    condition,
+                },
+                stmts,
+            )
+        })
         .parse(input)
     }
 

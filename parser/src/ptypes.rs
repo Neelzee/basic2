@@ -7,9 +7,9 @@ use common::{
         pstms::{
             ENUM_INDEXING_KW,
             fns::{
-                FUNCTION_GENERICS_DELIMITER_KW, FUNCTION_GENERICS_END_KW,
-                FUNCTION_GENERICS_START_KW, FUNCTION_TYPE_ARROW_KW, FUNCTION_TYPE_END_KW,
-                FUNCTION_TYPE_START_KW,
+                FUNCTION_GENERIC_SKILL_KW, FUNCTION_GENERICS_DELIMITER_KW,
+                FUNCTION_GENERICS_END_KW, FUNCTION_GENERICS_START_KW, FUNCTION_TYPE_ARROW_KW,
+                FUNCTION_TYPE_END_KW, FUNCTION_TYPE_START_KW,
             },
         },
         types::{
@@ -21,7 +21,14 @@ use common::{
     types::{MonoType, PolyType, Type},
 };
 use nom::{
-    Parser, branch::alt, bytes::complete::tag, character::complete::{multispace0, space0}, error::{ErrorKind, ParseError, context}, multi::separated_list1, sequence::{delimited, pair, preceded, separated_pair, terminated},
+    Parser,
+    branch::alt,
+    bytes::complete::tag,
+    character::complete::{multispace0, multispace1, space0},
+    combinator::opt,
+    error::{ErrorKind, ParseError, context},
+    multi::separated_list1,
+    sequence::{delimited, pair, preceded, separated_pair, terminated},
 };
 
 pub struct TypeParser;
@@ -95,13 +102,13 @@ impl<'a> TypeParser {
         .parse(input)
     }
 
-    pub fn parse_type_var(input: Input<'a>) -> B2PResult<'a, Type> {
+    pub fn parse_type_var(input: Input<'a>) -> B2PResult<'a, Type<'a>> {
         context("type-var", spanned(parse_identifier))
             .map(|s| Type::Mono(MonoType::TypeVar(s)))
             .parse(input)
     }
 
-    pub fn parse_type_var_gen(input: Input<'a>) -> B2PResult<'a, Type> {
+    pub fn parse_type_var_gen(input: Input<'a>) -> B2PResult<'a, Type<'a>> {
         context(
             "type-var-with-generics",
             (
@@ -109,25 +116,36 @@ impl<'a> TypeParser {
                 context(
                     "generics",
                     delimited(
-                        tag(FUNCTION_GENERICS_START_KW),
+                        (multispace0, tag(FUNCTION_GENERICS_START_KW), multispace0),
                         separated_list1(
                             (
                                 multispace0,
                                 tag(FUNCTION_GENERICS_DELIMITER_KW),
                                 multispace0,
                             ),
-                            spanned(parse_identifier),
+                            (
+                                spanned(parse_identifier),
+                                opt(preceded(
+                                    (multispace1, tag(FUNCTION_GENERIC_SKILL_KW), multispace1),
+                                    spanned(parse_identifier),
+                                )),
+                            ),
                         ),
-                        tag(FUNCTION_GENERICS_END_KW),
+                        (multispace0, tag(FUNCTION_GENERICS_END_KW), multispace0),
                     ),
                 ),
             ),
         )
-        .map(|(ident, gens)| Type::Mono(MonoType::TypeVarGen(ident, gens)))
+        .map(|(ident, gens)| {
+            Type::Mono(MonoType::TypeVarGen {
+                ident: ident,
+                generics: gens,
+            })
+        })
         .parse(input)
     }
 
-    pub fn parse_self_type(input: Input<'a>) -> B2PResult<'a, Type> {
+    pub fn parse_self_type(input: Input<'a>) -> B2PResult<'a, Type<'a>> {
         context("self-type", tag(SELF_TYPE_KW))
             .map(|_| Type::Mono(MonoType::SelfType))
             .parse(input)

@@ -21,7 +21,6 @@ use p_macros::{
     rt,
 };
 use rstest::rstest;
-use std::collections::HashMap;
 
 #[rstest]
 fn test_variable_declaration() {
@@ -387,7 +386,7 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
         vec![("xs".into(), None), ("f".into(), None)],
         vec![
             PStmt::WhenStatement {
-                ident: "xs".into(),
+                expr: PExpr::Variable("xs".into()).into(),
                 branches: vec![
                     (
                         WhenMatch::EmptyList { condition: None },
@@ -831,7 +830,7 @@ fn test_when_stmt() {
                 "##,
     );
     let expected = PStmt::WhenStatement {
-        ident: "foo".into(),
+        expr: PExpr::Variable("foo".into()).into(),
         branches: vec![
             (
                 WhenMatch::EmptyList { condition: None },

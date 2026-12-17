@@ -233,7 +233,12 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
             Some(_) => todo!("Catch on non-struct?"),
             None => IR::Err(IE::MissingVariableDeclaration(ident)),
         },
-        PStmt::WhenStatement { ident, branches } => match gst.lookup_var(ident.node) {
+        PStmt::WhenStatement { expr, branches } => match expr.node {
+            PExpr::Nil => todo!(),
+            PExpr::Literal(primitive) => todo!(),
+            PExpr::Tuple(spanned, spanned1) => todo!(),
+            PExpr::List(spanneds) => todo!(),
+            PExpr::Variable(ident) => match gst.lookup_var(ident) {
             Some(VariableDeclarationAssignment {
                 value:
                     Spanned {
@@ -458,6 +463,13 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
             }
             Some(_) => todo!(),
             None => todo!(),
+        }
+            PExpr::Group(spanned) => todo!(),
+            PExpr::FunctionCall { ident, arguments } => todo!(),
+            PExpr::Op(b2_op) => todo!(),
+            PExpr::Struct { ident, field_implementations } => todo!(),
+            PExpr::StructFieldAccessing { ident, field } => todo!(),
+            PExpr::Enum { ident, instance, values } => todo!(),
         },
         PStmt::ByInstinct => todo!(),
     }

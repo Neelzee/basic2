@@ -20,7 +20,10 @@ pub enum MonoType<'a> {
     SelfType,
     /// Can be a Type alias, a generic, and a struct
     TypeVar(Spanned<&'a str>),
-    TypeVarGen(Spanned<&'a str>, Vec<Spanned<&'a str>>),
+    TypeVarGen {
+        ident: Spanned<&'a str>,
+        generics: Vec<(Spanned<&'a str>,  Option<Spanned<&'a str>>)>,
+    },
     /// # Example
     ///
     /// ```b2

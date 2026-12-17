@@ -84,7 +84,7 @@ pub enum PStmt<'a> {
         new_value: Spanned<PExpr<'a>>,
     },
     WhenStatement {
-        ident: Spanned<&'a str>,
+        expr: Spanned<PExpr<'a>>,
         branches: Vec<(WhenMatch<'a>, Vec<Self>)>,
     },
     ByInstinct,

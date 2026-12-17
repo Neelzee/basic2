@@ -817,7 +817,7 @@ impl<'a> PStmt<'a> {
                 (tag(WHEN_STATEMENT_START_KW), multispace0),
                 (
                     terminated(
-                        spanned(parse_identifier),
+                        spanned(PExpr::parse_expr),
                         (multispace0, tag(WHEN_STATEMENT_BODY_START_KW), multispace0),
                     ),
                     many0(delimited(multispace0, WhenMatch::parse, multispace0)),
@@ -825,7 +825,7 @@ impl<'a> PStmt<'a> {
                 (multispace0, tag(WHEN_STATEMENT_BODY_END_KW)),
             ),
         )
-        .map(|(ident, branches)| Self::WhenStatement { ident, branches })
+        .map(|(expr, branches)| Self::WhenStatement { expr, branches })
         .parse(input)
     }
 
