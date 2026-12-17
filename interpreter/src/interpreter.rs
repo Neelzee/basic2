@@ -6,28 +6,25 @@ use crate::{
     },
 };
 use common::{
+    ToB2,
     consts::skills::{INDEX_METHOD_SKILL_KW, INDEX_SKILL_KW},
     spanned::Spanned,
     types::{MonoType, Type},
 };
 use parser::{
-    common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp},
-    pexpr::PExpr,
-    pstmt::{
+    common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp}, pexpr::PExpr, pstmt::{
         Import, PStmt,
         decls::{
             Decl::{self, FnDecl},
             variants::{
-                EnumDeclaration, FunctionDeclaration, ListUnpacking,
-                StructDeclaration, StructUnpacking, TraitDecl, TupleUnpacking, TypeAlias,
-                VariableDeclaration, VariableDeclarationAssignment,
+                EnumDeclaration, FunctionDeclaration, ListUnpacking, StructDeclaration,
+                StructUnpacking, TraitDecl, TupleUnpacking, TypeAlias, VariableDeclaration,
+                VariableDeclarationAssignment,
             },
         },
         impls::{FunctionImplementation, Impl, TraitImpl},
         when_match::WhenMatch,
-    },
-    ptypes::TypeParser,
-    utils::Input,
+    }, ptypes::TypeParser, utils::{Input, convert_error},
 };
 use std::collections::HashMap;
 
@@ -147,13 +144,15 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
             IR::Ok { gst, val: nil() }.scope(|(gst, _)| interpret_while(gst, condition, body))
         }
         PStmt::Block { body } => IR::Ok { gst, val: nil() }.scope(|(gst, _)| run_block(gst, body)),
-        PStmt::FunctionInvocation { ident, arguments } => match call_function(&gst, ident, arguments) {
-            Ok(val) => IR::Ok {
-                gst,
-                val: Completion::Normal(val),
-            },
-            Err(e) => IR::Err(e),
-        },
+        PStmt::FunctionInvocation { ident, arguments } => {
+            match call_function(&gst, ident, arguments) {
+                Ok(val) => IR::Ok {
+                    gst,
+                    val: Completion::Normal(val),
+                },
+                Err(e) => IR::Err(e),
+            }
+        }
 
         PStmt::Break => IR::Ok {
             gst,
@@ -239,237 +238,258 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
             PExpr::Tuple(spanned, spanned1) => todo!(),
             PExpr::List(spanneds) => todo!(),
             PExpr::Variable(ident) => match gst.lookup_var(ident) {
-            Some(VariableDeclarationAssignment {
-                value:
-                    Spanned {
-                        span: list_span,
-                        node: PExpr::List(xs),
-                    },
-                ..
-            }) => {
-                for (mtch, body) in branches {
-                    match (mtch, xs.as_slice()) {
-                        (WhenMatch::EmptyList { condition }, []) => {
-                            match condition.map(|expr| eval_expr(&gst, expr)) {
-                                Some(Err(err)) => {
-                                    return IR::Err(err);
-                                }
-                                Some(Ok(Spanned {
-                                    node: PExpr::Literal(Primitive::Bool(b)),
-                                    ..
-                                })) if b => {
-                                    return IR::Ok { gst, val: nil() }.scope(|(gst, _)| {
-                                        body.into_iter().fold(
-                                            IR::Ok { gst, val: nil() },
-                                            move |acc, stmt| {
-                                                acc.and_then(|(gst, _)| interpret(gst, stmt))
-                                            },
-                                        )
-                                    });
-                                }
-                                None => {
-                                    return IR::Ok { gst, val: nil() }.scope(|(gst, _)| {
-                                        body.into_iter().fold(
-                                            IR::Ok { gst, val: nil() },
-                                            move |acc, stmt| {
-                                                acc.and_then(|(gst, _)| interpret(gst, stmt))
-                                            },
-                                        )
-                                    });
-                                }
-                                Some(Ok(Spanned {
-                                    node: PExpr::Literal(Primitive::Bool(_)),
-                                    ..
-                                })) => continue,
-                                Some(_) => todo!("Invalid type"),
-                            }
-                        }
-                        (WhenMatch::Singleton { ident, condition }, [x]) => {
-                            let gst = gst.clone().scope().insert_var_ass(
-                                ident,
-                                VariableDeclarationAssignment {
-                                    identifier: ident.into(),
-                                    variable_type: None,
-                                    value: x.clone(),
-                                },
-                            );
-                            match condition.map(|expr| eval_expr(&gst, expr)) {
-                                Some(Err(err)) => {
-                                    return IR::Err(err);
-                                }
-                                Some(Ok(Spanned {
-                                    node: PExpr::Literal(Primitive::Bool(b)),
-                                    ..
-                                })) if b => {
-                                    return IR::Ok { gst, val: nil() }
-                                        .scope(|(gst, _)| {
+                Some(VariableDeclarationAssignment {
+                    value:
+                        Spanned {
+                            span: list_span,
+                            node: PExpr::List(xs),
+                        },
+                    ..
+                }) => {
+                    for (mtch, body) in branches {
+                        match (mtch, xs.as_slice()) {
+                            (WhenMatch::EmptyList { condition }, []) => {
+                                match condition.map(|expr| eval_expr(&gst, expr)) {
+                                    Some(Err(err)) => {
+                                        return IR::Err(err);
+                                    }
+                                    Some(Ok(Spanned {
+                                        node: PExpr::Literal(Primitive::Bool(b)),
+                                        ..
+                                    })) if b => {
+                                        return IR::Ok { gst, val: nil() }.scope(|(gst, _)| {
                                             body.into_iter().fold(
                                                 IR::Ok { gst, val: nil() },
                                                 move |acc, stmt| {
                                                     acc.and_then(|(gst, _)| interpret(gst, stmt))
                                                 },
                                             )
-                                        })
-                                        .and_then(|(gst, val)| IR::Ok {
-                                            gst: gst.drop_scope(),
-                                            val,
                                         });
-                                }
-                                None => {
-                                    return IR::Ok { gst, val: nil() }
-                                        .scope(|(gst, _)| {
+                                    }
+                                    None => {
+                                        return IR::Ok { gst, val: nil() }.scope(|(gst, _)| {
                                             body.into_iter().fold(
                                                 IR::Ok { gst, val: nil() },
                                                 move |acc, stmt| {
                                                     acc.and_then(|(gst, _)| interpret(gst, stmt))
                                                 },
                                             )
-                                        })
-                                        .and_then(|(gst, val)| IR::Ok {
-                                            gst: gst.drop_scope(),
-                                            val,
                                         });
+                                    }
+                                    Some(Ok(Spanned {
+                                        node: PExpr::Literal(Primitive::Bool(_)),
+                                        ..
+                                    })) => continue,
+                                    Some(_) => todo!("Invalid type"),
                                 }
-                                Some(Ok(Spanned {
-                                    node: PExpr::Literal(Primitive::Bool(_)),
-                                    ..
-                                })) => continue,
-                                Some(_) => todo!("Invalid type"),
                             }
-                        }
-                        (
-                            WhenMatch::VariadicList {
-                                idents,
-                                remainder,
-                                condition,
-                            },
-                            _,
-                        ) => {
-                            let ident_count = idents.len();
-                            let expr_count = xs.len();
-
-                            if ident_count > expr_count {
-                                return IR::Err(IE::UnpackingCountMissmatch {
-                                    ident_count,
-                                    expr_count,
-                                });
-                            }
-
-                            let mut ys = xs.clone();
-                            ys.reverse();
-                            let mut gst = gst.clone().scope();
-
-                            for ident in idents {
-                                gst = gst.insert_var_ass(
+                            (WhenMatch::Singleton { ident, condition }, [x]) => {
+                                let gst = gst.clone().scope().insert_var_ass(
                                     ident,
                                     VariableDeclarationAssignment {
                                         identifier: ident.into(),
                                         variable_type: None,
-                                        value: ys.pop().unwrap().clone(),
+                                        value: x.clone(),
                                     },
                                 );
+                                match condition.map(|expr| eval_expr(&gst, expr)) {
+                                    Some(Err(err)) => {
+                                        return IR::Err(err);
+                                    }
+                                    Some(Ok(Spanned {
+                                        node: PExpr::Literal(Primitive::Bool(b)),
+                                        ..
+                                    })) if b => {
+                                        return IR::Ok { gst, val: nil() }
+                                            .scope(|(gst, _)| {
+                                                body.into_iter().fold(
+                                                    IR::Ok { gst, val: nil() },
+                                                    move |acc, stmt| {
+                                                        acc.and_then(|(gst, _)| {
+                                                            interpret(gst, stmt)
+                                                        })
+                                                    },
+                                                )
+                                            })
+                                            .and_then(|(gst, val)| IR::Ok {
+                                                gst: gst.drop_scope(),
+                                                val,
+                                            });
+                                    }
+                                    None => {
+                                        return IR::Ok { gst, val: nil() }
+                                            .scope(|(gst, _)| {
+                                                body.into_iter().fold(
+                                                    IR::Ok { gst, val: nil() },
+                                                    move |acc, stmt| {
+                                                        acc.and_then(|(gst, _)| {
+                                                            interpret(gst, stmt)
+                                                        })
+                                                    },
+                                                )
+                                            })
+                                            .and_then(|(gst, val)| IR::Ok {
+                                                gst: gst.drop_scope(),
+                                                val,
+                                            });
+                                    }
+                                    Some(Ok(Spanned {
+                                        node: PExpr::Literal(Primitive::Bool(_)),
+                                        ..
+                                    })) => continue,
+                                    Some(_) => todo!("Invalid type"),
+                                }
                             }
+                            (
+                                WhenMatch::VariadicList {
+                                    idents,
+                                    remainder,
+                                    condition,
+                                },
+                                _,
+                            ) => {
+                                let ident_count = idents.len();
+                                let expr_count = xs.len();
 
-                            if let Some(ident) = remainder {
+                                if ident_count > expr_count {
+                                    return IR::Err(IE::UnpackingCountMissmatch {
+                                        ident_count,
+                                        expr_count,
+                                    });
+                                }
+
+                                let mut ys = xs.clone();
                                 ys.reverse();
-                                gst = gst.insert_var_ass(
-                                    ident.node,
+                                let mut gst = gst.clone().scope();
+
+                                for ident in idents {
+                                    gst = gst.insert_var_ass(
+                                        ident,
+                                        VariableDeclarationAssignment {
+                                            identifier: ident.into(),
+                                            variable_type: None,
+                                            value: ys.pop().unwrap().clone(),
+                                        },
+                                    );
+                                }
+
+                                if let Some(ident) = remainder {
+                                    ys.reverse();
+                                    gst = gst.insert_var_ass(
+                                        ident.node,
+                                        VariableDeclarationAssignment {
+                                            identifier: ident,
+                                            variable_type: None,
+                                            value: Spanned {
+                                                span: list_span.clone(),
+                                                node: PExpr::List(ys),
+                                            },
+                                        },
+                                    );
+                                }
+
+                                match condition
+                                    .map(|expr| eval_expr(&gst, expr))
+                                    .unwrap_or_else(|| Ok(Spanned::empty(PExpr::bool(true))))
+                                {
+                                    Ok(Spanned {
+                                        node: PExpr::Literal(Primitive::Bool(b)),
+                                        ..
+                                    }) => {
+                                        if b {
+                                            return body
+                                                .into_iter()
+                                                .fold(
+                                                    IR::Ok { gst, val: nil() },
+                                                    move |acc, stmt| {
+                                                        acc.and_then(|(gst, _)| {
+                                                            interpret(gst, stmt)
+                                                        })
+                                                    },
+                                                )
+                                                .and_then(|(gst, val)| IR::Ok {
+                                                    gst: gst.drop_scope(),
+                                                    val,
+                                                });
+                                        } else {
+                                            continue;
+                                        }
+                                    }
+                                    Ok(_) => todo!(),
+                                    Err(err) => {
+                                        return IR::Err(err);
+                                    }
+                                }
+                            }
+                            (WhenMatch::CatchAll { ident, condition }, _) => {
+                                let gst = gst.clone().scope().insert_var_ass(
+                                    ident,
                                     VariableDeclarationAssignment {
-                                        identifier: ident,
+                                        identifier: ident.into(),
                                         variable_type: None,
                                         value: Spanned {
                                             span: list_span.clone(),
-                                            node: PExpr::List(ys),
+                                            node: PExpr::List(xs.clone()),
                                         },
                                     },
                                 );
-                            }
-
-                            match condition
-                                .map(|expr| eval_expr(&gst, expr))
-                                .unwrap_or_else(|| Ok(Spanned::empty(PExpr::bool(true))))
-                            {
-                                Ok(Spanned {
-                                    node: PExpr::Literal(Primitive::Bool(b)),
-                                    ..
-                                }) => {
-                                    if b {
-                                        return body
-                                            .into_iter()
-                                            .fold(IR::Ok { gst, val: nil() }, move |acc, stmt| {
-                                                acc.and_then(|(gst, _)| interpret(gst, stmt))
-                                            })
-                                            .and_then(|(gst, val)| IR::Ok {
-                                                gst: gst.drop_scope(),
-                                                val,
-                                            });
-                                    } else {
-                                        continue;
+                                match condition
+                                    .map(|expr| eval_expr(&gst, expr))
+                                    .unwrap_or_else(|| Ok(Spanned::empty(PExpr::bool(true))))
+                                {
+                                    Ok(Spanned {
+                                        node: PExpr::Literal(Primitive::Bool(b)),
+                                        ..
+                                    }) => {
+                                        if b {
+                                            return body
+                                                .into_iter()
+                                                .fold(
+                                                    IR::Ok { gst, val: nil() },
+                                                    move |acc, stmt| {
+                                                        acc.and_then(|(gst, _)| {
+                                                            interpret(gst, stmt)
+                                                        })
+                                                    },
+                                                )
+                                                .and_then(|(gst, val)| IR::Ok {
+                                                    gst: gst.drop_scope(),
+                                                    val,
+                                                });
+                                        } else {
+                                            continue;
+                                        }
+                                    }
+                                    Ok(_) => todo!(),
+                                    Err(err) => {
+                                        return IR::Err(err);
                                     }
                                 }
-                                Ok(_) => todo!(),
-                                Err(err) => {
-                                    return IR::Err(err);
-                                }
                             }
-                        }
-                        (WhenMatch::CatchAll { ident, condition }, _) => {
-                            let gst = gst.clone().scope().insert_var_ass(
-                                ident,
-                                VariableDeclarationAssignment {
-                                    identifier: ident.into(),
-                                    variable_type: None,
-                                    value: Spanned {
-                                        span: list_span.clone(),
-                                        node: PExpr::List(xs.clone()),
-                                    },
-                                },
-                            );
-                            match condition
-                                .map(|expr| eval_expr(&gst, expr))
-                                .unwrap_or_else(|| Ok(Spanned::empty(PExpr::bool(true))))
-                            {
-                                Ok(Spanned {
-                                    node: PExpr::Literal(Primitive::Bool(b)),
-                                    ..
-                                }) => {
-                                    if b {
-                                        return body
-                                            .into_iter()
-                                            .fold(IR::Ok { gst, val: nil() }, move |acc, stmt| {
-                                                acc.and_then(|(gst, _)| interpret(gst, stmt))
-                                            })
-                                            .and_then(|(gst, val)| IR::Ok {
-                                                gst: gst.drop_scope(),
-                                                val,
-                                            });
-                                    } else {
-                                        continue;
-                                    }
-                                }
-                                Ok(_) => todo!(),
-                                Err(err) => {
-                                    return IR::Err(err);
-                                }
+                            _ => {
+                                continue;
                             }
-                        }
-                        _ => {
-                            continue;
                         }
                     }
-                }
 
-                IR::Ok { gst, val: nil() }
-            }
-            Some(_) => todo!(),
-            None => todo!(),
-        }
+                    IR::Ok { gst, val: nil() }
+                }
+                Some(_) => todo!(),
+                None => todo!(),
+            },
             PExpr::Group(spanned) => todo!(),
             PExpr::FunctionCall { ident, arguments } => todo!(),
             PExpr::Op(b2_op) => todo!(),
-            PExpr::Struct { ident, field_implementations } => todo!(),
+            PExpr::Struct {
+                ident,
+                field_implementations,
+            } => todo!(),
             PExpr::StructFieldAccessing { ident, field } => todo!(),
-            PExpr::Enum { ident, instance, values } => todo!(),
+            PExpr::Enum {
+                ident,
+                instance,
+                values,
+            } => todo!(),
         },
         PStmt::ByInstinct => todo!(),
     }
@@ -896,7 +916,10 @@ fn call_skill_method<'a>(
         .map(|arg| eval_expr(gst, arg))
         .collect::<Result<Vec<_>, _>>()?;
     let Some(first) = arguments.first() else {
-        return Err(IE::FnErrArgumentParity { expected: 1, got: 0 });
+        return Err(IE::FnErrArgumentParity {
+            expected: 1,
+            got: 0,
+        });
     };
     let r#type = infer_type(gst, &first.node);
     match gst.lookup_method_impl((skill, method.node, r#type.clone())) {
@@ -1112,9 +1135,21 @@ pub fn eval_line<'a>(
     let (expr, stmt): (Option<PExpr>, Option<PStmt>) = match PStmt::parse_statement(input.clone()) {
         Ok(stmt) => (None, Some(stmt.1)),
         Err(_) => match PExpr::parse_expr(input) {
-            Ok((_, val)) => (Some(val), None),
+            Ok((r, val)) if r.trim().is_empty() => (Some(val), None),
+            Ok((r, val)) => {
+                let message = format!(
+                    "[Error] Successfully parsed {}, but failed to parse remainder: {}",
+                    val.to_b2(),
+                    r.fragment()
+                );
+                return Err(EvalError {
+                    line: 0,
+                    col: 0,
+                    message,
+                });
+            }
             Err(ie) => {
-                let message = format!("[Error] {:?}", ie.clone());
+                let message = format!("[Error] {}", convert_error(input, ie));
                 return Err(EvalError {
                     line: 0,
                     col: 0,
@@ -1152,7 +1187,7 @@ pub fn eval_line<'a>(
                 return Ok((gst, val.node));
             }
             Err(ie) => {
-                let message = format!("[Error] {ie:?}");
+                let message = format!("[Error] {}", ie.convert_error());
                 let (line, col) = ie.location();
                 return Err(EvalError { line, col, message });
             }
