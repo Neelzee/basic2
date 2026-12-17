@@ -2,9 +2,9 @@ pub const INCR_KW: &'static str = "++";
 pub const DECR_KW: &'static str = "--";
 pub const NEGATION_KW: &'static str = "!";
 
-pub const OR_KW: &'static str = "||";
-pub const AND_KW: &'static str = "&&";
-pub const MOD_KW: &'static str = "%";
+pub const OR_KW: &'static str = "OR";
+pub const AND_KW: &'static str = "AND";
+pub const MOD_KW: &'static str = "MODULO";
 pub const NEQ_KW: &'static str = "!=";
 pub const LT_KW: &'static str = "<";
 pub const GT_KW: &'static str = ">";
