@@ -251,7 +251,7 @@ pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
         )
         .insert_method_impl(
             (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| int_method(xs, |l, r| l + r)),
+            MethodImpl::Native(|xs| int_method(xs, |l, r| l - r)),
         )
         .insert_method_impl(
             (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::int()),
@@ -283,7 +283,7 @@ pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
         )
         .insert_method_impl(
             (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| float_method(xs, |l, r| l + r)),
+            MethodImpl::Native(|xs| float_method(xs, |l, r| l - r)),
         )
         .insert_method_impl(
             (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::float()),
