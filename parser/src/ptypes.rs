@@ -21,13 +21,7 @@ use common::{
     types::{MonoType, PolyType, Type},
 };
 use nom::{
-    Parser,
-    branch::alt,
-    bytes::complete::tag,
-    character::{complete::space0, streaming::multispace0},
-    error::{ErrorKind, ParseError, context},
-    multi::separated_list1,
-    sequence::{delimited, pair, preceded, separated_pair, terminated},
+    Parser, branch::alt, bytes::complete::tag, character::complete::{multispace0, space0}, error::{ErrorKind, ParseError, context}, multi::separated_list1, sequence::{delimited, pair, preceded, separated_pair, terminated},
 };
 
 pub struct TypeParser;
