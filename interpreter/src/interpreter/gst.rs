@@ -446,6 +446,60 @@ pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
         .insert_method_impl(
             (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::bool()),
             MethodImpl::Native(|xs| logic_method(xs, |l, r| l != r)),
+        )
+        .insert_method_impl(
+            (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::str()),
+            MethodImpl::Native(|xs| match xs.as_slice() {
+                [
+                    Spanned {
+                        node: PExpr::Literal(l),
+                        ..
+                    },
+                    Spanned {
+                        node: PExpr::Literal(r),
+                        ..
+                    },
+                ] => match (l, r) {
+                    (Primitive::Str(l), Primitive::Str(r)) => Ok(Spanned::empty(PExpr::Literal(
+                        Primitive::Str(format!("{l}{r}")),
+                    ))),
+                    _ => Err(IE::OperandTypeMismatch {
+                        expected: "STR",
+                        got: xs.clone(),
+                    }),
+                },
+                _ => Err(IE::FnErrArgumentParity {
+                    expected: 2,
+                    got: xs.len(),
+                }),
+            }),
+        )
+        .insert_method_impl(
+            (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::str()),
+            MethodImpl::Native(|xs| match xs.as_slice() {
+                [
+                    Spanned {
+                        node: PExpr::Literal(l),
+                        ..
+                    },
+                    Spanned {
+                        node: PExpr::Literal(r),
+                        ..
+                    },
+                ] => match (l, r) {
+                    (Primitive::Str(l), Primitive::Int(r)) => Ok(Spanned::empty(PExpr::Literal(
+                        Primitive::Str(l.repeat(*r as usize)),
+                    ))),
+                    _ => Err(IE::OperandTypeMismatch {
+                        expected: "STR",
+                        got: xs.clone(),
+                    }),
+                },
+                _ => Err(IE::FnErrArgumentParity {
+                    expected: 2,
+                    got: xs.len(),
+                }),
+            }),
         ),
     )
 }
