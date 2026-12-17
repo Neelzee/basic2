@@ -62,6 +62,10 @@ pub enum IE<'a> {
     MissingVariableDeclaration(Spanned<&'a str>),
     BreakOutsideLoop,
     ContinueOutsideLoop,
+    OperandTypeMismatch {
+        expected: &'static str,
+        got: Vec<Spanned<PExpr<'a>>>,
+    },
 }
 
 impl IE<'_> {
@@ -102,6 +106,10 @@ impl IE<'_> {
                 (spanned.span.start, spanned.span.end)
             }
             Self::BreakOutsideLoop | Self::ContinueOutsideLoop => (0, 0),
+            Self::OperandTypeMismatch { got, .. } => match (got.first(), got.last()) {
+                (Some(f), Some(l)) => (f.span.start, l.span.end),
+                _ => (0, 0),
+            },
         }
     }
 
@@ -212,6 +220,10 @@ impl IE<'_> {
             ),
             IE::BreakOutsideLoop => format!("Cannot BREAK outside loop"),
             IE::ContinueOutsideLoop => format!("Cannot CONTINUE outside loop"),
+            IE::OperandTypeMismatch { expected, got } => format!(
+                "Expected operands of type {expected}, got: [{}]",
+                got.iter().map(|x| x.to_b2()).collect::<Vec<_>>().join(", ")
+            ),
             IE::FnErrMissingArgument(_, _, _) | IE::FnErrArgumentMissMatch(_, _, _) => {
                 format!("{self:?}")
             }

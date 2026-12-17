@@ -1,9 +1,19 @@
 use std::rc::Rc;
 
 use common::{
-    AsB2Type, ToB2, consts::skills::{
-        ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW, DIV_METHOD_SKILL_KW, DIV_SKILL_KW, EQ_METHOD_SKILL_KW, EQ_SKILL_KW, GEQ_METHOD_SKILL_KW, GEQ_SKILL_KW, GT_METHOD_SKILL_KW, GT_SKILL_KW, LEQ_METHOD_SKILL_KW, LEQ_SKILL_KW, LT_METHOD_SKILL_KW, LT_SKILL_KW, MOD_METHOD_SKILL_KW, MOD_SKILL_KW, MUL_METHOD_SKILL_KW, MUL_SKILL_KW, NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW, NEQ_METHOD_SKILL_KW, NEQ_SKILL_KW, OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW, PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
-    }, spanned::{Span, Spanned}, symbol_table::SymbolTable, types::Type,
+    AsB2Type, ToB2,
+    consts::skills::{
+        ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW, DIV_METHOD_SKILL_KW,
+        DIV_SKILL_KW, EQ_METHOD_SKILL_KW, EQ_SKILL_KW, GEQ_METHOD_SKILL_KW, GEQ_SKILL_KW,
+        GT_METHOD_SKILL_KW, GT_SKILL_KW, LEQ_METHOD_SKILL_KW, LEQ_SKILL_KW, LT_METHOD_SKILL_KW,
+        LT_SKILL_KW, MOD_METHOD_SKILL_KW, MOD_SKILL_KW, MUL_METHOD_SKILL_KW, MUL_SKILL_KW,
+        NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW, NEQ_METHOD_SKILL_KW, NEQ_SKILL_KW,
+        OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW,
+        PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
+    },
+    spanned::{Span, Spanned},
+    symbol_table::SymbolTable,
+    types::Type,
 };
 use parser::{
     common::primitive::Primitive,
@@ -76,10 +86,10 @@ fn float_method<'a>(
                     span,
                     PExpr::Literal(Primitive::Float(f(*l, *r))),
                 )),
-                _ => unreachable!(
-                    "Subtracting {:?} and {:?} should be checked before reaching this",
-                    l, r
-                ),
+                _ => Err(IE::OperandTypeMismatch {
+                    expected: "INT or FLOAT",
+                    got: xs.clone(),
+                }),
             }
         }
         _ => Err(IE::FnErrArgumentParity {
@@ -111,10 +121,14 @@ fn int_method<'a>(
                     span,
                     PExpr::Literal(Primitive::Int(f(*l, *r))),
                 )),
-                _ => unreachable!(
-                    "Subtracting {:?} and {:?} should be checked before reaching this",
-                    l, r
-                ),
+                (Primitive::Int(l), Primitive::Float(r)) => Ok(Spanned::new(
+                    span,
+                    PExpr::Literal(Primitive::Int(f(*l, (*r) as i32))),
+                )),
+                _ => Err(IE::OperandTypeMismatch {
+                    expected: "INT",
+                    got: xs.clone(),
+                }),
             }
         }
         _ => Err(IE::FnErrArgumentParity {
@@ -146,7 +160,10 @@ fn logic_method<'a>(
                     span,
                     PExpr::Literal(Primitive::Bool(f(*l, *r))),
                 )),
-                _ => unreachable!("{:?} and {:?} should be checked before reaching this", l, r),
+                _ => Err(IE::OperandTypeMismatch {
+                    expected: "BOOL",
+                    got: xs.clone(),
+                }),
             }
         }
         _ => Err(IE::FnErrArgumentParity {
@@ -180,7 +197,10 @@ fn comparrision_float<'a>(
             (Primitive::Float(l), Primitive::Float(r)) => {
                 Ok(Spanned::empty(PExpr::Literal(Primitive::Bool(f(*l, *r)))))
             }
-            args => unreachable!("Should not reach this: {:?}", args),
+            _ => Err(IE::OperandTypeMismatch {
+                expected: "FLOAT",
+                got: xs.clone(),
+            }),
         },
         _ => Err(IE::FnErrArgumentParity {
             expected: 2,
@@ -207,7 +227,10 @@ fn comparrision_int<'a>(
             (Primitive::Int(l), Primitive::Int(r)) => {
                 Ok(Spanned::empty(PExpr::Literal(Primitive::Bool(f(*l, *r)))))
             }
-            args => unreachable!("Should not reach this: {:?}", args),
+            _ => Err(IE::OperandTypeMismatch {
+                expected: "INT",
+                got: xs.clone(),
+            }),
         },
         _ => Err(IE::FnErrArgumentParity {
             expected: 2,
@@ -234,7 +257,10 @@ fn comparrision_str<'a>(
             (Primitive::Str(l), Primitive::Str(r)) => {
                 Ok(Spanned::empty(PExpr::Literal(Primitive::Bool(f(l, r)))))
             }
-            args => unreachable!("Should not reach this: {:?}", args),
+            _ => Err(IE::OperandTypeMismatch {
+                expected: "STR",
+                got: xs.clone(),
+            }),
         },
         _ => Err(IE::FnErrArgumentParity {
             expected: 2,
@@ -322,10 +348,10 @@ pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
                         span.clone(),
                         PExpr::Literal(Primitive::Bool(!expr)),
                     )),
-                    _ => unreachable!(
-                        "Negation on {:?} should be checked before reaching this",
-                        expr,
-                    ),
+                    _ => Err(IE::OperandTypeMismatch {
+                        expected: "BOOL",
+                        got: xs.clone(),
+                    }),
                 },
                 _ => Err(IE::FnErrArgumentParity {
                     expected: 1,
@@ -420,7 +446,7 @@ pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
         .insert_method_impl(
             (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::bool()),
             MethodImpl::Native(|xs| logic_method(xs, |l, r| l != r)),
-        )
+        ),
     )
 }
 
