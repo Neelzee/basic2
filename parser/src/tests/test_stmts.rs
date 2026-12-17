@@ -93,7 +93,7 @@ fn test_variable_declaration_assignment_consumes_end_stmt_kw() {
     r##"FOO = "BAR";"##,
     PStmt::VariableReassignment {
         ident: "FOO".into(),
-        new_value: PExpr::Literal(Primitive::Str("BAR")).into(),
+        new_value: PExpr::Literal(Primitive::Str("BAR".into())).into(),
         reassignment: None
     }
 )]
@@ -103,7 +103,7 @@ fn test_variable_declaration_assignment_consumes_end_stmt_kw() {
     "##,
     PStmt::VariableReassignment {
         ident: "hello".into(),
-        new_value: PExpr::Literal(Primitive::Str(", World!")).into(),
+        new_value: PExpr::Literal(Primitive::Str(", World!".into())).into(),
         reassignment: Some(BinOp::Add.into()),
     }
 )]
@@ -122,7 +122,7 @@ fn test_variable_reassignment_addition() {
         result.unwrap().1,
         PStmt::VariableReassignment {
             ident: "FOO".into(),
-            new_value: PExpr::Literal(Primitive::Str("BAR")).into(),
+            new_value: PExpr::Literal(Primitive::Str("BAR".into())).into(),
             reassignment: Some(BinOp::Add.into())
         }
     );
@@ -231,7 +231,7 @@ fn test_parse_if(#[case] input: &str, #[case] expected: PStmt) {
         body: vec![
             PStmt::FunctionInvocation {
                 ident: "PRINT".into(),
-                arguments: vec![PExpr::Literal(Primitive::Str("Hello!")).into()]
+                arguments: vec![PExpr::Literal(Primitive::Str("Hello!".into())).into()]
             },
             PStmt::Break,
         ]
@@ -329,7 +329,7 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
     "##,
     PStmt::Impl(Impl::new_fn(
         "foobar".into(),
-        vec![("a".into(), Some(PExpr::Literal(Primitive::Str("FOO")).into()))],
+        vec![("a".into(), Some(PExpr::Literal(Primitive::Str("FOO".into())).into()))],
         vec![b2!(LET BAR = 0;)],
     ))
 )]
@@ -527,7 +527,7 @@ fn test_parse_block_statements(#[case] input: &str, #[case] expected: PStmt) {
     r##"INVOKE PRINT("HELLO");"##,
     PStmt::FunctionInvocation {
         ident: "PRINT".into(),
-        arguments: vec![PExpr::Literal(Primitive::Str("HELLO")).into()],
+        arguments: vec![PExpr::Literal(Primitive::Str("HELLO".into())).into()],
     }
 )]
 #[case(
@@ -536,7 +536,7 @@ fn test_parse_block_statements(#[case] input: &str, #[case] expected: PStmt) {
         ident: "PRINT".into(),
         arguments: vec![
             PExpr::Op(Box::new(B2Op::binary(
-                PExpr::Literal(Primitive::Str("Before: ")),
+                PExpr::Literal(Primitive::Str("Before: ".into())),
                 BinOp::Add,
                 PExpr::Variable("global")
             ).into())).into()

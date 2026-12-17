@@ -16,20 +16,20 @@ use std::collections::HashMap;
 #[case::parses_negative_int("-123", PExpr::Literal(Primitive::Int(-123)))]
 #[case::parses_float_with_dot(".123", PExpr::Literal(Primitive::Float(0.123)))]
 #[case::parses_float_with_0("0.123", PExpr::Literal(Primitive::Float(0.123)))]
-#[case::parses_string(r##""string""##, PExpr::Literal(Primitive::Str("string")))]
-#[case::parses_empty_string(r##""""##, PExpr::Literal(Primitive::Str("")))]
+#[case::parses_string(r##""string""##, PExpr::Literal(Primitive::Str("string".to_string())))]
+#[case::parses_empty_string(r##""""##, PExpr::Literal(Primitive::Str("".to_string())))]
 #[case::parses_group(
     r##"("string")"##,
-    PExpr::Group(Box::new(PExpr::Literal(Primitive::Str("string")).into()))
+    PExpr::Group(Box::new(PExpr::Literal(Primitive::Str("string".to_string())).into()))
 )]
 #[case::parses_tuple(
     r##"("string", 123)"##,
     PExpr::Tuple(
-        Box::new(PExpr::Literal(Primitive::Str("string")).into()),
+        Box::new(PExpr::Literal(Primitive::Str("string".to_string())).into()),
         Box::new(PExpr::Literal(Primitive::Int(123)).into())
     )
 )]
-#[case::parses_list(r##"["string", 123]"##, PExpr::List(vec![PExpr::Literal(Primitive::Str("string")).into(), PExpr::Literal(Primitive::Int(123)).into()]))]
+#[case::parses_list(r##"["string", 123]"##, PExpr::List(vec![PExpr::Literal(Primitive::Str("string".to_string())).into(), PExpr::Literal(Primitive::Int(123)).into()]))]
 #[case::parses_function_call(r##"foo()"##, PExpr::FunctionCall { ident: "foo".into(), arguments: Vec::new(), })]
 #[case::parses_struct_expr(
     r##"STRUCTURE Person WITH
@@ -41,8 +41,8 @@ use std::collections::HashMap;
     PExpr::Struct {
         ident: "Person".into(),
         field_implementations: hashmap![
-            ("firstName".into(), PExpr::Literal(Primitive::Str("Nils")).into()),
-            ("lastName".into(), PExpr::Literal(Primitive::Str("Fitjar")).into()),
+            ("firstName".into(), PExpr::Literal(Primitive::Str("Nils".into())).into()),
+            ("lastName".into(), PExpr::Literal(Primitive::Str("Fitjar".into())).into()),
             ("age".into(), PExpr::Literal(Primitive::Int(24)).into())
         ]
     }
@@ -50,7 +50,7 @@ use std::collections::HashMap;
 #[case(
     r##""Before: " + global"##,
     PExpr::Op(Box::new(B2Op::binary(
-        PExpr::Literal(Primitive::Str("Before: ")),
+        PExpr::Literal(Primitive::Str("Before: ".to_string())),
         BinOp::Add,
         PExpr::Variable("global")
     ).into()))
@@ -122,7 +122,7 @@ fn test_primitive_int_parser(#[case] input: &str, #[case] expected: PExpr) {
         ident: "FOOBAR".into(),
         field_implementations: hashmap![
             ("bar".into(), PExpr::Literal(Primitive::Int(10)).into()),
-            ("foo".into(), PExpr::Literal(Primitive::Str("")).into())
+            ("foo".into(), PExpr::Literal(Primitive::Str("".into())).into())
         ],
     }
 )]
@@ -134,12 +134,12 @@ fn test_struct_expr(#[case] input: &str, #[case] expected: PExpr) {
 
 #[rstest]
 #[case(
-    "IMPL bar = 10;\nIMPL foo = 10;".into(),
+    "IMPL bar = 10;\nIMPL foo = 10;",
     (
         "bar".into(),
         PExpr::Literal(Primitive::Int(10)).into()
     ),
-    "\nIMPL foo = 10;".into()
+    "\nIMPL foo = 10;"
 )]
 fn test_struct_field_impl_parser(
     #[case] input: &str,
@@ -156,14 +156,14 @@ fn test_struct_field_impl_parser(
 
 #[rstest]
 #[case(r##"foo()"##, PExpr::FunctionCall { ident: "foo".into(), arguments: Vec::new(), })]
-#[case(r##"PRINT("HELLO")"##, PExpr::FunctionCall { ident: "PRINT".into(), arguments: vec![PExpr::Literal(Primitive::Str("HELLO")).into()], })]
+#[case(r##"PRINT("HELLO")"##, PExpr::FunctionCall { ident: "PRINT".into(), arguments: vec![PExpr::Literal(Primitive::Str("HELLO".to_string())).into()], })]
 #[case(
     r##"PRINT("Before: " + global)"##,
     PExpr::FunctionCall {
         ident: "PRINT".into(),
         arguments: vec![
             PExpr::Op(Box::new(B2Op::binary(
-                PExpr::Literal(Primitive::Str("Before: ")),
+                PExpr::Literal(Primitive::Str("Before: ".to_string())),
                 BinOp::Add,
                 PExpr::Variable("global")
             ).into())).into()
