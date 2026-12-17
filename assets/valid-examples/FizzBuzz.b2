@@ -2,10 +2,10 @@ BEGIN MODULE FizzBuzz
 DECL fizzbuzz(INT) : STR;
 IMPL fizzbuzz(n) DOES
   LET result: STR = "";
-  IF (n % 3 == 0) THEN
+  IF (n MODULO 3 == 0) THEN
     result = result + "Fizz";
   FI
-  IF (n % 5 == 0) THEN
+  IF (n MODULO 5 == 0) THEN
     result = result + "Buzz";
   FI
   RETURN result;
