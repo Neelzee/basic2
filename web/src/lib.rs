@@ -1,7 +1,7 @@
 use common::ToB2;
 use interpreter::interpreter::{
     eval_line,
-    gst::{GlobalSymbolTable, Printer, native},
+    gst::{GlobalSymbolTable, Printer}, native::load_prelude,
     gstate::IR,
     interpret,
 };
@@ -11,7 +11,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 fn new_gst(out: &Rc<RefCell<String>>) -> GlobalSymbolTable<'static> {
     let out = out.clone();
-    native(GlobalSymbolTable::new()).with_printer(Printer::new(move |s| {
+    load_prelude(GlobalSymbolTable::new()).with_printer(Printer::new(move |s| {
         let mut buf = out.borrow_mut();
         buf.push_str(s);
         buf.push('\n');

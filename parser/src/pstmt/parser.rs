@@ -93,7 +93,6 @@ impl<'a> PStmt<'a> {
                 Self::parse_function_invocation,
                 Self::parse_struct_declaration,
                 Self::parse_break,
-                Self::parse_by_instinct,
                 Self::parse_return,
                 Self::parse_import_module,
                 Self::parse_for_statement,
@@ -453,7 +452,10 @@ impl<'a> PStmt<'a> {
                         ),
                         context(
                             "single-statement",
-                            preceded(multispace0, Self::parse_statement),
+                            preceded(
+                                multispace0,
+                                alt((Self::parse_by_instinct, Self::parse_statement)),
+                            ),
                         )
                         .map(|x| vec![x]),
                     ),
@@ -858,10 +860,7 @@ impl<'a> PStmt<'a> {
                         "body",
                         preceded(
                             (multispace0, tag(SKILL_IMPL_BODY_START_KW)),
-                            alt((
-                                Self::parse_by_instinct.map(|k| Err(k)),
-                                parse_statements.map(|k| Ok(k)),
-                            )),
+                            parse_statements,
                         ),
                     ),
                 ),
@@ -872,14 +871,7 @@ impl<'a> PStmt<'a> {
             ),
         )
         .map(|(type_identifier, (skill, skill_generics), body)| {
-            let is_native = body.is_err();
-            Self::new_trait_impl(
-                type_identifier,
-                skill,
-                skill_generics,
-                body.unwrap_or_default(),
-                is_native,
-            )
+            Self::new_trait_impl(type_identifier, skill, skill_generics, body)
         })
         .parse(input)
     }

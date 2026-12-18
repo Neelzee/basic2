@@ -219,14 +219,12 @@ impl<'a> PStmt<'a> {
         trait_identifier: Spanned<&'a str>,
         skill_generics: Vec<Spanned<Type<'a>>>,
         body: Vec<PStmt<'a>>,
-        is_native: bool,
     ) -> Self {
         Self::Impl(Impl::new_trait(
             type_identifier,
             trait_identifier,
             skill_generics,
             body,
-            is_native,
         ))
     }
 

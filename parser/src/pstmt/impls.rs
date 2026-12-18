@@ -15,13 +15,18 @@ pub struct FunctionImplementation<'a> {
     pub body: Vec<PStmt<'a>>,
 }
 
+impl<'a> FunctionImplementation<'a> {
+    pub fn is_native(&self) -> bool {
+        matches!(self.body.as_slice(), [PStmt::ByInstinct])
+    }
+}
+
 #[derive(Debug, PartialEq, Clone)]
 pub struct TraitImpl<'a> {
     pub type_identifier: Spanned<Type<'a>>,
     pub skill_identifier: Spanned<&'a str>,
     pub skill_generics: Vec<Spanned<Type<'a>>>,
     pub body: Vec<PStmt<'a>>,
-    pub is_native: bool,
 }
 
 impl<'a> Impl<'a> {
@@ -56,14 +61,12 @@ impl<'a> Impl<'a> {
         skill_identifier: Spanned<&'a str>,
         skill_generics: Vec<Spanned<Type<'a>>>,
         body: Vec<PStmt<'a>>,
-        is_native: bool,
     ) -> Self {
         Self::TraitImpl(TraitImpl {
             skill_identifier,
             skill_generics,
             type_identifier,
             body,
-            is_native,
         })
     }
 }

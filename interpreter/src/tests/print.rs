@@ -1,13 +1,14 @@
 use crate::interpreter::{
     eval_line,
     gst::{GlobalSymbolTable, Printer},
+    native::load_prelude,
 };
 use std::{cell::RefCell, rc::Rc};
 
 fn run(lines: &[&'static str]) -> (Vec<String>, Result<(), String>) {
     let out = Rc::new(RefCell::new(Vec::new()));
     let sink = out.clone();
-    let mut gst = GlobalSymbolTable::new()
+    let mut gst = load_prelude(GlobalSymbolTable::new())
         .with_printer(Printer::new(move |s| sink.borrow_mut().push(s.to_string())));
     for line in lines {
         match eval_line(gst.clone(), line) {

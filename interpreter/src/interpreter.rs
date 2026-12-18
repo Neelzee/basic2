@@ -495,7 +495,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
                 values,
             } => todo!(),
         },
-        PStmt::ByInstinct => todo!(),
+        PStmt::ByInstinct => IR::Err(IE::ByInstinctOutsideImpl),
     }
 }
 
@@ -768,63 +768,60 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
             }
             None => IR::Err(IE::FnErrMissingDeclaration(identifier)),
         },
-        Impl::TraitImpl(til) if til.is_native => {
-            match gst.clone().lookup_trait_decl(&til.skill_identifier) {
-                Some(decl) => {
-                    let mut gst = gst;
-                    for d in &decl.decls {
-                        let method_ident = d.0.clone();
-                        let _generics = d.1.clone();
-                        let _parameters = d.2.clone();
-                        let _return_type = d.3.clone().unwrap_or_default();
-                        let key = (
-                            til.skill_identifier.node,
-                            method_ident.node,
-                            til.type_identifier.node.clone(),
-                        );
-                        match lookup_native_method(key.clone()) {
-                            Some(nimpl) => {
-                                gst = gst.insert_method_impl(key, nimpl);
-                            }
-                            None => {
-                                return IR::Err(IE::TraitErrMissingDeclaration {
-                                    r#type: til.type_identifier,
-                                    skill: til.skill_identifier,
-                                });
-                            }
+        Impl::TraitImpl(til) => {
+            let decl = match gst.lookup_trait_decl(til.skill_identifier.node) {
+                Some(decl) => decl.clone(),
+                None => {
+                    return IR::Err(IE::TraitErrMissingDeclaration {
+                        r#type: til.type_identifier,
+                        skill: til.skill_identifier,
+                    });
+                }
+            };
+            let skill = til.skill_identifier.node;
+            let ty = til.type_identifier.node.clone();
+            let mut g = gst;
+            let mut implemented: Vec<&str> = vec![];
+            for stmt in til.body {
+                let PStmt::Impl(Impl::FnImpl(f)) = stmt else {
+                    continue;
+                };
+                let method = f.identifier.node;
+                if !decl.decls.iter().any(|d| d.0.node == method) {
+                    return IR::Err(IE::TraitErrUnknownMethod {
+                        skill: til.skill_identifier,
+                        method: f.identifier,
+                    });
+                }
+                let key = (skill, method, ty.clone());
+                let imp = if f.is_native() {
+                    match lookup_native_method(key.clone()) {
+                        Some(imp) => imp,
+                        None => {
+                            return IR::Err(IE::NoNativeImplementation {
+                                r#type: til.type_identifier,
+                                skill: til.skill_identifier,
+                                method: f.identifier,
+                            });
                         }
                     }
-                    IR::Ok { gst, val: () }
-                }
-                None => IR::Err(IE::TraitErrMissingDeclaration {
-                    r#type: til.type_identifier,
-                    skill: til.skill_identifier,
-                }),
+                } else {
+                    MethodImpl::Source(f)
+                };
+                implemented.push(method);
+                g = g.insert_method_impl(key, imp);
             }
+            for d in &decl.decls {
+                if !implemented.contains(&d.0.node) {
+                    return IR::Err(IE::TraitErrMissingMethod {
+                        r#type: til.type_identifier,
+                        skill: til.skill_identifier,
+                        method: d.0.clone(),
+                    });
+                }
+            }
+            IR::Ok { gst: g, val: () }
         }
-        Impl::TraitImpl(til) => match gst.lookup_trait_decl(til.skill_identifier.node) {
-            Some(_) => {
-                let mut g = gst;
-                for stmt in til.body {
-                    if let PStmt::Impl(Impl::FnImpl(f)) = stmt {
-                        g = g.insert_method_impl(
-                            (
-                                til.skill_identifier.node,
-                                f.identifier.node,
-                                til.type_identifier.node.clone(),
-                            ),
-                            MethodImpl::Source(f),
-                        );
-                    }
-                }
-
-                IR::Ok { gst: g, val: () }
-            }
-            None => IR::Err(IE::TraitErrMissingDeclaration {
-                r#type: til.type_identifier,
-                skill: til.skill_identifier,
-            }),
-        },
     }
 }
 

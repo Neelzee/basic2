@@ -59,6 +59,21 @@ pub enum IE<'a> {
         r#type: Spanned<Type<'a>>,
         skill: Spanned<&'a str>,
     },
+    NoNativeImplementation {
+        r#type: Spanned<Type<'a>>,
+        skill: Spanned<&'a str>,
+        method: Spanned<&'a str>,
+    },
+    TraitErrMissingMethod {
+        r#type: Spanned<Type<'a>>,
+        skill: Spanned<&'a str>,
+        method: Spanned<&'a str>,
+    },
+    TraitErrUnknownMethod {
+        skill: Spanned<&'a str>,
+        method: Spanned<&'a str>,
+    },
+    ByInstinctOutsideImpl,
     MoreArgumentsSuppliedToFunctionThanExpected(
         Spanned<&'a str>,
         Vec<Spanned<PExpr<'a>>>,
@@ -107,12 +122,16 @@ impl IE<'_> {
                 (s.span.start, e.span.end)
             }
             Self::TraitErrMissingDeclaration { r#type, .. } => (r#type.span.start, r#type.span.end),
+            Self::NoNativeImplementation { method, .. }
+            | Self::TraitErrMissingMethod { method, .. }
+            | Self::TraitErrUnknownMethod { method, .. } => (method.span.start, method.span.end),
             Self::MissingVariableDeclaration(spanned)
             | Self::MoreArgumentsSuppliedToFunctionThanExpected(spanned, _, _) => {
                 (spanned.span.start, spanned.span.end)
             }
             Self::BreakOutsideLoop
             | Self::ContinueOutsideLoop
+            | Self::ByInstinctOutsideImpl
             | Self::Overflow { .. }
             | Self::ModuloOnZero
             | Self::DivOnZero => (0, 0),
@@ -196,6 +215,25 @@ impl IE<'_> {
             ),
             IE::TraitErrMissingDeclaration { r#type, skill } => {
                 format!("TYPE {} does not know SKILL {}", r#type.to_b2(), skill.node)
+            }
+            IE::NoNativeImplementation { r#type, skill, method } => format!(
+                "There is no native implementation of {} of SKILL {} for TYPE {}",
+                method.node,
+                skill.node,
+                r#type.to_b2()
+            ),
+            IE::TraitErrMissingMethod { r#type, skill, method } => format!(
+                "TYPE {} knows SKILL {}, but does not implement {}",
+                r#type.to_b2(),
+                skill.node,
+                method.node
+            ),
+            IE::TraitErrUnknownMethod { skill, method } => format!(
+                "SKILL {} has no method called {}",
+                skill.node, method.node
+            ),
+            IE::ByInstinctOutsideImpl => {
+                "BY INSTINCT is only allowed as the body of an IMPL".to_string()
             }
             IE::MoreArgumentsSuppliedToFunctionThanExpected(
                 ident,
