@@ -24,14 +24,21 @@ mod parser;
 pub mod when_match;
 
 type FunImplComps<'a> = (
+    // Identifier
     Spanned<&'a str>,
+    // Arguments with optional defaults
     Vec<(Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)>,
+    // Function body
     Vec<PStmt<'a>>,
 );
 type FunDeclComps<'a> = (
+    // Identifier
     Spanned<&'a str>,
+    // Generics with restrictions
     Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+    // Parameters
     Vec<Spanned<Type<'a>>>,
+    // Optional return type
     Option<Spanned<Type<'a>>>,
 );
 

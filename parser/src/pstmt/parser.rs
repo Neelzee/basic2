@@ -859,8 +859,8 @@ impl<'a> PStmt<'a> {
                         preceded(
                             (multispace0, tag(SKILL_IMPL_BODY_START_KW)),
                             alt((
-                                parse_statements.map(|k| Ok(k)),
                                 Self::parse_by_instinct.map(|k| Err(k)),
+                                parse_statements.map(|k| Ok(k)),
                             )),
                         ),
                     ),
