@@ -58,7 +58,7 @@ impl std::fmt::Debug for Printer {
 
 fn float_method<'a>(
     xs: Vec<Spanned<PExpr<'a>>>,
-    f: impl Fn(f32, f32) -> f32,
+    f: impl Fn(f32, f32) -> Result<f32, IE<'a>>,
 ) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
     match xs.as_slice() {
         [
@@ -76,15 +76,15 @@ fn float_method<'a>(
             match (l, r) {
                 (Primitive::Int(l), Primitive::Float(r)) => Ok(Spanned::new(
                     span,
-                    PExpr::Literal(Primitive::Float(f((*l) as f32, *r))),
+                    PExpr::Literal(Primitive::Float(f((*l) as f32, *r)?)),
                 )),
                 (Primitive::Float(l), Primitive::Int(r)) => Ok(Spanned::new(
                     span,
-                    PExpr::Literal(Primitive::Float(f(*l, (*r) as f32))),
+                    PExpr::Literal(Primitive::Float(f(*l, (*r) as f32)?)),
                 )),
                 (Primitive::Float(l), Primitive::Float(r)) => Ok(Spanned::new(
                     span,
-                    PExpr::Literal(Primitive::Float(f(*l, *r))),
+                    PExpr::Literal(Primitive::Float(f(*l, *r)?)),
                 )),
                 _ => Err(IE::OperandTypeMismatch {
                     expected: "INT or FLOAT",
@@ -101,7 +101,7 @@ fn float_method<'a>(
 
 fn int_method<'a>(
     xs: Vec<Spanned<PExpr<'a>>>,
-    f: impl Fn(i32, i32) -> i32,
+    f: impl Fn(i32, i32) -> Result<i32, IE<'a>>,
 ) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
     match xs.as_slice() {
         [
@@ -119,11 +119,11 @@ fn int_method<'a>(
             match (l, r) {
                 (Primitive::Int(l), Primitive::Int(r)) => Ok(Spanned::new(
                     span,
-                    PExpr::Literal(Primitive::Int(f(*l, *r))),
+                    PExpr::Literal(Primitive::Int(f(*l, *r)?)),
                 )),
                 (Primitive::Int(l), Primitive::Float(r)) => Ok(Spanned::new(
                     span,
-                    PExpr::Literal(Primitive::Int(f(*l, (*r) as i32))),
+                    PExpr::Literal(Primitive::Int(f(*l, (*r) as i32)?)),
                 )),
                 _ => Err(IE::OperandTypeMismatch {
                     expected: "INT",
@@ -273,67 +273,104 @@ pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
     load_prelude(
         gst.insert_method_impl(
             (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| int_method(xs, |l, r| l + r)),
+            MethodImpl::Native(|xs| {
+                int_method(xs, |l, r| match l.overflowing_add(r) {
+                    (r, false) => Ok(r),
+                    _ => Err(IE::Overflow { rhs: r, lhs: l }),
+                })
+            }),
         )
         .insert_method_impl(
             (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| int_method(xs, |l, r| l - r)),
+            MethodImpl::Native(|xs| {
+                int_method(xs, |l, r| match l.overflowing_sub(r) {
+                    (r, false) => Ok(r),
+                    _ => Err(IE::Overflow { rhs: r, lhs: l }),
+                })
+            }),
         )
         .insert_method_impl(
             (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| int_method(xs, |l, r| l * r)),
+            MethodImpl::Native(|xs| {
+                int_method(xs, |l, r| match l.overflowing_mul(r) {
+                    (r, false) => Ok(r),
+                    _ => Err(IE::Overflow { rhs: r, lhs: l }),
+                })
+            }),
         )
         .insert_method_impl(
             (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| int_method(xs, |l, r| l / r)),
+            MethodImpl::Native(|xs| {
+                int_method(xs, |l, r| match l.overflowing_div(r) {
+                    (r, false) => Ok(r),
+                    _ => Err(IE::Overflow { rhs: r, lhs: l }),
+                })
+            }),
         )
         .insert_method_impl(
             (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::int()),
             MethodImpl::Native(|xs| {
                 int_method(xs, |l, r| {
-                    if r.is_negative() {
-                        1 / l.pow(r.abs() as u32)
+                    let lhs = l;
+                    let rhs = if r.is_negative() {
+                        r.abs().cast_unsigned()
                     } else {
-                        l.pow(r as u32)
+                        r.cast_unsigned()
+                    };
+                    match lhs.overflowing_pow(rhs) {
+                        (r, false) => Ok(r),
+                        _ => Err(IE::Overflow { rhs: r, lhs: l }),
                     }
                 })
             }),
         )
         .insert_method_impl(
             (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| int_method(xs, |l, r| l % r)),
+            MethodImpl::Native(|xs| int_method(xs, |l, r| if r != 0 {
+                Ok(l % r)
+            } else {
+                Err(IE::ModuloOnZero)
+            })),
         )
         .insert_method_impl(
             (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| float_method(xs, |l, r| l + r)),
+            MethodImpl::Native(|xs| float_method(xs, |l, r| Ok(l + r))),
         )
         .insert_method_impl(
             (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| float_method(xs, |l, r| l - r)),
+            MethodImpl::Native(|xs| float_method(xs, |l, r| Ok(l - r))),
         )
         .insert_method_impl(
             (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| float_method(xs, |l, r| l * r)),
+            MethodImpl::Native(|xs| float_method(xs, |l, r| Ok(l * r))),
         )
         .insert_method_impl(
             (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| float_method(xs, |l, r| l / r)),
+            MethodImpl::Native(|xs| float_method(xs, |l, r| if r == 0f32 {
+                Err(IE::DivOnZero)
+            } else {
+                Ok(l / r)
+            })),
         )
         .insert_method_impl(
             (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::float()),
             MethodImpl::Native(|xs| {
                 float_method(xs, |l, r| {
                     if r <= 0f32 {
-                        1f32 / l.powf(r.abs())
+                        Ok(1f32 / l.powf(r.abs()))
                     } else {
-                        l.powf(r)
+                        Ok(l.powf(r))
                     }
                 })
             }),
         )
         .insert_method_impl(
             (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| float_method(xs, |l, r| l % r)),
+            MethodImpl::Native(|xs| float_method(xs, |l, r| if r == 0f32 {
+                Err(IE::ModuloOnZero)
+            } else {
+                Ok(l % r)
+            })),
         )
         .insert_method_impl(
             (NEGATION_SKILL_KW, NEGATION_METHOD_SKILL_KW, Type::bool()),

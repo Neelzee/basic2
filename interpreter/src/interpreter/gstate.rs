@@ -4,6 +4,12 @@ use parser::{pexpr::PExpr, pstmt::when_match::WhenMatch};
 
 #[derive(Debug, Clone)]
 pub enum IE<'a> {
+    Overflow {
+        lhs: i32,
+        rhs: i32,
+    },
+    ModuloOnZero,
+    DivOnZero,
     WhenErrorExpectedTypeGotList {
         r#match: WhenMatch<'a>,
         list: Vec<Spanned<PExpr<'a>>>,
@@ -105,7 +111,11 @@ impl IE<'_> {
             | Self::MoreArgumentsSuppliedToFunctionThanExpected(spanned, _, _) => {
                 (spanned.span.start, spanned.span.end)
             }
-            Self::BreakOutsideLoop | Self::ContinueOutsideLoop => (0, 0),
+            Self::BreakOutsideLoop
+            | Self::ContinueOutsideLoop
+            | Self::Overflow { .. }
+            | Self::ModuloOnZero
+            | Self::DivOnZero => (0, 0),
             Self::OperandTypeMismatch { got, .. } => match (got.first(), got.last()) {
                 (Some(f), Some(l)) => (f.span.start, l.span.end),
                 _ => (0, 0),
@@ -227,6 +237,9 @@ impl IE<'_> {
             IE::FnErrMissingArgument(_, _, _) | IE::FnErrArgumentMissMatch(_, _, _) => {
                 format!("{self:?}")
             }
+            IE::Overflow { lhs, rhs } => format!("Overflow on {lhs} and {rhs}"),
+            IE::ModuloOnZero => format!("Modulo on zero"),
+            IE::DivOnZero => format!("Division on zero"),
         }
     }
 }
