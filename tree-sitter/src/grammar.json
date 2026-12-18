@@ -1832,7 +1832,7 @@
                   },
                   {
                     "type": "STRING",
-                    "value": "%"
+                    "value": "MODULO"
                   }
                 ]
               },
@@ -1934,11 +1934,11 @@
                 "members": [
                   {
                     "type": "STRING",
-                    "value": "&&"
+                    "value": "AND"
                   },
                   {
                     "type": "STRING",
-                    "value": "||"
+                    "value": "OR"
                   }
                 ]
               },

@@ -3082,14 +3082,6 @@
     "named": false
   },
   {
-    "type": "%",
-    "named": false
-  },
-  {
-    "type": "&&",
-    "named": false
-  },
-  {
     "type": "(",
     "named": false
   },
@@ -3294,7 +3286,15 @@
     "named": false
   },
   {
+    "type": "MODULO",
+    "named": false
+  },
+  {
     "type": "NIL",
+    "named": false
+  },
+  {
+    "type": "OR",
     "named": false
   },
   {
@@ -3381,10 +3381,6 @@
   },
   {
     "type": "{",
-    "named": false
-  },
-  {
-    "type": "||",
     "named": false
   },
   {
