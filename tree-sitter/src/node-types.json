@@ -351,16 +351,27 @@
   {
     "type": "field_pattern",
     "named": true,
-    "fields": {},
-    "children": {
-      "multiple": false,
-      "required": true,
-      "types": [
-        {
-          "type": "ident",
-          "named": true
-        }
-      ]
+    "fields": {
+      "binding": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      },
+      "field": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -1281,6 +1292,10 @@
           "named": true
         },
         {
+          "type": "enum",
+          "named": true
+        },
+        {
           "type": "field_pattern",
           "named": true
         },
@@ -1671,6 +1686,10 @@
           "named": true
         },
         {
+          "type": "type_args",
+          "named": true
+        },
+        {
           "type": "use_stmt",
           "named": true
         },
@@ -1752,6 +1771,10 @@
         },
         {
           "type": "for_stmt",
+          "named": true
+        },
+        {
+          "type": "generic",
           "named": true
         },
         {
@@ -2267,6 +2290,10 @@
           "named": true
         },
         {
+          "type": "enum",
+          "named": true
+        },
+        {
           "type": "float",
           "named": true
         },
@@ -2366,6 +2393,32 @@
     }
   },
   {
+    "type": "type_arg",
+    "named": true,
+    "fields": {
+      "skill": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "type",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "type_args",
     "named": true,
     "fields": {},
@@ -2374,7 +2427,7 @@
       "required": true,
       "types": [
         {
-          "type": "type",
+          "type": "type_arg",
           "named": true
         }
       ]
@@ -2485,6 +2538,10 @@
         "types": [
           {
             "type": "bool",
+            "named": true
+          },
+          {
+            "type": "enum",
             "named": true
           },
           {

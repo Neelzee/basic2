@@ -191,6 +191,7 @@ export default grammar({
       seq(
         KW.SKILL_DECL_KW,
         field("name", $.ident),
+        optional($.generic),
         optional(seq(KW.SKILL_RESTRICTION_KW, sep1(field("restriction", $.ident), KW.SKILL_RESTRICTION_SEP_KW))),
         KW.SKILL_DECL_BODY_START_KW,
         repeat($._statement),
@@ -202,6 +203,7 @@ export default grammar({
         $.type,
         KW.SKILL_IMPL_KW,
         field("skill", $.ident),
+        optional($.type_args),
         KW.SKILL_IMPL_BODY_START_KW,
         repeat($._statement),
         KW.SKILL_IMPL_BODY_END_KW,
@@ -255,6 +257,7 @@ export default grammar({
         $.float,
         $.bool,
         $.string,
+        $.enum,
         $.tuple_pattern,
         $.list_pattern,
       ),
@@ -270,7 +273,7 @@ export default grammar({
       ),
 
     spread_pattern: $ => seq(KW.LIST_UNPACKING_KW, $.ident),
-    field_pattern: $ => seq(KW.STRUCT_FIELD_ACCESS_KW, $.ident),
+    field_pattern: $ => seq(optional(field("binding", $.ident)), KW.STRUCT_FIELD_ACCESS_KW, field("field", $.ident)),
 
     _expr: $ =>
       choice(
@@ -390,7 +393,9 @@ export default grammar({
         optional($.type_args),
       ),
 
-    type_args: $ => seq("[", sep1($.type, ","), "]"),
+    type_args: $ => seq("[", sep1($.type_arg, KW.FUNCTION_GENERICS_DELIMITER_KW), "]"),
+
+    type_arg: $ => seq($.type, optional(seq(KW.FUNCTION_GENERIC_SKILL_KW, field("skill", $.ident)))),
 
     fn_type: $ =>
       seq(
