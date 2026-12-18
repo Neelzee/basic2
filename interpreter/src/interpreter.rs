@@ -1,7 +1,7 @@
 use crate::{
     common::utils::{infer_type, nil},
     interpreter::{
-        gst::{GlobalSymbolTable, MethodImpl},
+        gst::{GlobalSymbolTable, MethodImpl, lookup_native_method},
         gstate::{Completion, IE, IR},
     },
 };
@@ -12,7 +12,9 @@ use common::{
     types::{MonoType, Type},
 };
 use parser::{
-    common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp}, pexpr::PExpr, pstmt::{
+    common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp},
+    pexpr::PExpr,
+    pstmt::{
         Import, PStmt,
         decls::{
             Decl::{self, FnDecl},
@@ -24,7 +26,9 @@ use parser::{
         },
         impls::{FunctionImplementation, Impl, TraitImpl},
         when_match::WhenMatch,
-    }, ptypes::TypeParser, utils::{Input, convert_error},
+    },
+    ptypes::TypeParser,
+    utils::{Input, convert_error},
 };
 use std::collections::HashMap;
 
@@ -765,7 +769,38 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
             None => IR::Err(IE::FnErrMissingDeclaration(identifier)),
         },
         Impl::TraitImpl(til) if til.is_native => {
-            todo!()
+            match gst.clone().lookup_trait_decl(&til.skill_identifier) {
+                Some(decl) => {
+                    let mut gst = gst;
+                    for d in &decl.decls {
+                        let method_ident = d.0.clone();
+                        let _generics = d.1.clone();
+                        let _parameters = d.2.clone();
+                        let _return_type = d.3.clone().unwrap_or_default();
+                        let key = (
+                            til.skill_identifier.node,
+                            method_ident.node,
+                            til.type_identifier.node.clone(),
+                        );
+                        match lookup_native_method(key.clone()) {
+                            Some(nimpl) => {
+                                gst = gst.insert_method_impl(key, nimpl);
+                            }
+                            None => {
+                                return IR::Err(IE::TraitErrMissingDeclaration {
+                                    r#type: til.type_identifier,
+                                    skill: til.skill_identifier,
+                                });
+                            }
+                        }
+                    }
+                    IR::Ok { gst, val: () }
+                }
+                None => IR::Err(IE::TraitErrMissingDeclaration {
+                    r#type: til.type_identifier,
+                    skill: til.skill_identifier,
+                }),
+            }
         }
         Impl::TraitImpl(til) => match gst.lookup_trait_decl(til.skill_identifier.node) {
             Some(_) => {

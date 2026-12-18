@@ -1,8 +1,7 @@
 use std::rc::Rc;
 
 use common::{
-    AsB2Type, ToB2,
-    consts::skills::{
+    AsB2Type, ToB2, consts::skills::{
         ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW, DIV_METHOD_SKILL_KW,
         DIV_SKILL_KW, EQ_METHOD_SKILL_KW, EQ_SKILL_KW, GEQ_METHOD_SKILL_KW, GEQ_SKILL_KW,
         GT_METHOD_SKILL_KW, GT_SKILL_KW, LEQ_METHOD_SKILL_KW, LEQ_SKILL_KW, LT_METHOD_SKILL_KW,
@@ -10,10 +9,7 @@ use common::{
         NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW, NEQ_METHOD_SKILL_KW, NEQ_SKILL_KW,
         OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW,
         PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
-    },
-    spanned::{Span, Spanned},
-    symbol_table::SymbolTable,
-    types::Type,
+    }, spanned::{Span, Spanned}, symbol_table::SymbolTable, types::{MonoType, Type},
 };
 use parser::{
     common::primitive::Primitive,
@@ -269,112 +265,104 @@ fn comparrision_str<'a>(
     }
 }
 
-pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
-    load_prelude(
-        gst.insert_method_impl(
-            (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| {
-                int_method(xs, |l, r| match l.overflowing_add(r) {
+pub fn lookup_native_method<'a>(key: (&str, &str, Type<'a>)) -> Option<MethodImpl<'a>> {
+    match key {
+        (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|xs| {
+            int_method(xs, |l, r| match l.overflowing_add(r) {
+                (r, false) => Ok(r),
+                _ => Err(IE::Overflow { rhs: r, lhs: l }),
+            })
+        })),
+        (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|xs| {
+            int_method(xs, |l, r| match l.overflowing_sub(r) {
+                (r, false) => Ok(r),
+                _ => Err(IE::Overflow { rhs: r, lhs: l }),
+            })
+        })),
+
+        (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|xs| {
+            int_method(xs, |l, r| match l.overflowing_mul(r) {
+                (r, false) => Ok(r),
+                _ => Err(IE::Overflow { rhs: r, lhs: l }),
+            })
+        })),
+
+        (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|xs| {
+            int_method(xs, |l, r| match l.overflowing_div(r) {
+                (r, false) => Ok(r),
+                _ => Err(IE::Overflow { rhs: r, lhs: l }),
+            })
+        })),
+
+        (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|xs| {
+            int_method(xs, |l, r| {
+                let lhs = l;
+                let rhs = if r.is_negative() {
+                    r.abs().cast_unsigned()
+                } else {
+                    r.cast_unsigned()
+                };
+                match lhs.overflowing_pow(rhs) {
                     (r, false) => Ok(r),
                     _ => Err(IE::Overflow { rhs: r, lhs: l }),
-                })
-            }),
-        )
-        .insert_method_impl(
-            (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| {
-                int_method(xs, |l, r| match l.overflowing_sub(r) {
-                    (r, false) => Ok(r),
-                    _ => Err(IE::Overflow { rhs: r, lhs: l }),
-                })
-            }),
-        )
-        .insert_method_impl(
-            (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| {
-                int_method(xs, |l, r| match l.overflowing_mul(r) {
-                    (r, false) => Ok(r),
-                    _ => Err(IE::Overflow { rhs: r, lhs: l }),
-                })
-            }),
-        )
-        .insert_method_impl(
-            (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| {
-                int_method(xs, |l, r| match l.overflowing_div(r) {
-                    (r, false) => Ok(r),
-                    _ => Err(IE::Overflow { rhs: r, lhs: l }),
-                })
-            }),
-        )
-        .insert_method_impl(
-            (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| {
-                int_method(xs, |l, r| {
-                    let lhs = l;
-                    let rhs = if r.is_negative() {
-                        r.abs().cast_unsigned()
-                    } else {
-                        r.cast_unsigned()
-                    };
-                    match lhs.overflowing_pow(rhs) {
-                        (r, false) => Ok(r),
-                        _ => Err(IE::Overflow { rhs: r, lhs: l }),
-                    }
-                })
-            }),
-        )
-        .insert_method_impl(
-            (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| int_method(xs, |l, r| if r != 0 {
-                Ok(l % r)
-            } else {
-                Err(IE::ModuloOnZero)
-            })),
-        )
-        .insert_method_impl(
-            (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| float_method(xs, |l, r| Ok(l + r))),
-        )
-        .insert_method_impl(
-            (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| float_method(xs, |l, r| Ok(l - r))),
-        )
-        .insert_method_impl(
-            (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| float_method(xs, |l, r| Ok(l * r))),
-        )
-        .insert_method_impl(
-            (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| float_method(xs, |l, r| if r == 0f32 {
-                Err(IE::DivOnZero)
-            } else {
-                Ok(l / r)
-            })),
-        )
-        .insert_method_impl(
-            (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| {
-                float_method(xs, |l, r| {
-                    if r <= 0f32 {
-                        Ok(1f32 / l.powf(r.abs()))
-                    } else {
-                        Ok(l.powf(r))
-                    }
-                })
-            }),
-        )
-        .insert_method_impl(
-            (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| float_method(xs, |l, r| if r == 0f32 {
-                Err(IE::ModuloOnZero)
-            } else {
-                Ok(l % r)
-            })),
-        )
-        .insert_method_impl(
-            (NEGATION_SKILL_KW, NEGATION_METHOD_SKILL_KW, Type::bool()),
-            MethodImpl::Native(|xs| match xs.as_slice() {
+                }
+            })
+        })),
+
+        (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|xs| {
+            int_method(xs, |l, r| {
+                if r != 0 {
+                    Ok(l % r)
+                } else {
+                    Err(IE::ModuloOnZero)
+                }
+            })
+        })),
+
+        (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|xs| float_method(xs, |l, r| Ok(l + r))))
+        },
+
+        (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|xs| float_method(xs, |l, r| Ok(l - r))))
+        },
+
+        (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|xs| float_method(xs, |l, r| Ok(l * r))))
+        },
+
+        (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => Some(MethodImpl::Native(|xs| {
+            float_method(xs, |l, r| {
+                if r == 0f32 {
+                    Err(IE::DivOnZero)
+                } else {
+                    Ok(l / r)
+                }
+            })
+        })),
+
+        (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => Some(MethodImpl::Native(|xs| {
+            float_method(xs, |l, r| {
+                if r <= 0f32 {
+                    Ok(1f32 / l.powf(r.abs()))
+                } else {
+                    Ok(l.powf(r))
+                }
+            })
+        })),
+
+        (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => Some(MethodImpl::Native(|xs| {
+            float_method(xs, |l, r| {
+                if r == 0f32 {
+                    Err(IE::ModuloOnZero)
+                } else {
+                    Ok(l % r)
+                }
+            })
+        })),
+
+        (NEGATION_SKILL_KW, NEGATION_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => {
+            Some(MethodImpl::Native(|xs| match xs.as_slice() {
                 [
                     Spanned {
                         node: PExpr::Literal(expr),
@@ -394,99 +382,91 @@ pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
                     expected: 1,
                     got: xs.len(),
                 }),
-            }),
-        )
-        .insert_method_impl(
-            (AND_SKILL_KW, AND_METHOD_SKILL_KW, Type::bool()),
-            MethodImpl::Native(|xs| logic_method(xs, |l, r| l && r)),
-        )
-        .insert_method_impl(
-            (OR_SKILL_KW, OR_METHOD_SKILL_KW, Type::bool()),
-            MethodImpl::Native(|xs| logic_method(xs, |l, r| l || r)),
-        )
-        .insert_method_impl(
-            (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::bool()),
-            MethodImpl::Native(showable),
-        )
-        .insert_method_impl(
-            (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(showable),
-        )
-        .insert_method_impl(
-            (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::str()),
-            MethodImpl::Native(show_str),
-        )
-        .insert_method_impl(
-            (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(showable),
-        )
-        .insert_method_impl(
-            (GT_SKILL_KW, GT_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l < r)),
-        )
-        .insert_method_impl(
-            (LT_SKILL_KW, LT_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l > r)),
-        )
-        .insert_method_impl(
-            (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l == r)),
-        )
-        .insert_method_impl(
-            (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l != r)),
-        )
-        .insert_method_impl(
-            (GEQ_SKILL_KW, GEQ_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l <= r)),
-        )
-        .insert_method_impl(
-            (LEQ_SKILL_KW, LEQ_METHOD_SKILL_KW, Type::int()),
-            MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l >= r)),
-        )
-        .insert_method_impl(
-            (GT_SKILL_KW, GT_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l < r)),
-        )
-        .insert_method_impl(
-            (LT_SKILL_KW, LT_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l > r)),
-        )
-        .insert_method_impl(
-            (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l == r)),
-        )
-        .insert_method_impl(
-            (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l != r)),
-        )
-        .insert_method_impl(
-            (GEQ_SKILL_KW, GEQ_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l <= r)),
-        )
-        .insert_method_impl(
-            (LEQ_SKILL_KW, LEQ_METHOD_SKILL_KW, Type::float()),
-            MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l >= r)),
-        )
-        .insert_method_impl(
-            (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::str()),
-            MethodImpl::Native(|xs| comparrision_str(xs, |l, r| l == r)),
-        )
-        .insert_method_impl(
-            (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::str()),
-            MethodImpl::Native(|xs| comparrision_str(xs, |l, r| l != r)),
-        )
-        .insert_method_impl(
-            (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::bool()),
-            MethodImpl::Native(|xs| logic_method(xs, |l, r| l == r)),
-        )
-        .insert_method_impl(
-            (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::bool()),
-            MethodImpl::Native(|xs| logic_method(xs, |l, r| l != r)),
-        )
-        .insert_method_impl(
-            (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::str()),
-            MethodImpl::Native(|xs| match xs.as_slice() {
+            }))
+        },
+
+        (AND_SKILL_KW, AND_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => {
+            Some(MethodImpl::Native(|xs| logic_method(xs, |l, r| l && r)))
+        },
+
+        (OR_SKILL_KW, OR_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => {
+            Some(MethodImpl::Native(|xs| logic_method(xs, |l, r| l || r)))
+        },
+
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => Some(MethodImpl::Native(showable)),
+
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(showable)),
+
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => Some(MethodImpl::Native(show_str)),
+
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => Some(MethodImpl::Native(showable)),
+
+        (GT_SKILL_KW, GT_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l < r)))
+        }
+
+        (LT_SKILL_KW, LT_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l > r)))
+        }
+
+        (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l == r)))
+        }
+
+        (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l != r)))
+        }
+
+        (GEQ_SKILL_KW, GEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l <= r)))
+        }
+
+        (LEQ_SKILL_KW, LEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l >= r)))
+        }
+
+        (GT_SKILL_KW, GT_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l < r)))
+        }
+
+        (LT_SKILL_KW, LT_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l > r)))
+        }
+
+        (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l == r)))
+        }
+
+        (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l != r)))
+        }
+
+        (GEQ_SKILL_KW, GEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l <= r)))
+        }
+
+        (LEQ_SKILL_KW, LEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l >= r)))
+        }
+
+        (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
+            Some(MethodImpl::Native(|xs| comparrision_str(xs, |l, r| l == r)))
+        }
+
+        (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
+            Some(MethodImpl::Native(|xs| comparrision_str(xs, |l, r| l != r)))
+        }
+
+        (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => {
+            Some(MethodImpl::Native(|xs| logic_method(xs, |l, r| l == r)))
+        }
+
+        (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => {
+            Some(MethodImpl::Native(|xs| logic_method(xs, |l, r| l != r)))
+        }
+
+        (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
+            Some(MethodImpl::Native(|xs| match xs.as_slice() {
                 [
                     Spanned {
                         node: PExpr::Literal(l),
@@ -509,11 +489,11 @@ pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
                     expected: 2,
                     got: xs.len(),
                 }),
-            }),
-        )
-        .insert_method_impl(
-            (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::str()),
-            MethodImpl::Native(|xs| match xs.as_slice() {
+            }))
+        }
+
+        (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
+            Some(MethodImpl::Native(|xs| match xs.as_slice() {
                 [
                     Spanned {
                         node: PExpr::Literal(l),
@@ -536,9 +516,10 @@ pub fn native(gst: GlobalSymbolTable) -> GlobalSymbolTable {
                     expected: 2,
                     got: xs.len(),
                 }),
-            }),
-        ),
-    )
+            }))
+        }
+        _ => None,
+    }
 }
 
 fn show_str<'a>(xs: Vec<Spanned<PExpr<'a>>>) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
