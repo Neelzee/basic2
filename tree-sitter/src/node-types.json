@@ -95,6 +95,10 @@
           "named": true
         },
         {
+          "type": "by_instinct",
+          "named": true
+        },
+        {
           "type": "continue_stmt",
           "named": true
         },
@@ -176,6 +180,11 @@
   },
   {
     "type": "break_stmt",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "by_instinct",
     "named": true,
     "fields": {}
   },
@@ -540,6 +549,10 @@
           "named": true
         },
         {
+          "type": "by_instinct",
+          "named": true
+        },
+        {
           "type": "continue_stmt",
           "named": true
         },
@@ -651,6 +664,10 @@
         },
         {
           "type": "break_stmt",
+          "named": true
+        },
+        {
+          "type": "by_instinct",
           "named": true
         },
         {
@@ -996,6 +1013,10 @@
           },
           {
             "type": "break_stmt",
+            "named": true
+          },
+          {
+            "type": "by_instinct",
             "named": true
           },
           {
@@ -1590,6 +1611,10 @@
           "named": true
         },
         {
+          "type": "by_instinct",
+          "named": true
+        },
+        {
           "type": "continue_stmt",
           "named": true
         },
@@ -1706,6 +1731,10 @@
           "named": true
         },
         {
+          "type": "by_instinct",
+          "named": true
+        },
+        {
           "type": "continue_stmt",
           "named": true
         },
@@ -1806,6 +1835,10 @@
         },
         {
           "type": "break_stmt",
+          "named": true
+        },
+        {
+          "type": "by_instinct",
           "named": true
         },
         {
@@ -2685,6 +2718,10 @@
           "named": true
         },
         {
+          "type": "by_instinct",
+          "named": true
+        },
+        {
           "type": "continue_stmt",
           "named": true
         },
@@ -2936,6 +2973,10 @@
         },
         {
           "type": "break_stmt",
+          "named": true
+        },
+        {
+          "type": "by_instinct",
           "named": true
         },
         {
@@ -3206,6 +3247,10 @@
     "named": false
   },
   {
+    "type": "BY",
+    "named": false
+  },
+  {
     "type": "CONTINUE",
     "named": false
   },
@@ -3255,6 +3300,10 @@
   },
   {
     "type": "IMPL",
+    "named": false
+  },
+  {
+    "type": "INSTINCT",
     "named": false
   },
   {

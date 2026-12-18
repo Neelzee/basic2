@@ -52,6 +52,7 @@ export default grammar({
       $.continue_stmt,
       $.break_stmt,
       $.return_stmt,
+      $.by_instinct,
     ),
 
     use_stmt: $ => seq(KW.IMPORT_MODULE_KW, field("module", $.ident), KW.END_STMT_KW),
@@ -59,6 +60,7 @@ export default grammar({
     continue_stmt: _ => seq(KW.CONTINUE_STMT_KW, KW.END_STMT_KW),
     break_stmt: _ => seq(KW.BREAK_STMT_KW, KW.END_STMT_KW),
     return_stmt: $ => seq(KW.RETURN_STMT_KW, optional($._expr), KW.END_STMT_KW),
+    by_instinct: _ => seq("BY", "INSTINCT"),
 
     var_decl: $ =>
       seq(

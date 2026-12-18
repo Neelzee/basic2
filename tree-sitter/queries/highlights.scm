@@ -12,13 +12,13 @@
 [
   "BEGIN" "MODULE" "END" "LET" "USE" "ALIAS" "IF" "THEN" "FI" "WHILE" "DO" "FOR"
   "WHEN" "IS" "FOLLOWS" "BREAK" "CONTINUE" "RETURN" "DECL" "IMPL" "DOES"
-  "INVOKE" "STRUCTURE" "WHERE" "WITH" "SKILL" "KNOWS" "ENUMS" "AND" "OR" "MODULO"
+  "INVOKE" "STRUCTURE" "WHERE" "WITH" "SKILL" "KNOWS" "ENUMS" 
   "NATIVE" "BY INSTINCT"
 ] @keyword
 
 [
-  "+" "-" "*" "/" "%" "^" "!" "&&" "||" "AND" "==" "!=" "<" ">" "<=" ">=" "="
-  "+=" "-=" "*=" "/=" "><" "++" "--" "=>" "..." "::"
+  "+" "-" "*" "/" "^" "!" "OR" "AND" "==" "!=" "<" ">" "<=" ">=" "="
+  "+=" "-=" "*=" "/=" "><" "++" "--" "=>" "..." "::" "MODULO"
 ] @operator
 
 ["(" ")" "[" "]" "{" "}"] @punctuation.bracket
