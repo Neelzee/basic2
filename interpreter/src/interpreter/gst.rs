@@ -402,11 +402,11 @@ pub fn lookup_native_method<'a>(key: (&str, &str, Type<'a>)) -> Option<MethodImp
         (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => Some(MethodImpl::Native(showable)),
 
         (GT_SKILL_KW, GT_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
-            Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l < r)))
+            Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l > r)))
         }
 
         (LT_SKILL_KW, LT_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
-            Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l > r)))
+            Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l < r)))
         }
 
         (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
@@ -418,19 +418,19 @@ pub fn lookup_native_method<'a>(key: (&str, &str, Type<'a>)) -> Option<MethodImp
         }
 
         (GEQ_SKILL_KW, GEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
-            Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l <= r)))
-        }
-
-        (LEQ_SKILL_KW, LEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
             Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l >= r)))
         }
 
+        (LEQ_SKILL_KW, LEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|xs| comparrision_int(xs, |l, r| l <= r)))
+        }
+
         (GT_SKILL_KW, GT_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l < r)))
+            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l > r)))
         }
 
         (LT_SKILL_KW, LT_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l > r)))
+            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l < r)))
         }
 
         (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
@@ -442,11 +442,11 @@ pub fn lookup_native_method<'a>(key: (&str, &str, Type<'a>)) -> Option<MethodImp
         }
 
         (GEQ_SKILL_KW, GEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l <= r)))
+            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l >= r)))
         }
 
         (LEQ_SKILL_KW, LEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l >= r)))
+            Some(MethodImpl::Native(|xs| comparrision_float(xs, |l, r| l <= r)))
         }
 
         (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
