@@ -21,7 +21,7 @@ pub fn main() {
                     gst = g;
                 },
                 Err(err) => {
-                    eprintln!("{}", err.message);
+                    eprintln!("[Error] {}", err.message);
                 },
             }
         }

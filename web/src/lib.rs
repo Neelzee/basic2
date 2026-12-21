@@ -1,6 +1,6 @@
 use common::ToB2;
 use interpreter::interpreter::{
-    eval_line,
+    EvalError, eval_line,
     gst::{GlobalSymbolTable, Printer}, native::load_prelude,
     gstate::IR,
     interpret,
@@ -17,6 +17,9 @@ fn new_gst(out: &Rc<RefCell<String>>) -> GlobalSymbolTable<'static> {
         buf.push('\n');
     }))
 }
+
+#[cfg(test)]
+mod tests;
 
 #[wasm_bindgen]
 pub struct Repl {
@@ -76,7 +79,20 @@ impl Repl {
     pub fn eval(&mut self, line: &str) -> EvalResult {
         // Nothing to see here
         let line: &'static str = Box::leak(line.to_owned().into_boxed_str());
-        let result = eval_line(self.gst.clone(), line);
+        let gst = self.gst.clone();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| eval_line(gst, line)))
+            .unwrap_or_else(|p| {
+                let msg = p
+                    .downcast_ref::<&str>()
+                    .map(|s| s.to_string())
+                    .or_else(|| p.downcast_ref::<String>().cloned())
+                    .unwrap_or_default();
+                Err(EvalError {
+                    line: 1,
+                    col: 1,
+                    message: format!("internal error: {msg}"),
+                })
+            });
         let stdout = std::mem::take(&mut *self.out.borrow_mut());
         match result {
             Ok((gst, expr)) => {
@@ -154,3 +170,4 @@ pub fn run_program(src: &str) -> EvalResult {
         },
     }
 }
+

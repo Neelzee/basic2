@@ -28,7 +28,7 @@ use parser::{
         when_match::WhenMatch,
     },
     ptypes::TypeParser,
-    utils::{Input, convert_error},
+    utils::{Input, convert_error, error_offset},
 };
 use std::collections::HashMap;
 
@@ -1159,6 +1159,15 @@ pub struct EvalError {
     pub message: String,
 }
 
+/// 1-based (line, column) of a byte offset into `src`; column counts chars.
+pub fn line_col(src: &str, offset: usize) -> (usize, usize) {
+    let offset = offset.min(src.len());
+    let before = &src[..offset];
+    let line = before.matches('\n').count() + 1;
+    let col = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
+    (line, col)
+}
+
 pub fn eval_line<'a>(
     gst: GlobalSymbolTable<'a>,
     line: &'a str,
@@ -1169,22 +1178,29 @@ pub fn eval_line<'a>(
         Err(_) => match PExpr::parse_expr(input) {
             Ok((r, val)) if r.trim().is_empty() => (Some(val), None),
             Ok((r, val)) => {
-                let message = format!(
-                    "[Error] Successfully parsed {}, but failed to parse remainder: {}",
-                    val.to_b2(),
-                    r.fragment()
-                );
+                let rest = r.fragment().trim_start();
+                let offset = line.len() - rest.len();
+                let (l, c) = line_col(line, offset);
+                let message = match rest.chars().next() {
+                    Some(ch) => format!("unexpected '{}' after '{}'", ch, val.to_b2()),
+                    None => format!("unexpected end of input after '{}'", val.to_b2()),
+                };
                 return Err(EvalError {
-                    line: 0,
-                    col: 0,
+                    line: l,
+                    col: c,
                     message,
                 });
             }
             Err(ie) => {
-                let message = format!("[Error] {}", convert_error(input, ie));
+                let offset = error_offset(&input, &ie);
+                let (l, c) = line_col(line, offset);
+                let message = convert_error(input, ie)
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ");
                 return Err(EvalError {
-                    line: 0,
-                    col: 0,
+                    line: l,
+                    col: c,
                     message,
                 });
             }
@@ -1206,7 +1222,7 @@ pub fn eval_line<'a>(
                 return Ok((gst, PExpr::Nil));
             }
             IR::Err(ie) => {
-                let message = format!("[Error] {}", ie.convert_error());
+                let message = ie.convert_error();
                 let (line, col) = ie.location();
                 return Err(EvalError { line, col, message });
             }
@@ -1219,12 +1235,16 @@ pub fn eval_line<'a>(
                 return Ok((gst, val.node));
             }
             Err(ie) => {
-                let message = format!("[Error] {}", ie.convert_error());
+                let message = ie.convert_error();
                 let (line, col) = ie.location();
                 return Err(EvalError { line, col, message });
             }
         }
     }
 
-    unreachable!("Could not get expression or a statement from: {}", line);
+    Err(EvalError {
+        line: 1,
+        col: 1,
+        message: format!("could not parse '{}' as a statement or expression", line.trim()),
+    })
 }

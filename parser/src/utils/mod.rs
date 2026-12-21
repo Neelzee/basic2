@@ -14,6 +14,17 @@ pub type B2PError<'a> = VerboseError<Input<'a>>;
 
 pub type B2PResult<'a, O> = IResult<Input<'a>, O, B2PError<'a>>;
 
+pub fn error_offset(input: &Input, e: &nom::Err<B2PError>) -> usize {
+    match e {
+        nom::Err::Error(e) | nom::Err::Failure(e) => e
+            .errors
+            .first()
+            .map(|(s, _)| s.location_offset())
+            .unwrap_or(0),
+        nom::Err::Incomplete(_) => input.fragment().len(),
+    }
+}
+
 pub fn convert_error(input: Input, e: nom::Err<B2PError>) -> String {
     match e {
         err @ nom::Err::Incomplete(_) => format!("non-verbose-error: {err:?}, Input: {input:?}"),
