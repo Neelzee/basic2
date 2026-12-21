@@ -9,8 +9,7 @@ use common::{
 use parser::{
     common::{B2OpInner, primitive::Primitive, uniop::UniOp},
     pexpr::PExpr,
-    pstmt::decls::variants::VariableDeclarationAssignment,
-    ptypes::TypeParser,
+    pstmt::decls::variants::{FunctionDeclaration, VariableDeclarationAssignment},
 };
 
 pub fn nil<'a>() -> Completion<'a> {
@@ -22,6 +21,48 @@ pub fn spanned_type<'a>(gst: &GlobalSymbolTable<'a>, e: &Spanned<PExpr<'a>>) -> 
         span: e.span.clone(),
         node: infer_type(gst, e),
     }
+}
+
+fn call_result_type<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    name: &'a str,
+    arguments: &[Spanned<PExpr<'a>>],
+) -> Type<'a> {
+    let argument_types: Vec<Type<'a>> = arguments.iter().map(|x| infer_type(gst, x)).collect();
+    if let Some(decl) = gst.lookup_fn_decl(name) {
+        return match &decl.return_type {
+            Some(ret) => bind_generics(&ret.node, decl, &argument_types),
+            None => Type::nil(),
+        };
+    }
+    match gst.lookup_skill_of_method(name) {
+        Some(skill) => op_result_type(
+            gst,
+            skill,
+            name,
+            argument_types.first().cloned().unwrap_or_else(Type::nil),
+        ),
+        None => Type::nil(),
+    }
+}
+
+fn bind_generics<'a>(
+    ret: &Type<'a>,
+    decl: &FunctionDeclaration<'a>,
+    argument_types: &[Type<'a>],
+) -> Type<'a> {
+    let Type::Mono(MonoType::TypeVar(var)) = ret else {
+        return ret.clone();
+    };
+    if !decl.generics.iter().any(|(g, _)| g.node == var.node) {
+        return ret.clone();
+    }
+    decl.parameters
+        .iter()
+        .zip(argument_types)
+        .find(|(param, _)| param.node == *ret)
+        .map(|(_, arg)| arg.clone())
+        .unwrap_or_else(|| ret.clone())
 }
 
 fn op_result_type<'a>(
@@ -74,24 +115,10 @@ pub fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a
                 .as_ref()
                 .map(|t| t.node.clone())
                 .unwrap_or_else(|| infer_type(gst, &var.value)),
-            None => todo!(),
+            None => Type::nil(),
         },
         PExpr::Group(inner) => infer_type(gst, inner),
-        PExpr::FunctionCall { arguments, .. } => {
-            let xs = arguments
-                .iter()
-                .map(|x| spanned_type(gst, x))
-                .collect::<Vec<_>>();
-            let nil = || Spanned::empty(Type::nil());
-            match xs.as_slice() {
-                [] => Type::fun(nil(), nil()),
-                [x] => Type::fun(x.clone(), nil()),
-                [x, y] => Type::fun(x.clone(), y.clone()),
-                xs => {
-                    TypeParser::fold_funs(xs.to_vec()).unwrap_or_else(|_| Type::fun(nil(), nil()))
-                }
-            }
-        }
+        PExpr::FunctionCall { ident, arguments } => call_result_type(gst, ident.node, arguments),
         PExpr::Op(b2_op) => {
             // The operand the skill dispatches on: the left side of a binary
             // operation, the only operand otherwise.

@@ -121,14 +121,14 @@ impl<'a> Decl<'a> {
     pub fn new_trait(
         identifier: Spanned<&'a str>,
         generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
-        restrictions: Vec<Spanned<&'a str>>,
+        prerequisites: Vec<Spanned<&'a str>>,
         decls: Vec<FunDeclComps<'a>>,
         impls: Vec<FunImplComps<'a>>,
     ) -> Self {
         Self::TraitDecl(TraitDecl::new(
             identifier,
             generics,
-            restrictions,
+            prerequisites,
             decls,
             impls,
         ))

@@ -36,12 +36,20 @@ pub enum IE<'a> {
         ident_count: usize,
         expr_count: usize,
     },
+    /// A type has to know the prerequisites of a skill before it can learn the skill
+    MissingPrerequisite {
+        r#type: Spanned<Type<'a>>,
+        skill: Spanned<&'a str>,
+        prerequisite: Spanned<&'a str>,
+    },
+    /// `BY INSTINCT` on an enum needs every payload type to know the same skill method
     InstinctPayloadMissingSkill {
         r#enum: Spanned<&'a str>,
         payload: Spanned<Type<'a>>,
         skill: Spanned<&'a str>,
         method: Spanned<&'a str>,
     },
+    /// The condition after AND in a WHEN branch did not evaluate to a BOOL
     WhenGuardNotBool,
     FnErrMissingArgument(Spanned<&'a str>, usize, Spanned<&'a str>),
     UndefinedVariable(Spanned<&'a str>),
@@ -111,6 +119,7 @@ impl IE<'_> {
             | Self::UnpackingCountMissmatch { .. }
             | Self::WhenGuardNotBool
             | Self::InstinctPayloadMissingSkill { .. }
+            | Self::MissingPrerequisite { .. }
             | Self::IndexingErrorOutOfBounds { .. } => (0, 0),
             Self::IndexingErrorInvalidIndexee { indexee } => (indexee.span.start, indexee.span.end),
             Self::FnErrMissingArgument(s, _, e) => (s.span.start, e.span.end),
@@ -195,6 +204,12 @@ impl IE<'_> {
             IE::InstinctPayloadMissingSkill { r#enum, payload, skill, method } => format!(
                 "{} cannot be implemented BY INSTINCT for {}: its payload type {} does not implement {} of SKILL {}",
                 method.node, r#enum.node, payload.node.to_b2(), method.node, skill.node
+            ),
+            IE::MissingPrerequisite { r#type, skill, prerequisite } => format!(
+                "TYPE {} cannot learn SKILL {}: it does not know its prerequisite SKILL {}",
+                r#type.to_b2(),
+                skill.node,
+                prerequisite.node
             ),
             IE::WhenGuardNotBool => "The condition of a WHEN branch must be a BOOL".to_string(),
             IE::UndefinedVariable(ident) => format!(

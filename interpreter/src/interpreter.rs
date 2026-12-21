@@ -521,6 +521,15 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
             };
             let skill = til.skill_identifier.node;
             let ty = til.type_identifier.node.clone();
+            for prerequisite in &decl.prerequisites {
+                if !type_knows_skill(&gst, &ty, prerequisite.node) {
+                    return IR::Err(IE::MissingPrerequisite {
+                        r#type: til.type_identifier,
+                        skill: til.skill_identifier,
+                        prerequisite: prerequisite.clone(),
+                    });
+                }
+            }
             let mut g = gst;
             let mut implemented: Vec<&str> = vec![];
             for stmt in til.body {
@@ -558,7 +567,23 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
                 g = g.insert_method_impl(key, imp);
             }
             for d in &decl.decls {
-                if !implemented.contains(&d.0.node) {
+                if implemented.contains(&d.0.node) {
+                    continue;
+                }
+                // Not implemented by the type: fall back on the skill's own default
+                if let Some((identifier, parameters, body)) =
+                    decl.impls.iter().find(|i| i.0.node == d.0.node)
+                {
+                    let default = FunctionImplementation {
+                        identifier: identifier.clone(),
+                        parameters: parameters.clone(),
+                        body: body.clone(),
+                    };
+                    g = g.insert_method_impl(
+                        (skill, d.0.node, ty.clone()),
+                        MethodImpl::Source(default),
+                    );
+                } else {
                     return IR::Err(IE::TraitErrMissingMethod {
                         r#type: til.type_identifier,
                         skill: til.skill_identifier,
@@ -571,6 +596,20 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
     }
 }
 
+/// A type knows a skill when it has an implementation of every method of it
+fn type_knows_skill<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>, skill: &'a str) -> bool {
+    match gst.lookup_trait_decl(skill) {
+        Some(decl) => decl
+            .decls
+            .iter()
+            .all(|d| gst.lookup_method_impl((skill, d.0.node, ty.clone())).is_some()),
+        None => false,
+    }
+}
+
+/// `ENUMFOO KNOWS SKILL WITH IMPL method(..) BY INSTINCT; END` works on the
+/// payloads of every variant, so every payload type has to know the same
+/// method. Checked when the skill is declared, not when it is first used.
 fn check_instinct_payloads<'a>(
     gst: &GlobalSymbolTable<'a>,
     ty: &Spanned<Type<'a>>,
@@ -835,65 +874,15 @@ pub fn eval_operation<'a>(
     gst: &GlobalSymbolTable<'a>,
     op: Spanned<B2Op<'a>>,
 ) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
-    let span = op.clone().span;
+    let span = op.span.clone();
     let (skill, method) = op.skill();
-    match op.inner() {
-        B2OpInner::Postfix(expr, Postfix::Index(idx)) => {
-            let r#type = dispatch_type(gst, expr);
-            let expr = match eval_expr(gst, Spanned::new(span.clone(), expr.clone())) {
-                Ok(x) => x,
-                e => return e,
-            };
-            let idx = match eval_expr(gst, Spanned::new(span, idx.clone())) {
-                Ok(x) => x,
-                e => return e,
-            };
-            match gst.lookup_method_impl((skill, method, r#type.clone())) {
-                Some(MethodImpl::Source(fun)) => invoke_function(&gst, fun, vec![expr, idx]),
-                Some(MethodImpl::Native(fun)) => fun(gst, vec![expr, idx]),
-                None => Err(IE::TraitErrMissingDeclaration {
-                    r#type: Spanned::empty(r#type),
-                    skill: Spanned::empty(skill),
-                }),
-            }
-        }
-        B2OpInner::Postfix(expr, _) | B2OpInner::Prefix(UniOp::Neg, expr) => {
-            let r#type = dispatch_type(gst, expr);
-            let expr = match eval_expr(gst, Spanned::new(span, expr.clone())) {
-                Ok(x) => x,
-                e => return e,
-            };
-            match gst.lookup_method_impl((skill, method, r#type.clone())) {
-                Some(MethodImpl::Source(fun)) => invoke_function(&gst, fun, vec![expr]),
-                Some(MethodImpl::Native(fun)) => fun(gst, vec![expr]),
-                None => Err(IE::TraitErrMissingDeclaration {
-                    r#type: Spanned::empty(r#type),
-                    skill: Spanned::empty(skill),
-                }),
-            }
-        }
-        B2OpInner::Binary(l, _, r) => {
-            let r#type = dispatch_type(gst, l);
-            let l = match eval_expr(gst, Spanned::new(span.clone(), l.clone())) {
-                Ok(x) => x,
-                e => return e,
-            };
-
-            let r = match eval_expr(gst, Spanned::new(span, r.clone())) {
-                Ok(x) => x,
-                e => return e,
-            };
-
-            match gst.lookup_method_impl((skill, method, r#type.clone())) {
-                Some(MethodImpl::Source(fun)) => invoke_function(&gst, fun, vec![l, r]),
-                Some(MethodImpl::Native(fun)) => fun(gst, vec![l, r]),
-                None => Err(IE::TraitErrMissingDeclaration {
-                    r#type: Spanned::empty(r#type),
-                    skill: Spanned::empty(skill),
-                }),
-            }
-        }
-    }
+    let eval = |expr: &PExpr<'a>| eval_expr(gst, Spanned::new(span.clone(), expr.clone()));
+    let arguments = match op.inner() {
+        B2OpInner::Postfix(expr, Postfix::Index(idx)) => vec![eval(expr)?, eval(idx)?],
+        B2OpInner::Postfix(expr, _) | B2OpInner::Prefix(UniOp::Neg, expr) => vec![eval(expr)?],
+        B2OpInner::Binary(l, _, r) => vec![eval(l)?, eval(r)?],
+    };
+    call_method(gst, skill, method, arguments)
 }
 
 pub fn eval_expr<'a>(

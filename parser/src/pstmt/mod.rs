@@ -231,14 +231,14 @@ impl<'a> PStmt<'a> {
     pub fn new_trait_decl(
         identifier: Spanned<&'a str>,
         generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
-        restrictions: Vec<Spanned<&'a str>>,
+        prerequisites: Vec<Spanned<&'a str>>,
         decls: Vec<FunDeclComps<'a>>,
         impls: Vec<FunImplComps<'a>>,
     ) -> Self {
         Self::Decl(Decl::new_trait(
             identifier,
             generics,
-            restrictions,
+            prerequisites,
             decls,
             impls,
         ))

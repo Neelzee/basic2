@@ -40,7 +40,7 @@ use common::{
             skill::{
                 SKILL_DECL_BODY_END_KW, SKILL_DECL_BODY_START_KW, SKILL_DECL_KW,
                 SKILL_IMPL_BODY_END_KW, SKILL_IMPL_BODY_START_KW, SKILL_IMPL_KW,
-                SKILL_RESTRICTION_KW, SKILL_RESTRICTION_SEP_KW,
+                SKILL_PREREQUISITE_KW, SKILL_PREREQUISITE_SEP_KW,
             },
             structs::{
                 STRUCT_DECL_KW, STRUCT_END_KW, STRUCT_FIELD_ACCESS_KW, STRUCT_FIELD_DECL_KW,
@@ -887,9 +887,9 @@ impl<'a> PStmt<'a> {
                             spanned(parse_identifier),
                             opt(Self::parse_generics).map(|x| x.unwrap_or_default()),
                             opt(preceded(
-                                (multispace0, tag(SKILL_RESTRICTION_KW), multispace0),
+                                (multispace0, tag(SKILL_PREREQUISITE_KW), multispace0),
                                 separated_list1(
-                                    (multispace0, tag(SKILL_RESTRICTION_SEP_KW), multispace0),
+                                    (multispace0, tag(SKILL_PREREQUISITE_SEP_KW), multispace0),
                                     spanned(parse_identifier),
                                 ),
                             ))
@@ -908,7 +908,7 @@ impl<'a> PStmt<'a> {
                 (multispace0, tag(SKILL_DECL_BODY_END_KW)),
             ),
         )
-        .map(|((skill, generics, restrictions), impls_decls)| {
+        .map(|((skill, generics, prerequisites), impls_decls)| {
             let mut decls = Vec::new();
             let mut impls = Vec::new();
             for id in impls_decls {
@@ -917,7 +917,7 @@ impl<'a> PStmt<'a> {
                     Err(d) => decls.push(d),
                 }
             }
-            Self::new_trait_decl(skill, generics, restrictions, decls, impls)
+            Self::new_trait_decl(skill, generics, prerequisites, decls, impls)
         })
         .parse(input)
     }

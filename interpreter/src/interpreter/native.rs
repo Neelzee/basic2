@@ -44,7 +44,6 @@ fn write_fn<'a>(
 pub fn enum_equality<'a>(
     gst: &GlobalSymbolTable<'a>,
     args: Vec<Spanned<PExpr<'a>>>,
-    expect_equal: bool,
 ) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
     let [l, r] = args.as_slice() else {
         return Err(IE::FnErrArgumentParity {
@@ -77,7 +76,7 @@ pub fn enum_equality<'a>(
     };
     Ok(Spanned::new(
         l.span.clone(),
-        PExpr::Literal(Primitive::Bool(equal == expect_equal)),
+        PExpr::Literal(Primitive::Bool(equal)),
     ))
 }
 

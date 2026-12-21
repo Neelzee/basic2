@@ -139,7 +139,7 @@ impl<'a> EnumDeclaration<'a> {
 pub struct TraitDecl<'a> {
     pub identifier: Spanned<&'a str>,
     pub generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
-    pub restrictions: Vec<Spanned<&'a str>>,
+    pub prerequisites: Vec<Spanned<&'a str>>,
     pub decls: Vec<FunDeclComps<'a>>,
     pub impls: Vec<FunImplComps<'a>>,
 }
@@ -148,14 +148,14 @@ impl<'a> TraitDecl<'a> {
     pub fn new(
         identifier: Spanned<&'a str>,
         generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
-        restrictions: Vec<Spanned<&'a str>>,
+        prerequisites: Vec<Spanned<&'a str>>,
         decls: Vec<FunDeclComps<'a>>,
         impls: Vec<FunImplComps<'a>>,
     ) -> Self {
         Self {
             identifier,
             generics,
-            restrictions,
+            prerequisites,
             decls,
             impls,
         }

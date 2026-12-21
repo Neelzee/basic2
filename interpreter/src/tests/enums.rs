@@ -6,7 +6,7 @@ fn prog(body: &str) -> &'static str {
 }
 
 const EQ: &str = "KNOWS EQUALITY WITH IMPL equality(a, b) BY INSTINCT; END";
-const NEQ: &str = "KNOWS NOTEQUALITY WITH IMPL notequality(a, b) BY INSTINCT; END";
+const NEQ: &str = "KNOWS NOTEQUALITY WITH END";
 
 #[test]
 fn variants_without_payload_compare_by_name() {

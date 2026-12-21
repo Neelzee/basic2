@@ -6,7 +6,7 @@ use common::{
         DIV_SKILL_KW, EQ_METHOD_SKILL_KW, EQ_SKILL_KW, GEQ_METHOD_SKILL_KW, GEQ_SKILL_KW,
         GT_METHOD_SKILL_KW, GT_SKILL_KW, LEQ_METHOD_SKILL_KW, LEQ_SKILL_KW, LT_METHOD_SKILL_KW,
         LT_SKILL_KW, MOD_METHOD_SKILL_KW, MOD_SKILL_KW, MUL_METHOD_SKILL_KW, MUL_SKILL_KW,
-        NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW, NEQ_METHOD_SKILL_KW, NEQ_SKILL_KW,
+        NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW,
         OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW,
         PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
     }, spanned::{Span, Spanned}, symbol_table::SymbolTable, types::{MonoType, Type},
@@ -276,12 +276,7 @@ pub fn lookup_native_method<'a>(
         (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::TypeVar(id)))
             if gst.lookup_enum_decl(id.node).is_some() =>
         {
-            Some(MethodImpl::Native(|gst, xs| enum_equality(gst, xs, true)))
-        }
-        (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::Mono(MonoType::TypeVar(id)))
-            if gst.lookup_enum_decl(id.node).is_some() =>
-        {
-            Some(MethodImpl::Native(|gst, xs| enum_equality(gst, xs, false)))
+            Some(MethodImpl::Native(|gst, xs| enum_equality(gst, xs)))
         }
 
         (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|_, xs| {
@@ -430,10 +425,6 @@ pub fn lookup_native_method<'a>(
             Some(MethodImpl::Native(|_, xs| comparrision_int(xs, |l, r| l == r)))
         }
 
-        (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_int(xs, |l, r| l != r)))
-        }
-
         (GEQ_SKILL_KW, GEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
             Some(MethodImpl::Native(|_, xs| comparrision_int(xs, |l, r| l >= r)))
         }
@@ -454,10 +445,6 @@ pub fn lookup_native_method<'a>(
             Some(MethodImpl::Native(|_, xs| comparrision_float(xs, |l, r| l == r)))
         }
 
-        (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_float(xs, |l, r| l != r)))
-        }
-
         (GEQ_SKILL_KW, GEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
             Some(MethodImpl::Native(|_, xs| comparrision_float(xs, |l, r| l >= r)))
         }
@@ -470,16 +457,8 @@ pub fn lookup_native_method<'a>(
             Some(MethodImpl::Native(|_, xs| comparrision_str(xs, |l, r| l == r)))
         }
 
-        (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_str(xs, |l, r| l != r)))
-        }
-
         (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => {
             Some(MethodImpl::Native(|_, xs| logic_method(xs, |l, r| l == r)))
-        }
-
-        (NEQ_SKILL_KW, NEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => {
-            Some(MethodImpl::Native(|_, xs| logic_method(xs, |l, r| l != r)))
         }
 
         (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
