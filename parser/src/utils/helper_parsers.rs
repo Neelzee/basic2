@@ -72,13 +72,13 @@ where
 {
     terminated(
         preceded(
-            tag(start),
+            pair(tag(start), multispace0),
             separated_list0(
                 permutation((multispace0, tag(delimiter), multispace0)),
                 parser,
             ),
         ),
-        tag(end),
+        preceded(multispace0, tag(end)),
     )
 }
 
