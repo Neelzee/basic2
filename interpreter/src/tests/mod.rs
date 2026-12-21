@@ -4,3 +4,4 @@ mod when;
 mod enums;
 mod skills;
 mod dispatch;
+mod values;

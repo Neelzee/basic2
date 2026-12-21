@@ -885,6 +885,13 @@ pub fn eval_operation<'a>(
     call_method(gst, skill, method, arguments)
 }
 
+fn eval_all<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    exprs: Vec<Spanned<PExpr<'a>>>,
+) -> Result<Vec<Spanned<PExpr<'a>>>, IE<'a>> {
+    exprs.into_iter().map(|e| eval_expr(gst, e)).collect()
+}
+
 pub fn eval_expr<'a>(
     gst: &GlobalSymbolTable<'a>,
     expr: Spanned<PExpr<'a>>,
@@ -926,12 +933,43 @@ pub fn eval_expr<'a>(
                 field,
             }),
         },
-        PExpr::Nil
-        | PExpr::Literal(_)
-        | PExpr::Tuple(_, _)
-        | PExpr::List(_)
-        | PExpr::Struct { .. }
-        | PExpr::Enum { .. } => Ok(expr),
+        PExpr::Tuple(fst, snd) => Ok(Spanned::new(
+            span,
+            PExpr::Tuple(
+                Box::new(eval_expr(gst, *fst)?),
+                Box::new(eval_expr(gst, *snd)?),
+            ),
+        )),
+        PExpr::List(elements) => Ok(Spanned::new(
+            span,
+            PExpr::List(eval_all(gst, elements)?),
+        )),
+        PExpr::Enum {
+            ident,
+            instance,
+            values,
+        } => Ok(Spanned::new(
+            span,
+            PExpr::Enum {
+                ident,
+                instance,
+                values: eval_all(gst, values)?,
+            },
+        )),
+        PExpr::Struct {
+            ident,
+            field_implementations,
+        } => Ok(Spanned::new(
+            span,
+            PExpr::Struct {
+                ident,
+                field_implementations: field_implementations
+                    .into_iter()
+                    .map(|(field, value)| Ok((field, eval_expr(gst, value)?)))
+                    .collect::<Result<_, IE<'a>>>()?,
+            },
+        )),
+        PExpr::Nil | PExpr::Literal(_) => Ok(expr),
     }
 }
 

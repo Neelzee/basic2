@@ -21,7 +21,7 @@ pub fn interpret_when<'a>(
     expr: Spanned<PExpr<'a>>,
     branches: Vec<(WhenMatch<'a>, Vec<PStmt<'a>>)>,
 ) -> IR<'a, Completion<'a>> {
-    let subject = match eval_deep(&gst, expr) {
+    let subject = match eval_expr(&gst, expr) {
         Ok(v) => v,
         Err(e) => return IR::Err(e),
     };
@@ -79,38 +79,6 @@ pub fn interpret_when<'a>(
     }
 
     IR::Ok { gst, val: nil() }
-}
-
-fn eval_deep<'a>(
-    gst: &GlobalSymbolTable<'a>,
-    expr: Spanned<PExpr<'a>>,
-) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
-    let Spanned { span, node } = eval_expr(gst, expr)?;
-    let node = match node {
-        PExpr::Tuple(a, b) => PExpr::Tuple(
-            Box::new(eval_deep(gst, *a)?),
-            Box::new(eval_deep(gst, *b)?),
-        ),
-        PExpr::List(xs) => PExpr::List(
-            xs.into_iter()
-                .map(|x| eval_deep(gst, x))
-                .collect::<Result<_, _>>()?,
-        ),
-        PExpr::Enum {
-            ident,
-            instance,
-            values,
-        } => PExpr::Enum {
-            ident,
-            instance,
-            values: values
-                .into_iter()
-                .map(|x| eval_deep(gst, x))
-                .collect::<Result<_, _>>()?,
-        },
-        other => other,
-    };
-    Ok(Spanned { span, node })
 }
 
 pub fn match_pattern<'a>(
