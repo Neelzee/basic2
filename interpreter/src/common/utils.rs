@@ -50,6 +50,13 @@ fn subst_self<'a>(t: &Type<'a>, with: &Type<'a>) -> Type<'a> {
     }
 }
 
+pub fn dispatch_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a> {
+    match infer_type(gst, value) {
+        Type::Mono(MonoType::EnumVariant(ident, _)) => Type::Mono(MonoType::TypeVar(ident)),
+        other => other,
+    }
+}
+
 pub fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a> {
     match value {
         PExpr::Nil => Type::nil(),

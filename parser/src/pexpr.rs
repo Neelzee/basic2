@@ -81,9 +81,9 @@ pub enum PExpr<'a> {
 impl<'a> PExpr<'a> {
     pub fn parse_expr(input: Input<'a>) -> B2PResult<'a, Self> {
         alt((
-            Self::parse_enum,
             Self::parse_struct_field_accessing,
             Self::parse_precedence,
+            Self::parse_enum,
             Self::parse_literal,
             Self::parse_function_call,
             Self::parse_group,
@@ -97,6 +97,8 @@ impl<'a> PExpr<'a> {
 
     pub fn parse_precedence(i: Input<'a>) -> B2PResult<'a, Self> {
         let expr_parser = alt((
+            PExpr::parse_struct_field_accessing,
+            PExpr::parse_enum,
             PExpr::parse_literal,
             PExpr::parse_function_call,
             PExpr::parse_group,

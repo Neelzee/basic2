@@ -394,7 +394,7 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
                     ),
                     (
                         WhenMatch::VariadicList {
-                            idents: vec!["y"],
+                            idents: vec!["y".into()],
                             remainder: Some("ys".into()),
                             condition: None
                         },
@@ -838,7 +838,7 @@ fn test_when_stmt() {
             ),
             (
                 WhenMatch::Singleton {
-                    ident: "x",
+                    ident: "x".into(),
                     condition: None,
                 },
                 vec![lprt!(lbop!(
@@ -849,21 +849,21 @@ fn test_when_stmt() {
             ),
             (
                 WhenMatch::CatchAll {
-                    ident: "_",
+                    ident: "_".into(),
                     condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y")).into()),
                 },
                 vec![lprt!("foo")],
             ),
             (
                 WhenMatch::CatchAll {
-                    ident: "_",
+                    ident: "_".into(),
                     condition: None,
                 },
                 vec![lprt!("")],
             ),
             (
                 WhenMatch::VariadicList {
-                    idents: vec!["x", "y"],
+                    idents: vec!["x".into(), "y".into()],
                     remainder: Some("xs".into()),
                     condition: None,
                 },
@@ -871,7 +871,7 @@ fn test_when_stmt() {
             ),
             (
                 WhenMatch::VariadicList {
-                    idents: vec!["x", "y"],
+                    idents: vec!["x".into(), "y".into()],
                     remainder: Some("xs".into()),
                     condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y")).into()),
                 },
@@ -898,7 +898,7 @@ fn test_variadic_list_branch() {
     );
     let expected = (
         WhenMatch::VariadicList {
-            idents: vec!["x", "y"],
+            idents: vec!["x".into(), "y".into()],
             remainder: Some("xs".into()),
             condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y")).into()),
         },
@@ -929,7 +929,7 @@ fn test_variadic_list_branch() {
     END"##,
     (
         WhenMatch::Singleton {
-            ident: "x",
+            ident: "x".into(),
             condition: None,
         },
         vec![lprt!(lbop!(
@@ -944,7 +944,7 @@ fn test_variadic_list_branch() {
     END"##,
     (
         WhenMatch::VariadicList {
-            idents: vec!["x", "y"],
+            idents: vec!["x".into(), "y".into()],
             remainder: Some("xs".into()),
             condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y")).into()),
         },
@@ -957,7 +957,7 @@ fn test_variadic_list_branch() {
     END"##,
     (
         WhenMatch::VariadicList {
-            idents: vec!["x", "y"],
+            idents: vec!["x".into(), "y".into()],
             remainder: Some("xs".into()),
             condition: None,
         },
@@ -970,7 +970,7 @@ fn test_variadic_list_branch() {
     END"##,
     (
         WhenMatch::CatchAll {
-            ident: "_",
+            ident: "_".into(),
             condition: None,
         },
         vec![lprt!("")],
@@ -982,7 +982,7 @@ fn test_variadic_list_branch() {
     END"##,
     (
         WhenMatch::CatchAll {
-            ident: "_",
+            ident: "_".into(),
             condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y")).into()),
         },
         vec![lprt!("")],
@@ -993,7 +993,7 @@ fn test_variadic_list_branch() {
     END"##,
     (
         WhenMatch::CatchAll {
-            ident: "_",
+            ident: "_".into(),
             condition: Some(lbop!(lv!("x"), BinOp::Eq, lv!("y")).into()),
         },
         vec![],

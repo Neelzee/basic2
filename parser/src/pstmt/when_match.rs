@@ -1,4 +1,5 @@
 use crate::{
+    common::primitive::Primitive,
     pexpr::PExpr,
     pstmt::PStmt,
     ptypes::TypeParser,
@@ -44,12 +45,12 @@ pub enum WhenMatch<'a> {
     },
     /// [x]
     Singleton {
-        ident: &'a str,
+        ident: Spanned<&'a str>,
         condition: Option<Spanned<PExpr<'a>>>,
     },
     /// [a, b, ...xs]
     VariadicList {
-        idents: Vec<&'a str>,
+        idents: Vec<Spanned<&'a str>>,
         remainder: Option<Spanned<&'a str>>,
         condition: Option<Spanned<PExpr<'a>>>,
     },
@@ -63,20 +64,25 @@ pub enum WhenMatch<'a> {
         r#enum: PExpr<'a>,
         condition: Option<Spanned<PExpr<'a>>>,
     },
+    /// 0, "Q", TRUE
+    Literal {
+        value: Primitive,
+        condition: Option<Spanned<PExpr<'a>>>,
+    },
     /// x
     CatchAll {
-        ident: &'a str,
+        ident: Spanned<&'a str>,
         condition: Option<Spanned<PExpr<'a>>>,
     },
     /// IS INT
     /// Matches if the value is assignable to the specified type
     Type {
-        b2_type: Type<'a>,
+        b2_type: Spanned<Type<'a>>,
         condition: Option<Spanned<PExpr<'a>>>,
     },
     // [::field_a, ::field_b] AND field_a < field_b FOLLOWS ...
     StructField {
-        fields: Vec<&'a str>,
+        fields: Vec<Spanned<&'a str>>,
         condition: Option<Spanned<PExpr<'a>>>,
     },
 }
@@ -91,6 +97,7 @@ impl<'a> WhenMatch<'a> {
                 Self::parse_empty_list,
                 Self::parse_singleton,
                 Self::parse_variadic_list,
+                Self::parse_literal,
                 Self::parse_catch_all,
                 Self::parse_type,
                 Self::parse_struct,
@@ -148,7 +155,7 @@ impl<'a> WhenMatch<'a> {
                 (
                     delimited(
                         (tag(LIST_START_KW), multispace0),
-                        parse_identifier,
+                        spanned(parse_identifier),
                         (multispace0, tag(LIST_END_KW)),
                     ),
                     Self::parse_condition_and_stmt,
@@ -180,7 +187,7 @@ impl<'a> WhenMatch<'a> {
                                 tag(LIST_START_KW),
                                 separated_list0(
                                     permutation((multispace0, tag(LIST_DELIMITER_KW), multispace0)),
-                                    context("variadic-variables", parse_identifier),
+                                    context("variadic-variables", spanned(parse_identifier)),
                                 ),
                             ),
                         ),
@@ -218,12 +225,27 @@ impl<'a> WhenMatch<'a> {
         .parse(input)
     }
 
+    pub fn parse_literal(input: Input<'a>) -> WMResult<'a> {
+        context(
+            "literal-branch",
+            terminated(
+                (
+                    preceded(multispace0, Primitive::parse_primitive),
+                    Self::parse_condition_and_stmt,
+                ),
+                (multispace0, tag(WHEN_STATEMENT_BRANCH_END_KW)),
+            ),
+        )
+        .map(|(value, (condition, stmts))| (Self::Literal { value, condition }, stmts))
+        .parse(input)
+    }
+
     pub fn parse_catch_all(input: Input<'a>) -> WMResult<'a> {
         context(
             "catch-all-branch",
             terminated(
                 (
-                    preceded(multispace0, parse_identifier),
+                    preceded(multispace0, spanned(parse_identifier)),
                     Self::parse_condition_and_stmt,
                 ),
                 (multispace0, tag(WHEN_STATEMENT_BRANCH_END_KW)),
@@ -248,7 +270,7 @@ impl<'a> WhenMatch<'a> {
                 (
                     preceded(
                         (multispace0, tag(WHEN_STATEMENT_TYPE_START_KW), multispace0),
-                        TypeParser::parse_type,
+                        spanned(TypeParser::parse_type),
                     ),
                     Self::parse_condition_and_stmt,
                 ),
@@ -331,7 +353,7 @@ impl<'a> WhenMatch<'a> {
                             LIST_START_KW,
                             LIST_DELIMITER_KW,
                             LIST_END_KW,
-                            preceded(tag(STRUCT_FIELD_ACCESS_KW), parse_identifier),
+                            preceded(tag(STRUCT_FIELD_ACCESS_KW), spanned(parse_identifier)),
                         ),
                         (tag(WHEN_STATEMENT_CONDITION_END_KW), multispace0),
                     ),

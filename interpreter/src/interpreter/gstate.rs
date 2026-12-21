@@ -36,6 +36,13 @@ pub enum IE<'a> {
         ident_count: usize,
         expr_count: usize,
     },
+    InstinctPayloadMissingSkill {
+        r#enum: Spanned<&'a str>,
+        payload: Spanned<Type<'a>>,
+        skill: Spanned<&'a str>,
+        method: Spanned<&'a str>,
+    },
+    WhenGuardNotBool,
     FnErrMissingArgument(Spanned<&'a str>, usize, Spanned<&'a str>),
     UndefinedVariable(Spanned<&'a str>),
     FnErrMissingImplementation(Spanned<&'a str>),
@@ -102,6 +109,8 @@ impl IE<'_> {
                 .unwrap_or_default(),
             Self::UnpackingNonUnpackableType(_)
             | Self::UnpackingCountMissmatch { .. }
+            | Self::WhenGuardNotBool
+            | Self::InstinctPayloadMissingSkill { .. }
             | Self::IndexingErrorOutOfBounds { .. } => (0, 0),
             Self::IndexingErrorInvalidIndexee { indexee } => (indexee.span.start, indexee.span.end),
             Self::FnErrMissingArgument(s, _, e) => (s.span.start, e.span.end),
@@ -183,6 +192,11 @@ impl IE<'_> {
                 "Unpacking count missmatch: identifiers: {}, expressions: {}",
                 ident_count, expr_count
             ),
+            IE::InstinctPayloadMissingSkill { r#enum, payload, skill, method } => format!(
+                "{} cannot be implemented BY INSTINCT for {}: its payload type {} does not implement {} of SKILL {}",
+                method.node, r#enum.node, payload.node.to_b2(), method.node, skill.node
+            ),
+            IE::WhenGuardNotBool => "The condition of a WHEN branch must be a BOOL".to_string(),
             IE::UndefinedVariable(ident) => format!(
                 "Unknown variable {} (at {}, {})",
                 ident.node, ident.span.start, ident.span.end
