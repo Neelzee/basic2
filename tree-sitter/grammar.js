@@ -192,7 +192,7 @@ export default grammar({
         KW.SKILL_DECL_KW,
         field("name", $.ident),
         optional($.generic),
-        optional(seq(KW.SKILL_RESTRICTION_KW, sep1(field("restriction", $.ident), KW.SKILL_RESTRICTION_SEP_KW))),
+        optional(seq(KW.SKILL_PREREQUISITE_KW, sep1(field("prerequisite", $.ident), KW.SKILL_PREREQUISITE_SEP_KW))),
         KW.SKILL_DECL_BODY_START_KW,
         repeat($._statement),
         KW.SKILL_DECL_BODY_END_KW,
