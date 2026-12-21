@@ -616,7 +616,7 @@ fn bare_type<'a>(ty: &Type<'a>) -> Type<'a> {
         Type::Mono(MonoType::TypeVarGen { ident, .. }) => {
             Type::Mono(MonoType::TypeVar(ident.clone()))
         }
-        other => other.clone(),
+        other => other.clone().dispatch_key(),
     }
 }
 

@@ -57,3 +57,6 @@ pub const ADD_METHOD_SKILL_KW: &'static str = "addition";
 
 pub const PRINT_SKILL_KW: &'static str = "PRINTABLE";
 pub const PRINT_METHOD_SKILL_KW: &'static str = "show";
+
+pub const LEN_SKILL_KW: &'static str = "LENGTH";
+pub const LEN_METHOD_SKILL_KW: &'static str = "LENGTH";

@@ -54,6 +54,13 @@ impl<'a> Type<'a> {
         Self::Poly(PolyType::List(Box::new(elem)))
     }
 
+    pub fn dispatch_key(self) -> Self {
+        match self {
+            Self::Poly(PolyType::List(_)) => Self::list(Spanned::empty(Self::sentinel())),
+            other => other,
+        }
+    }
+
     pub fn fun(input: Spanned<Self>, output: Spanned<Self>) -> Self {
         Self::Poly(PolyType::FnType {
             input: Box::new(input),

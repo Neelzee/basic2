@@ -195,8 +195,8 @@ fn test_function_call_parser(#[case] input: &str, #[case] expected: PExpr) {
     lai!(lv!("p"), 0)
 )]
 #[case(
-    r##""foo contains atleast two elements, both of which are equal, and " + SHOW(LEN(xs)) + " more elements""##,
-    lbop!(lbop!("foo contains atleast two elements, both of which are equal, and ", BinOp::Add, lfne!("SHOW".into(), lfne!("LEN".into(), lv!("xs")))), BinOp::Add, " more elements")
+    r##""foo contains atleast two elements, both of which are equal, and " + SHOW(LENGTH(xs)) + " more elements""##,
+    lbop!(lbop!("foo contains atleast two elements, both of which are equal, and ", BinOp::Add, lfne!("SHOW".into(), lfne!("LENGTH".into(), lv!("xs")))), BinOp::Add, " more elements")
 )]
 fn test_precedence(#[case] input: &str, #[case] expected: PExpr) {
     let input = Input::new(input);

@@ -62,8 +62,8 @@ use nom::{
     Parser,
     branch::alt,
     bytes::complete::tag,
-    character::complete::{multispace0, multispace1, space0},
-    combinator::opt,
+    character::complete::{alphanumeric1, multispace0, multispace1, space0},
+    combinator::{not, opt, peek},
     error::{ErrorKind, ParseError, context},
     multi::{many, many0, many1, separated_list0, separated_list1},
     sequence::{delimited, pair, preceded, terminated},
@@ -838,9 +838,12 @@ impl<'a> PStmt<'a> {
                 (
                     context(
                         "type-identifier",
-                        terminated(
-                            spanned(TypeParser::parse_type),
-                            (multispace0, tag(SKILL_IMPL_KW), multispace0),
+                        preceded(
+                            not(terminated(tag(SKILL_IMPL_BODY_END_KW), not(peek(alphanumeric1)))),
+                            terminated(
+                                spanned(TypeParser::parse_type),
+                                (multispace0, tag(SKILL_IMPL_KW), multispace0),
+                            ),
                         ),
                     ),
                     context(

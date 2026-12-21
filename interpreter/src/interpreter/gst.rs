@@ -2,14 +2,8 @@ use std::rc::Rc;
 
 use common::{
     AsB2Type, ToB2, consts::skills::{
-        ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW, DIV_METHOD_SKILL_KW,
-        DIV_SKILL_KW, EQ_METHOD_SKILL_KW, EQ_SKILL_KW, GEQ_METHOD_SKILL_KW, GEQ_SKILL_KW,
-        GT_METHOD_SKILL_KW, GT_SKILL_KW, LEQ_METHOD_SKILL_KW, LEQ_SKILL_KW, LT_METHOD_SKILL_KW,
-        LT_SKILL_KW, MOD_METHOD_SKILL_KW, MOD_SKILL_KW, MUL_METHOD_SKILL_KW, MUL_SKILL_KW,
-        NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW,
-        OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW,
-        PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
-    }, spanned::{Span, Spanned}, symbol_table::SymbolTable, types::{MonoType, Type},
+        ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW, DIV_METHOD_SKILL_KW, DIV_SKILL_KW, EQ_METHOD_SKILL_KW, EQ_SKILL_KW, GEQ_METHOD_SKILL_KW, GEQ_SKILL_KW, GT_METHOD_SKILL_KW, GT_SKILL_KW, LEN_METHOD_SKILL_KW, LEN_SKILL_KW, LEQ_METHOD_SKILL_KW, LEQ_SKILL_KW, LT_METHOD_SKILL_KW, LT_SKILL_KW, MOD_METHOD_SKILL_KW, MOD_SKILL_KW, MUL_METHOD_SKILL_KW, MUL_SKILL_KW, NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW, OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW, PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
+    }, spanned::{Span, Spanned}, symbol_table::SymbolTable, types::{MonoType, PolyType, Type},
 };
 use parser::{
     common::primitive::Primitive,
@@ -305,6 +299,18 @@ pub fn lookup_native_method<'a>(
     key: (&str, &str, Type<'a>),
 ) -> Option<MethodImpl<'a>> {
     match key {
+        (LEN_SKILL_KW, LEN_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
+            Some(MethodImpl::Native(|_, xs| match xs.as_slice() {
+                [Spanned { node: PExpr::Literal(Primitive::Str(s)), .. }] => Ok(Spanned::empty(PExpr::Literal(Primitive::Int(s.chars().count() as i32)))),
+                _ => Err(IE::FnErrArgumentParity { expected: 1, got: xs.len() })
+            }))
+        },
+        (LEN_SKILL_KW, LEN_METHOD_SKILL_KW, Type::Poly(PolyType::List(_))) => {
+            Some(MethodImpl::Native(|_, xs| match xs.as_slice() {
+                [Spanned { node: PExpr::List(xs), .. }] => Ok(Spanned::empty(PExpr::Literal(Primitive::Int(xs.len() as i32)))),
+                _ => Err(IE::FnErrArgumentParity { expected: 1, got: xs.len() })
+            }))
+        },
         (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::TypeVar(id)))
             if gst.lookup_enum_decl(id.node).is_some() =>
         {

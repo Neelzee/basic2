@@ -1021,10 +1021,10 @@ fn test_when_statement_example() {
                 INVOKE PRINT("foo is a singleton with " + SHOW(x));
             END
             [x, y, ...xs] FOLLOWS
-                INVOKE PRINT("foo contains atleast two elements, and " + SHOW(LEN(xs)) + " more elements");
+                INVOKE PRINT("foo contains atleast two elements, and " + SHOW(LENGTH(xs)) + " more elements");
             END
             [x, y, ...xs] AND x == y FOLLOWS
-                INVOKE PRINT("foo contains atleast two elements, both of which are equal, and " + SHOW(LEN(xs)) + " more elements");
+                INVOKE PRINT("foo contains atleast two elements, both of which are equal, and " + SHOW(LENGTH(xs)) + " more elements");
             END
             END
         "##,
@@ -1141,4 +1141,17 @@ fn test_recursive_enum() {
             vec![("Tuesday".into(), vec![ltype!(IT).into()])]
         )))
     )
+}
+
+#[test]
+fn skill_impl_on_a_list_type_after_another_impl() {
+    use crate::{pmod::PModule, utils::Input};
+    let body = "WITH\n  IMPL len(x) BY INSTINCT;\nEND\n";
+    for first in ["INT", "STR"] {
+        let src = format!(
+            "BEGIN MODULE P\n{first} KNOWS LENGTH {body}\n[T] KNOWS LENGTH {body}\nMODULE P END\n"
+        );
+        let (_, module) = PModule::parse_program(Input::new(&src)).unwrap();
+        assert_eq!(module.statements().len(), 2);
+    }
 }
