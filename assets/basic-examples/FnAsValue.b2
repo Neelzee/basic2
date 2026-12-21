@@ -6,7 +6,7 @@ IMPL map(xs, f) DOES
       RETURN [];
     END
     [y, ...ys] FOLLOWS
-      RETURN ADD(f(y), map(ys, f));
+      RETURN APPEND(f(y), map(ys, f));
     END
   END
 END

@@ -1,3 +1,4 @@
+use crate::common::utils::infer_type;
 use crate::interpreter::{
     call_method, eval_expr,
     gst::GlobalSymbolTable,
@@ -21,6 +22,7 @@ pub fn lookup_native(name: &str) -> Option<NativeFnImpl> {
         "WRITE" => Some(write_fn),
         "INPUT" => Some(input_fn),
         "PARSE_INT" => Some(parse_int_fn),
+        "APPEND" => Some(append_fn),
         _ => None,
     }
 }
@@ -173,6 +175,38 @@ fn parse_int_fn<'a>(
         ),
         Err(_) => hopefully("Alas", vec![]),
     })
+}
+
+fn append_fn<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    args: Vec<Spanned<PExpr<'a>>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    match args.as_slice() {
+        [
+            Spanned {
+                node: PExpr::List(items),
+                span,
+            },
+            elem,
+        ] => {
+            let compatible = items
+                .first()
+                .map_or(true, |first| infer_type(gst, &first.node) == infer_type(gst, &elem.node));
+            if !compatible {
+                return Err(IE::OperandTypeMismatch {
+                    expected: "an element of the same type as the list",
+                    got: args.clone(),
+                });
+            }
+            let mut items = items.clone();
+            items.push(elem.clone());
+            Ok(Spanned::new(span.clone(), PExpr::List(items)))
+        }
+        _ => Err(IE::FnErrArgumentParity {
+            expected: 2,
+            got: args.len(),
+        }),
+    }
 }
 
 const PRELUDE: &str = include_str!("prelude.b2");

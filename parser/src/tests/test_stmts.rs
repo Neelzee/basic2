@@ -377,7 +377,7 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
                     RETURN [];
                 END
                 [y, ...ys] FOLLOWS
-                    RETURN ADD(f(y), map(ys, f));
+                    RETURN APPEND(f(y), map(ys, f));
                 END
             END
         END"##,
@@ -398,7 +398,7 @@ fn test_parse_function_declaration(#[case] input: &str, #[case] expected: PStmt)
                             remainder: Some("ys".into()),
                             condition: None
                         },
-                        vec![rt!(lfne!("ADD".into(), lfne!("f".into(), lv!("y")), lfne!("map".into(), lv!("ys"), lv!("f"))))]
+                        vec![rt!(lfne!("APPEND".into(), lfne!("f".into(), lv!("y")), lfne!("map".into(), lv!("ys"), lv!("f"))))]
                     )
                 ]
             }
