@@ -885,6 +885,34 @@ pub fn eval_operation<'a>(
     call_method(gst, skill, method, arguments)
 }
 
+fn validate_enum_construction<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    ident: &Spanned<&'a str>,
+    instance: &Spanned<&'a str>,
+    values: Vec<Spanned<PExpr<'a>>>,
+) -> Result<Vec<Spanned<PExpr<'a>>>, IE<'a>> {
+    let decl = gst
+        .lookup_enum_decl(ident.node)
+        .ok_or_else(|| IE::UnknownEnum(ident.clone()))?;
+    let (_, payloads) = decl
+        .enumerations
+        .iter()
+        .find(|(name, _)| name.node == instance.node)
+        .ok_or_else(|| IE::UnknownEnumVariant {
+            r#enum: ident.clone(),
+            variant: instance.clone(),
+        })?;
+    if payloads.len() != values.len() {
+        return Err(IE::EnumVariantArity {
+            r#enum: ident.clone(),
+            variant: instance.clone(),
+            expected: payloads.len(),
+            got: values.len(),
+        });
+    }
+    Ok(values)
+}
+
 fn eval_all<'a>(
     gst: &GlobalSymbolTable<'a>,
     exprs: Vec<Spanned<PExpr<'a>>>,
@@ -951,9 +979,9 @@ pub fn eval_expr<'a>(
         } => Ok(Spanned::new(
             span,
             PExpr::Enum {
+                values: validate_enum_construction(gst, &ident, &instance, eval_all(gst, values)?)?,
                 ident,
                 instance,
-                values: eval_all(gst, values)?,
             },
         )),
         PExpr::Struct {

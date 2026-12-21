@@ -55,6 +55,17 @@ pub enum IE<'a> {
     UndefinedVariable(Spanned<&'a str>),
     FnErrMissingImplementation(Spanned<&'a str>),
     UnknownNativeFunction(Spanned<&'a str>),
+    UnknownEnum(Spanned<&'a str>),
+    UnknownEnumVariant {
+        r#enum: Spanned<&'a str>,
+        variant: Spanned<&'a str>,
+    },
+    EnumVariantArity {
+        r#enum: Spanned<&'a str>,
+        variant: Spanned<&'a str>,
+        expected: usize,
+        got: usize,
+    },
     FnErrMissingDeclaration(Spanned<&'a str>),
     FnErrArgumentMissMatch(Spanned<&'a str>, usize, usize),
     FnErrArgumentParity {
@@ -130,8 +141,13 @@ impl IE<'_> {
             Self::ExpectedBoolGot(spanned) => (spanned.span.start, spanned.span.end),
             Self::FnErrMissingImplementation(spanned)
             | Self::UnknownNativeFunction(spanned)
+            | Self::UnknownEnum(spanned)
             | Self::FnErrMissingDeclaration(spanned)
             | Self::UndefinedVariable(spanned) => (spanned.span.start, spanned.span.end),
+            Self::UnknownEnumVariant { r#enum, variant }
+            | Self::EnumVariantArity { r#enum, variant, .. } => {
+                (r#enum.span.start, variant.span.end)
+            }
             Self::FnErrArgumentMissMatch(spanned, _, _) => (spanned.span.start, spanned.span.end),
             Self::FnErrArgumentParity { .. } => (0, 0),
             Self::StructAccessingOnNonStruct(s, e, _) => (s.span.start, e.span.end),
@@ -219,6 +235,18 @@ impl IE<'_> {
             IE::FnErrMissingImplementation(ident) => format!(
                 "No function implementation for function: {} (at {}, {})",
                 ident.node, ident.span.start, ident.span.end
+            ),
+            IE::UnknownEnum(ident) => format!(
+                "No ENUMS called {} (at {}, {})",
+                ident.node, ident.span.start, ident.span.end
+            ),
+            IE::UnknownEnumVariant { r#enum, variant } => format!(
+                "ENUMS {} has no variant {} (at {}, {})",
+                r#enum.node, variant.node, variant.span.start, variant.span.end
+            ),
+            IE::EnumVariantArity { r#enum, variant, expected, got } => format!(
+                "Variant {}.{} takes {} values, got {}",
+                r#enum.node, variant.node, expected, got
             ),
             IE::UnknownNativeFunction(ident) => format!(
                 "No native function called {} (at {}, {}) (how did you get this error?)",

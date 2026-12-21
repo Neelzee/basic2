@@ -100,3 +100,46 @@ fn equality_is_opt_in() {
     .unwrap_err();
     assert!(err.contains("TraitErrMissingDeclaration"), "{err}");
 }
+
+#[test]
+fn unknown_variant_is_rejected() {
+    let err = run(prog("ENUMS Days Monday; END\nLET d = Days.Nope;")).unwrap_err();
+    assert!(err.contains("UnknownEnumVariant"), "{err}");
+    assert!(err.contains("Nope"), "{err}");
+}
+
+#[test]
+fn unknown_enum_is_rejected() {
+    let err = run(prog("LET d = Nope.Monday;")).unwrap_err();
+    assert!(err.contains("UnknownEnum"), "{err}");
+    assert!(err.contains("Nope"), "{err}");
+}
+
+#[test]
+fn payload_count_must_match_the_declaration() {
+    let decls = "ENUMS Option[T] Some(T); Pair(T, T); Nothing; END";
+    for (value, expected, got) in [
+        ("Option.Some(1, 2)", 1, 2),
+        ("Option.Some", 1, 0),
+        ("Option.Pair(1)", 2, 1),
+        ("Option.Nothing(1)", 0, 1),
+    ] {
+        let err = run(prog(&format!("{decls}\nLET v = {value};"))).unwrap_err();
+        assert!(err.contains("EnumVariantArity"), "{value}: {err}");
+        assert!(err.contains(&format!("expected: {expected}")), "{value}: {err}");
+        assert!(err.contains(&format!("got: {got}")), "{value}: {err}");
+    }
+}
+
+#[test]
+fn valid_constructions_are_accepted() {
+    let out = run(prog(
+        r#"ENUMS Option[T] Some(T); Pair(T, T); Nothing; END
+LET a = Option.Some(1);
+LET b = Option.Pair(1, 2);
+LET c = Option.Nothing;
+INVOKE PRINT("ok");"#,
+    ))
+    .unwrap();
+    assert_eq!(out, ["ok"]);
+}
