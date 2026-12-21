@@ -143,3 +143,92 @@ INVOKE PRINT("ok");"#,
     .unwrap();
     assert_eq!(out, ["ok"]);
 }
+
+const OPTION: &str = "ENUMS Option[T] Some(T); Nothing; END";
+const BOUND_EQ: &str =
+    "Option[T KNOWS EQUALITY] KNOWS EQUALITY WITH IMPL equality(a, b) BY INSTINCT; END";
+
+#[test]
+fn generic_enum_with_a_bounded_parameter_gets_equality() {
+    let out = run(prog(&format!(
+        r#"{OPTION}
+{BOUND_EQ}
+INVOKE PRINT(Option.Some(1) == Option.Some(1));
+INVOKE PRINT(Option.Some(1) == Option.Some(2));
+INVOKE PRINT(Option.Some("a") == Option.Some("a"));
+INVOKE PRINT(Option.Nothing == Option.Nothing);
+INVOKE PRINT(Option.Some(1) == Option.Nothing);
+INVOKE PRINT(Option.Some(Option.Some(1)) == Option.Some(Option.Some(1)));
+INVOKE PRINT(Option.Some(Option.Some(1)) == Option.Some(Option.Some(2)));"#
+    )))
+    .unwrap();
+    assert_eq!(out, ["TRUE", "FALSE", "TRUE", "TRUE", "FALSE", "TRUE", "FALSE"]);
+}
+
+#[test]
+fn bound_parameter_name_does_not_have_to_match_the_declaration() {
+    let out = run(prog(&format!(
+        r#"{OPTION}
+Option[X KNOWS EQUALITY] KNOWS EQUALITY WITH IMPL equality(a, b) BY INSTINCT; END
+INVOKE PRINT(Option.Some(1) == Option.Some(1));"#
+    )))
+    .unwrap();
+    assert_eq!(out, ["TRUE"]);
+}
+
+#[test]
+fn generic_enum_gets_notequality_from_the_stacked_skill() {
+    let out = run(prog(&format!(
+        r#"{OPTION}
+{BOUND_EQ}
+Option[T KNOWS EQUALITY] KNOWS NOTEQUALITY WITH END
+INVOKE PRINT(Option.Some(1) != Option.Some(2));
+INVOKE PRINT(Option.Some(1) != Option.Some(1));"#
+    )))
+    .unwrap();
+    assert_eq!(out, ["TRUE", "FALSE"]);
+}
+
+#[test]
+fn unbounded_parameter_is_rejected() {
+    for header in [
+        "Option[T] KNOWS EQUALITY WITH IMPL equality(a, b) BY INSTINCT; END",
+        "Option KNOWS EQUALITY WITH IMPL equality(a, b) BY INSTINCT; END",
+        "Option[T KNOWS ADDITION] KNOWS EQUALITY WITH IMPL equality(a, b) BY INSTINCT; END",
+    ] {
+        let err = run(prog(&format!("{OPTION}\n{header}"))).unwrap_err();
+        assert!(err.contains("InstinctPayloadMissingSkill"), "{header}: {err}");
+    }
+}
+
+#[test]
+fn every_parameter_that_is_used_needs_a_bound() {
+    let decl = "ENUMS Result[T; F] Done(T); Failed(F); END";
+    let err = run(prog(&format!(
+        "{decl}\nResult[T KNOWS EQUALITY; F] KNOWS EQUALITY WITH IMPL equality(a, b) BY INSTINCT; END"
+    )))
+    .unwrap_err();
+    assert!(err.contains("InstinctPayloadMissingSkill"), "{err}");
+
+    let out = run(prog(&format!(
+        r#"{decl}
+Result[T KNOWS EQUALITY; F KNOWS EQUALITY] KNOWS EQUALITY WITH IMPL equality(a, b) BY INSTINCT; END
+INVOKE PRINT(Result.Done(1) == Result.Done(1));
+INVOKE PRINT(Result.Failed("x") == Result.Failed("y"));
+INVOKE PRINT(Result.Done(1) == Result.Failed("x"));"#
+    )))
+    .unwrap();
+    assert_eq!(out, ["TRUE", "FALSE", "FALSE"]);
+}
+
+#[test]
+fn payload_without_equality_fails_when_compared() {
+    let err = run(prog(&format!(
+        r#"{OPTION}
+{BOUND_EQ}
+ENUMS Days Monday; END
+INVOKE PRINT(Option.Some(Days.Monday) == Option.Some(Days.Monday));"#
+    )))
+    .unwrap_err();
+    assert!(err.contains("TraitErrMissingDeclaration"), "{err}");
+}

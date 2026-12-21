@@ -520,7 +520,8 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
                 }
             };
             let skill = til.skill_identifier.node;
-            let ty = til.type_identifier.node.clone();
+            let declared = til.type_identifier.node.clone();
+            let ty = bare_type(&declared);
             for prerequisite in &decl.prerequisites {
                 if !type_knows_skill(&gst, &ty, prerequisite.node) {
                     return IR::Err(IE::MissingPrerequisite {
@@ -547,7 +548,7 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
                 let imp = if f.is_native() {
                     match lookup_native_method(&g, key.clone()) {
                         Some(imp) => {
-                            if let Err(e) = check_instinct_payloads(&g, &til.type_identifier, skill, method) {
+                            if let Err(e) = check_instinct_payloads(&g, &declared, skill, method) {
                                 return IR::Err(e);
                             }
                             imp
@@ -610,28 +611,58 @@ fn type_knows_skill<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>, skill: &'a s
 /// `ENUMFOO KNOWS SKILL WITH IMPL method(..) BY INSTINCT; END` works on the
 /// payloads of every variant, so every payload type has to know the same
 /// method. Checked when the skill is declared, not when it is first used.
+fn bare_type<'a>(ty: &Type<'a>) -> Type<'a> {
+    match ty {
+        Type::Mono(MonoType::TypeVarGen { ident, .. }) => {
+            Type::Mono(MonoType::TypeVar(ident.clone()))
+        }
+        other => other.clone(),
+    }
+}
+
 fn check_instinct_payloads<'a>(
     gst: &GlobalSymbolTable<'a>,
-    ty: &Spanned<Type<'a>>,
+    declared: &Type<'a>,
     skill: &'a str,
     method: &'a str,
 ) -> Result<(), IE<'a>> {
-    let Type::Mono(MonoType::TypeVar(ident)) = &ty.node else {
-        return Ok(());
+    let (ident, bounds) = match declared {
+        Type::Mono(MonoType::TypeVar(ident)) => (ident, [].as_slice()),
+        Type::Mono(MonoType::TypeVarGen { ident, generics }) => (ident, generics.as_slice()),
+        _ => return Ok(()),
     };
     let Some(decl) = gst.lookup_enum_decl(ident.node) else {
         return Ok(());
     };
+    let bare = bare_type(declared);
     for (_, payloads) in &decl.enumerations {
         for payload in payloads {
-            // A recursive payload is covered by the declaration being made
-            if payload.node == ty.node || payload.node == Type::Mono(MonoType::SelfType) {
+            if payload.node == bare || payload.node == Type::Mono(MonoType::SelfType) {
                 continue;
             }
-            if gst
-                .lookup_method_impl((skill, method, payload.node.clone()))
-                .is_none()
-            {
+            if let Type::Mono(MonoType::TypeVarGen { ident: inner, .. }) = &payload.node {
+                if inner.node == ident.node {
+                    continue;
+                }
+            }
+            let covered = match &payload.node {
+                Type::Mono(MonoType::TypeVar(parameter)) => decl
+                    .generics
+                    .iter()
+                    .position(|(name, _)| name.node == parameter.node)
+                    .map(|position| {
+                        bounds
+                            .get(position)
+                            .and_then(|(_, bound)| bound.as_ref())
+                            .is_some_and(|bound| bound.node == skill)
+                    }),
+                _ => None,
+            }
+            .unwrap_or_else(|| {
+                gst.lookup_method_impl((skill, method, payload.node.clone()))
+                    .is_some()
+            });
+            if !covered {
                 return Err(IE::InstinctPayloadMissingSkill {
                     r#enum: ident.clone(),
                     payload: payload.clone(),
