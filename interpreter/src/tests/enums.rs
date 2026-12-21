@@ -232,3 +232,79 @@ INVOKE PRINT(Option.Some(Days.Monday) == Option.Some(Days.Monday));"#
     .unwrap_err();
     assert!(err.contains("TraitErrMissingDeclaration"), "{err}");
 }
+
+const SHOW: &str = "KNOWS PRINTABLE WITH IMPL show(x) BY INSTINCT; END";
+
+#[test]
+fn enum_without_payloads_is_printed_by_variant() {
+    let out = run(prog(&format!(
+        r#"ENUMS Days Monday; Tuesday; END
+Days {SHOW}
+INVOKE PRINT(Days.Monday);
+INVOKE PRINT(show(Days.Tuesday));"#
+    )))
+    .unwrap();
+    assert_eq!(out, ["Days.Monday", "Days.Tuesday"]);
+}
+
+#[test]
+fn payloads_are_shown_with_their_own_show() {
+    let out = run(prog(&format!(
+        r#"ENUMS Opt Some(INT); Pair(STR, INT); Nothing; END
+Opt {SHOW}
+INVOKE PRINT(Opt.Some(1));
+INVOKE PRINT(Opt.Pair("a", 2));
+INVOKE PRINT(Opt.Nothing);"#
+    )))
+    .unwrap();
+    assert_eq!(out, ["Opt.Some(1)", "Opt.Pair(a, 2)", "Opt.Nothing"]);
+}
+
+#[test]
+fn custom_show_of_a_payload_is_respected() {
+    let out = run(prog(&format!(
+        r#"ENUMS A X; END
+A KNOWS PRINTABLE WITH
+  IMPL show(x) RETURN "an A";
+END
+ENUMS B Wrap(A); END
+B {SHOW}
+INVOKE PRINT(B.Wrap(A.X));"#
+    )))
+    .unwrap();
+    assert_eq!(out, ["B.Wrap(an A)"]);
+}
+
+#[test]
+fn generic_enum_is_printable_with_a_bound() {
+    let out = run(prog(&format!(
+        r#"{OPTION}
+Option[T KNOWS PRINTABLE] KNOWS PRINTABLE WITH IMPL show(x) BY INSTINCT; END
+INVOKE PRINT(Option.Some(5));
+INVOKE PRINT(Option.Some(Option.Some(5)));
+INVOKE PRINT(Option.Nothing);"#
+    )))
+    .unwrap();
+    assert_eq!(
+        out,
+        ["Option.Some(5)", "Option.Some(Option.Some(5))", "Option.Nothing"]
+    );
+}
+
+#[test]
+fn printable_needs_printable_payloads() {
+    let err = run(prog(&format!("{OPTION}\nOption {SHOW}"))).unwrap_err();
+    assert!(err.contains("InstinctPayloadMissingSkill"), "{err}");
+
+    let err = run(prog(&format!(
+        "ENUMS A X; END\nENUMS B Wrap(A); END\nB {SHOW}"
+    )))
+    .unwrap_err();
+    assert!(err.contains("InstinctPayloadMissingSkill"), "{err}");
+}
+
+#[test]
+fn printing_is_opt_in() {
+    let res = run(prog("ENUMS Days Monday; END\nINVOKE PRINT(Days.Monday);"));
+    assert!(res.is_err());
+}

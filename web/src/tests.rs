@@ -29,3 +29,33 @@ fn eval_puts_prints_in_stdout() {
     let p = run_program("BEGIN MODULE M\nINVOKE PRINT(5);\nMODULE M END");
     assert_eq!(p.stdout(), res.stdout());
 }
+
+#[test]
+fn input_reads_pushed_lines_and_writes_the_prompt() {
+    let mut r = Repl::new();
+    r.push_input("hello\nworld");
+    let first = r.eval("INPUT(\"> \")");
+    assert!(first.ok(), "{}", first.message());
+    assert_eq!(first.output(), "Hopefully.Gotcha(\"hello\")");
+    assert_eq!(first.stdout(), "> ");
+    assert_eq!(r.eval("INPUT(\"\")").output(), "Hopefully.Gotcha(\"world\")");
+    assert_eq!(r.eval("INPUT(\"\")").output(), "Hopefully.Alas");
+}
+
+#[test]
+fn reset_discards_queued_input() {
+    let mut r = Repl::new();
+    r.push_input("left over");
+    r.reset();
+    assert_eq!(r.eval("INPUT(\"\")").output(), "Hopefully.Alas");
+}
+
+#[test]
+fn run_program_with_input_feeds_stdin() {
+    let src = "BEGIN MODULE M\nWHEN INPUT(\"\") THEN\n  Hopefully.Gotcha(l) FOLLOWS INVOKE PRINT(l); END\n  Hopefully.Alas FOLLOWS INVOKE PRINT(\"none\"); END\nEND\nMODULE M END";
+    let with = run_program_with_input(src, "typed");
+    assert!(with.ok(), "{}", with.message());
+    assert_eq!(with.stdout(), "typed\n");
+    let without = run_program(src);
+    assert_eq!(without.stdout(), "none\n");
+}

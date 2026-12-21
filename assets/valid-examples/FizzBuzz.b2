@@ -16,11 +16,23 @@ INVOKE PRINT("Welcome to FIZZBUZZ");
 INVOKE PRINT("=" * 10);
 WHILE (TRUE) DO
   INVOKE PRINT("Input a number, or Q to quit");
-  LET query: STR = INPUT("> ");
-  IF (query == "Q") THEN
-    BREAK;
-  FI
-  LET fb = fizzbuzz(query);
-  INVOKE PRINT(fb);
+  WHEN INPUT("> ") THEN
+    Hopefully.Gotcha("Q") FOLLOWS
+      BREAK;
+    END
+    Hopefully.Gotcha(query) FOLLOWS
+      WHEN PARSE_INT(query) THEN
+        Hopefully.Gotcha(n) FOLLOWS
+          INVOKE PRINT(fizzbuzz(n));
+        END
+        Hopefully.Alas FOLLOWS
+          INVOKE PRINT("That is not a number");
+        END
+      END
+    END
+    Hopefully.Alas FOLLOWS
+      BREAK;
+    END
+  END
 END
 MODULE FizzBuzz END

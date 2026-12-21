@@ -4,7 +4,10 @@ use crate::interpreter::{
     gstate::{IE, IR},
     interpret,
 };
-use common::consts::skills::{EQ_METHOD_SKILL_KW, EQ_SKILL_KW};
+use common::ToB2;
+use common::consts::skills::{
+    EQ_METHOD_SKILL_KW, EQ_SKILL_KW, PRINT_METHOD_SKILL_KW, PRINT_SKILL_KW,
+};
 use common::spanned::Spanned;
 use parser::{common::primitive::Primitive, pexpr::PExpr, pmod::PModule, utils::Input};
 
@@ -16,6 +19,8 @@ pub type NativeFnImpl = for<'a> fn(
 pub fn lookup_native(name: &str) -> Option<NativeFnImpl> {
     match name {
         "WRITE" => Some(write_fn),
+        "INPUT" => Some(input_fn),
+        "PARSE_INT" => Some(parse_int_fn),
         _ => None,
     }
 }
@@ -78,6 +83,96 @@ pub fn enum_equality<'a>(
         l.span.clone(),
         PExpr::Literal(Primitive::Bool(equal)),
     ))
+}
+
+pub fn enum_show<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    args: Vec<Spanned<PExpr<'a>>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    let [value] = args.as_slice() else {
+        return Err(IE::FnErrArgumentParity {
+            expected: 1,
+            got: args.len(),
+        });
+    };
+    let PExpr::Enum {
+        ident,
+        instance,
+        values,
+    } = &value.node
+    else {
+        return Err(IE::FnErrArgumentParity {
+            expected: 1,
+            got: args.len(),
+        });
+    };
+    let mut shown = Vec::with_capacity(values.len());
+    for payload in values {
+        let payload = eval_expr(gst, payload.clone())?;
+        match call_method(gst, PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, vec![payload])?.node {
+            PExpr::Literal(Primitive::Str(s)) => shown.push(s),
+            other => shown.push(other.to_b2()),
+        }
+    }
+    let text = if shown.is_empty() {
+        format!("{}.{}", ident.node, instance.node)
+    } else {
+        format!("{}.{}({})", ident.node, instance.node, shown.join(", "))
+    };
+    Ok(Spanned::new(
+        value.span.clone(),
+        PExpr::Literal(Primitive::Str(text)),
+    ))
+}
+
+fn hopefully<'a>(variant: &'static str, values: Vec<Spanned<PExpr<'a>>>) -> Spanned<PExpr<'a>> {
+    Spanned::empty(PExpr::Enum {
+        ident: Spanned::empty("Hopefully"),
+        instance: Spanned::empty(variant),
+        values,
+    })
+}
+
+fn single_str<'p, 'a>(args: &'p [Spanned<PExpr<'a>>]) -> Result<&'p str, IE<'a>> {
+    match args {
+        [
+            Spanned {
+                node: PExpr::Literal(Primitive::Str(s)),
+                ..
+            },
+        ] => Ok(s),
+        _ => Err(IE::FnErrArgumentParity {
+            expected: 1,
+            got: args.len(),
+        }),
+    }
+}
+
+fn input_fn<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    args: Vec<Spanned<PExpr<'a>>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    let prompt = single_str(&args)?;
+    Ok(match gst.read_line(prompt) {
+        Some(line) => hopefully(
+            "Gotcha",
+            vec![Spanned::empty(PExpr::Literal(Primitive::Str(line)))],
+        ),
+        None => hopefully("Alas", vec![]),
+    })
+}
+
+fn parse_int_fn<'a>(
+    _gst: &GlobalSymbolTable<'a>,
+    args: Vec<Spanned<PExpr<'a>>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    Ok(match single_str(&args)?.parse::<i32>() {
+        Ok(n) => hopefully(
+            "Gotcha",
+            vec![Spanned::empty(PExpr::Literal(Primitive::Int(n)))],
+        ),
+        Err(_) => hopefully("Alas", vec![]),
+    })
 }
 
 const PRELUDE: &str = include_str!("prelude.b2");

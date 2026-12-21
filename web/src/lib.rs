@@ -1,21 +1,29 @@
 use common::ToB2;
 use interpreter::interpreter::{
     EvalError, eval_line,
-    gst::{GlobalSymbolTable, Printer}, native::load_prelude,
+    gst::{GlobalSymbolTable, Printer, Reader}, native::load_prelude,
     gstate::IR,
     interpret,
 };
 use parser::{pexpr::PExpr, pmod::PModule, utils::{Input, convert_error}};
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, collections::VecDeque, rc::Rc};
 use wasm_bindgen::prelude::wasm_bindgen;
 
-fn new_gst(out: &Rc<RefCell<String>>) -> GlobalSymbolTable<'static> {
-    let out = out.clone();
-    load_prelude(GlobalSymbolTable::new()).with_printer(Printer::new(move |s| {
-        let mut buf = out.borrow_mut();
-        buf.push_str(s);
-        buf.push('\n');
-    }))
+type Stdin = Rc<RefCell<VecDeque<String>>>;
+
+fn new_gst(out: &Rc<RefCell<String>>, inp: &Stdin) -> GlobalSymbolTable<'static> {
+    let (print_out, prompt_out) = (out.clone(), out.clone());
+    let inp = inp.clone();
+    load_prelude(GlobalSymbolTable::new())
+        .with_printer(Printer::new(move |s| {
+            let mut buf = print_out.borrow_mut();
+            buf.push_str(s);
+            buf.push('\n');
+        }))
+        .with_reader(Reader::new(move |prompt| {
+            prompt_out.borrow_mut().push_str(prompt);
+            inp.borrow_mut().pop_front()
+        }))
 }
 
 #[cfg(test)]
@@ -25,6 +33,7 @@ mod tests;
 pub struct Repl {
     gst: GlobalSymbolTable<'static>,
     out: Rc<RefCell<String>>,
+    inp: Stdin,
 }
 
 #[wasm_bindgen]
@@ -70,10 +79,16 @@ impl Repl {
     pub fn new() -> Self {
         console_error_panic_hook::set_once();
         let out = Rc::new(RefCell::new(String::new()));
+        let inp: Stdin = Rc::new(RefCell::new(VecDeque::new()));
         Self {
-            gst: new_gst(&out),
+            gst: new_gst(&out, &inp),
             out,
+            inp,
         }
+    }
+
+    pub fn push_input(&mut self, text: &str) {
+        self.inp.borrow_mut().extend(text.lines().map(str::to_owned));
     }
 
     pub fn eval(&mut self, line: &str) -> EvalResult {
@@ -119,15 +134,22 @@ impl Repl {
 
     pub fn reset(&mut self) {
         self.out.borrow_mut().clear();
-        self.gst = new_gst(&self.out);
+        self.inp.borrow_mut().clear();
+        self.gst = new_gst(&self.out, &self.inp);
     }
 }
 
 #[wasm_bindgen]
 pub fn run_program(src: &str) -> EvalResult {
+    run_program_with_input(src, "")
+}
+
+#[wasm_bindgen]
+pub fn run_program_with_input(src: &str, stdin: &str) -> EvalResult {
     console_error_panic_hook::set_once();
     let out = Rc::new(RefCell::new(String::new()));
-    let mut gst = new_gst(&out);
+    let inp: Stdin = Rc::new(RefCell::new(stdin.lines().map(str::to_owned).collect()));
+    let mut gst = new_gst(&out, &inp);
     let input = Input::new(src);
     match PModule::parse_program(input) {
         Ok((_, module)) => {

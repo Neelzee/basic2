@@ -66,7 +66,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
             ident: identifier,
             reassignment: None,
             new_value,
-        } => match assign(
+        } => match reassign(
             gst,
             identifier.node,
             VariableDeclarationAssignment {
@@ -90,7 +90,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
                     B2Op::binary(PExpr::Variable(identifier.node), op.node, new_value.node),
                 ),
             ) {
-                Ok(new_value) => match assign(
+                Ok(new_value) => match reassign(
                     gst,
                     identifier.node,
                     VariableDeclarationAssignment {
@@ -286,7 +286,7 @@ fn interpret_for<'a>(
             Err(e) => return IR::Err(e),
         }
         match loop_body(gst, &body) {
-            Ok((g, LoopStep::Next)) => match assign(g, ident, incrementer.clone()) {
+            Ok((g, LoopStep::Next)) => match reassign(g, ident, incrementer.clone()) {
                 Ok(g) => gst = g,
                 Err(e) => return IR::Err(e),
             },
@@ -1039,6 +1039,15 @@ pub fn assign<'a>(
 ) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
     dcl.value = eval_expr(&gst, dcl.value)?;
     Ok(gst.insert_var_ass(ident, dcl))
+}
+
+pub fn reassign<'a>(
+    gst: GlobalSymbolTable<'a>,
+    ident: &'a str,
+    mut dcl: VariableDeclarationAssignment<'a>,
+) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
+    dcl.value = eval_expr(&gst, dcl.value)?;
+    Ok(gst.reassign_var(ident, dcl))
 }
 
 #[derive(Debug)]

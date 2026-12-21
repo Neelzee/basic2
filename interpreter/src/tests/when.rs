@@ -1,18 +1,25 @@
 use crate::interpreter::{
-    gst::{GlobalSymbolTable, Printer},
+    gst::{GlobalSymbolTable, Printer, Reader},
     gstate::IR,
     interpret,
     native::load_prelude,
 };
 use parser::{pmod::PModule, utils::Input};
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, collections::VecDeque, rc::Rc};
 
 /// Runs a whole module and returns what it printed, or the error message
 pub(super) fn run(src: &'static str) -> Result<Vec<String>, String> {
+    run_with_input(src, &[])
+}
+
+pub(super) fn run_with_input(src: &'static str, input: &[&str]) -> Result<Vec<String>, String> {
     let out = Rc::new(RefCell::new(Vec::new()));
     let sink = out.clone();
+    let queue: VecDeque<String> = input.iter().map(|s| s.to_string()).collect();
+    let queue = Rc::new(RefCell::new(queue));
     let mut gst = load_prelude(GlobalSymbolTable::new())
-        .with_printer(Printer::new(move |s| sink.borrow_mut().push(s.to_string())));
+        .with_printer(Printer::new(move |s| sink.borrow_mut().push(s.to_string())))
+        .with_reader(Reader::new(move |_| queue.borrow_mut().pop_front()));
     let module = match PModule::parse_program(Input::new(src)) {
         Ok((_, m)) => m,
         Err(e) => return Err(format!("parse: {e:?}")),

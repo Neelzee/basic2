@@ -53,4 +53,17 @@ impl<'a, T> SymbolTable<'a, T> {
         self.symbols.entry(scope).or_default().insert(ident, value);
         self
     }
+
+    pub fn replace(mut self, (scope, ident): Key<'a>, value: T) -> Self {
+        let owner = (0..=scope)
+            .rev()
+            .find(|s| {
+                self.symbols
+                    .get(s)
+                    .is_some_and(|table| table.contains_key(ident))
+            })
+            .unwrap_or(scope);
+        self.symbols.entry(owner).or_default().insert(ident, value);
+        self
+    }
 }

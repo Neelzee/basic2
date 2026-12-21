@@ -5,3 +5,5 @@ mod enums;
 mod skills;
 mod dispatch;
 mod values;
+mod input;
+mod scopes;

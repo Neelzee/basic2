@@ -23,7 +23,7 @@ use parser::{
     },
 };
 
-use crate::interpreter::{gstate::IE, native::{NativeFnImpl, enum_equality}};
+use crate::interpreter::{gstate::IE, native::{NativeFnImpl, enum_equality, enum_show}};
 
 use super::native::load_prelude;
 
@@ -46,6 +46,38 @@ impl Printer {
 
     pub fn print(&self, s: &str) {
         (self.0)(s)
+    }
+}
+
+#[derive(Clone)]
+pub struct Reader(Rc<dyn Fn(&str) -> Option<String>>);
+
+impl Reader {
+    pub fn new(f: impl Fn(&str) -> Option<String> + 'static) -> Self {
+        Self(Rc::new(f))
+    }
+
+    pub fn stdin() -> Self {
+        Self(Rc::new(|prompt| {
+            use std::io::Write;
+            print!("{prompt}");
+            let _ = std::io::stdout().flush();
+            let mut line = String::new();
+            match std::io::stdin().read_line(&mut line) {
+                Ok(0) | Err(_) => None,
+                Ok(_) => Some(line.trim_end_matches(['\n', '\r']).to_string()),
+            }
+        }))
+    }
+
+    pub fn read_line(&self, prompt: &str) -> Option<String> {
+        (self.0)(prompt)
+    }
+}
+
+impl std::fmt::Debug for Reader {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Reader").finish()
     }
 }
 
@@ -277,6 +309,11 @@ pub fn lookup_native_method<'a>(
             if gst.lookup_enum_decl(id.node).is_some() =>
         {
             Some(MethodImpl::Native(|gst, xs| enum_equality(gst, xs)))
+        }
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::TypeVar(id)))
+            if gst.lookup_enum_decl(id.node).is_some() =>
+        {
+            Some(MethodImpl::Native(|gst, xs| enum_show(gst, xs)))
         }
 
         (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|_, xs| {
@@ -566,6 +603,7 @@ pub struct GlobalSymbolTable<'a> {
     type_decls: SymbolTable<'a, TypeAlias<'a>>,
     enum_decls: SymbolTable<'a, EnumDeclaration<'a>>,
     printer: Printer,
+    reader: Reader,
 }
 
 impl<'a> GlobalSymbolTable<'a> {
@@ -583,11 +621,17 @@ impl<'a> GlobalSymbolTable<'a> {
             enum_decls: SymbolTable::new(),
             skill_methods: SymbolTable::new(),
             printer: Printer::stdout(),
+            reader: Reader::stdin(),
         }
     }
 
     pub fn with_printer(mut self, p: Printer) -> Self {
         self.printer = p;
+        self
+    }
+
+    pub fn with_reader(mut self, r: Reader) -> Self {
+        self.reader = r;
         self
     }
 
@@ -616,11 +660,16 @@ impl<'a> GlobalSymbolTable<'a> {
             enum_decls: self.enum_decls.drop_scope(self.current_scope),
             skill_methods: self.skill_methods.drop_scope(self.current_scope),
             printer: self.printer,
+            reader: self.reader,
         }
     }
 
     pub fn print(&self, s: &str) {
         self.printer.print(s);
+    }
+
+    pub fn read_line(&self, prompt: &str) -> Option<String> {
+        self.reader.read_line(prompt)
     }
 
     pub fn lookup_var(&self, ident: &'a str) -> Option<&VariableDeclarationAssignment<'a>> {
@@ -636,6 +685,15 @@ impl<'a> GlobalSymbolTable<'a> {
                 value: Spanned::default(),
             },
         );
+        self
+    }
+
+    pub fn reassign_var(
+        mut self,
+        ident: &'a str,
+        var: VariableDeclarationAssignment<'a>,
+    ) -> Self {
+        self.vars = self.vars.replace((self.current_scope, ident), var);
         self
     }
 
