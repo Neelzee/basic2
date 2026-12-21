@@ -230,6 +230,10 @@
         {
           "type": "STRING",
           "value": "INSTINCT"
+        },
+        {
+          "type": "STRING",
+          "value": ";"
         }
       ]
     },
@@ -977,6 +981,18 @@
     "fn_decl": {
       "type": "SEQ",
       "members": [
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": "NATIVE"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
         {
           "type": "STRING",
           "value": "DECL"

@@ -445,3 +445,39 @@ MODULE Operators END
     (postfix_expr
       (ident)))
   (ident))
+
+================
+Native function declaration
+================
+
+NATIVE DECL WRITE(STR) : NIL;
+
+---
+
+(source_file
+  (fn_decl
+    function: (ident)
+    parameters: (type)
+    return_type: (type)))
+
+================
+By instinct skill implementation
+================
+
+INT KNOWS ADDITION WITH
+  IMPL addition(lhs, rhs) BY INSTINCT;
+END
+
+---
+
+(source_file
+  (skill_impl_stmt
+    (type)
+    skill: (ident)
+    (fn_impl
+      function: (ident)
+      parameters: (param
+        name: (ident))
+      parameters: (param
+        name: (ident))
+      (by_instinct))))
