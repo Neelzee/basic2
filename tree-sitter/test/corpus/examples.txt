@@ -481,3 +481,49 @@ END
       parameters: (param
         name: (ident))
       (by_instinct))))
+
+================
+Skill implemented for a list type
+================
+
+SKILL LENGTH WHERE
+  DECL LENGTH(IT) : INT;
+END
+
+STR KNOWS LENGTH WITH
+  IMPL LENGTH(x) BY INSTINCT;
+END
+
+[T] KNOWS LENGTH WITH
+  IMPL LENGTH(x) BY INSTINCT;
+END
+
+---
+
+(source_file
+  (skill_stmt
+    name: (ident)
+    (fn_decl
+      function: (ident)
+      parameters: (type)
+      return_type: (type)))
+  (skill_impl_stmt
+    (type)
+    skill: (ident)
+    (fn_impl
+      function: (ident)
+      parameters: (param
+        name: (ident))
+      (by_instinct)))
+  (skill_impl_stmt
+    (type
+      (list_type
+        (type
+          (enum_type
+            enum: (ident)))))
+    skill: (ident)
+    (fn_impl
+      function: (ident)
+      parameters: (param
+        name: (ident))
+      (by_instinct))))
