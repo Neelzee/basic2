@@ -60,6 +60,7 @@
             rustc:
             pkgs.mkShell {
               TREE_SITTER_DIR = tsConfigDir;
+              LD_LIBRARY_PATH = lib.makeLibraryPath [ pkgs.ncurses ];
               shellHook = ''
                 export RUST_SRC_PATH=${pkgs.rustPlatform.rustLibSrc}
               '';

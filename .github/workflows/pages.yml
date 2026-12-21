@@ -32,6 +32,20 @@ jobs:
       - name: Build wasm
         run: wasm-pack build web --target web --release
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install tree-sitter CLI
+        run: npm install -g tree-sitter-cli@0.26.13
+
+      - name: Build tree-sitter wasm
+        working-directory: tree-sitter
+        run: tree-sitter build --wasm -o ../web/pkg/tree-sitter-basic2.wasm
+
+      - name: Publish highlight queries
+        run: cp tree-sitter/queries/highlights.scm web/pkg/highlights.scm
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/pkg
