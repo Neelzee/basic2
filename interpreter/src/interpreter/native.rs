@@ -127,6 +127,49 @@ pub fn enum_show<'a>(
     ))
 }
 
+fn show_value<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    value: Spanned<PExpr<'a>>,
+) -> Result<String, IE<'a>> {
+    let value = eval_expr(gst, value)?;
+    Ok(match call_method(gst, PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, vec![value])?.node {
+        PExpr::Literal(Primitive::Str(s)) => s,
+        other => other.to_b2(),
+    })
+}
+
+pub fn list_show<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    args: Vec<Spanned<PExpr<'a>>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    let [Spanned { node: PExpr::List(items), span }] = args.as_slice() else {
+        return Err(IE::FnErrArgumentParity { expected: 1, got: args.len() });
+    };
+    let shown = items
+        .iter()
+        .map(|item| show_value(gst, item.clone()))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Spanned::new(
+        span.clone(),
+        PExpr::Literal(Primitive::Str(format!("[{}]", shown.join(", ")))),
+    ))
+}
+
+pub fn tuple_show<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    args: Vec<Spanned<PExpr<'a>>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    let [Spanned { node: PExpr::Tuple(fst, snd), span }] = args.as_slice() else {
+        return Err(IE::FnErrArgumentParity { expected: 1, got: args.len() });
+    };
+    let fst = show_value(gst, (**fst).clone())?;
+    let snd = show_value(gst, (**snd).clone())?;
+    Ok(Spanned::new(
+        span.clone(),
+        PExpr::Literal(Primitive::Str(format!("({fst}, {snd})"))),
+    ))
+}
+
 fn hopefully<'a>(variant: &'static str, values: Vec<Spanned<PExpr<'a>>>) -> Spanned<PExpr<'a>> {
     Spanned::empty(PExpr::Enum {
         ident: Spanned::empty("Hopefully"),

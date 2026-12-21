@@ -17,7 +17,7 @@ use parser::{
     },
 };
 
-use crate::interpreter::{gstate::IE, native::{NativeFnImpl, enum_equality, enum_show}};
+use crate::interpreter::{gstate::IE, native::{NativeFnImpl, enum_equality, enum_show, list_show, tuple_show}};
 
 use super::native::load_prelude;
 
@@ -320,6 +320,13 @@ pub fn lookup_native_method<'a>(
             if gst.lookup_enum_decl(id.node).is_some() =>
         {
             Some(MethodImpl::Native(|gst, xs| enum_show(gst, xs)))
+        }
+
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Poly(PolyType::List(_))) => {
+            Some(MethodImpl::Native(|gst, xs| list_show(gst, xs)))
+        }
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Poly(PolyType::Tuple { .. })) => {
+            Some(MethodImpl::Native(|gst, xs| tuple_show(gst, xs)))
         }
 
         (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|_, xs| {

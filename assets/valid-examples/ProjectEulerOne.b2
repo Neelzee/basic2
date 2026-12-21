@@ -1,0 +1,9 @@
+BEGIN MODULE ProjectEulerOne
+LET sum = 0;
+FOR (LET i = 1; i <= 1000; i = i + 1;) THEN
+  IF i MODULO 3 == 0 OR i MODULO 5 THEN
+    sum += i;
+  FI
+END
+INVOKE PRINT(sum);
+MODULE ProjectEulerOne END

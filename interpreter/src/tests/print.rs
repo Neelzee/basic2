@@ -49,3 +49,31 @@ fn print_user_type() {
     assert_eq!(res, Ok(()));
     assert_eq!(out, vec!["a person"]);
 }
+
+#[test]
+fn print_list() {
+    let (out, res) = run(&["INVOKE PRINT([1, 2, 3]);", "INVOKE PRINT([]);"]);
+    assert_eq!(res, Ok(()));
+    assert_eq!(out, ["[1, 2, 3]", "[]"]);
+}
+
+#[test]
+fn print_tuple_and_nested() {
+    let (out, res) = run(&[
+        r#"INVOKE PRINT((1, "a"));"#,
+        "INVOKE PRINT([(1, 2), (3, 4)]);",
+    ]);
+    assert_eq!(res, Ok(()));
+    assert_eq!(out, ["(1, a)", "[(1, 2), (3, 4)]"]);
+}
+
+#[test]
+fn field_access_is_an_operand() {
+    let (out, res) = run(&[
+        "STRUCTURE P WHERE DECL x : INT; END",
+        "LET a = STRUCTURE P WITH IMPL x = 2; END;",
+        "INVOKE PRINT(a::x + a::x * 3);",
+    ]);
+    assert_eq!(res, Ok(()));
+    assert_eq!(out, ["8"]);
+}

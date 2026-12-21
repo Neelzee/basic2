@@ -1,0 +1,34 @@
+BEGIN MODULE Point
+STRUCTURE Point WHERE
+  DECL x : FLOAT;
+  DECL y : FLOAT;
+END
+
+LET a = STRUCTURE Point WITH
+  IMPL x = 1.0;
+  IMPL y = 1.0;
+END;
+
+LET b = STRUCTURE Point WITH
+  IMPL x = 2.0;
+  IMPL y = 2.0;
+END;
+
+Point KNOWS ADDITION WITH
+  IMPL addition(lhs, rhs) DOES
+    RETURN STRUCTURE Point WITH
+      IMPL x = rhs::x + lhs::x;
+      IMPL y = rhs::y + lhs::y;
+    END;
+  END
+END
+
+Point KNOWS PRINTABLE WITH
+  IMPL show(p) DOES
+    RETURN "(" + show(p::x) + ", " + show(p::y) + ")";
+  END
+END
+
+INVOKE PRINT(a + b);
+
+MODULE Point END

@@ -81,7 +81,6 @@ pub enum PExpr<'a> {
 impl<'a> PExpr<'a> {
     pub fn parse_expr(input: Input<'a>) -> B2PResult<'a, Self> {
         alt((
-            Self::parse_struct_field_accessing,
             Self::parse_precedence,
             Self::parse_enum,
             Self::parse_literal,

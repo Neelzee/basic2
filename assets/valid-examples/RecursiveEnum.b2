@@ -3,4 +3,21 @@ ENUMS Exprs
   Int(INT);
   Add(IT, IT);
 END
+
+
+DECL eval(Exprs) : INT;
+IMPL eval(x) DOES
+  WHEN x THEN
+    Exprs.Int(i) FOLLOWS
+      RETURN i;
+    END
+    Exprs.Add(l, r) FOLLOWS
+      RETURN eval(l) + eval(r);
+    END
+  END
+END
+
+LET X = Exprs.Add(Exprs.Add(2, 2), Exprs.Add(Exprs.Add(Exprs.Int(1), Exprs.Add(Exprs.Int(1), Exprs.Int(1))), Exprs.Int(1)));
+INVOKE PRINT(eval(X));
+
 MODULE RecursiveEnum END

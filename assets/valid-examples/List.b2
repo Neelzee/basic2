@@ -1,0 +1,79 @@
+BEGIN MODULE List
+
+LET ls = [1, 2, 3, 4, 5];
+
+DECL sum([INT]) : INT;
+IMPL sum(xs) DOES
+  WHEN xs THEN
+    [] FOLLOWS
+      RETURN 0;
+    END
+    [x, ...rest] FOLLOWS
+      RETURN x + sum(rest);
+    END
+  END
+END
+INVOKE PRINT(sum(ls));
+
+DECL reverse[T]([T]) : [T];
+IMPL reverse(xs) DOES
+  WHEN xs THEN
+    [] FOLLOWS
+      RETURN [];
+    END
+    [x, ...rest] FOLLOWS
+      RETURN APPEND(reverse(rest), x);
+    END
+  END
+END
+INVOKE PRINT(reverse(ls));
+
+DECL zip[F; S]([F], [S]) : [(F, S)];
+IMPL zip(xs, ys) DOES
+  WHEN xs THEN
+    [x, ...xt] FOLLOWS
+      WHEN ys THEN
+        [y, ...yt] FOLLOWS
+          RETURN APPEND(zip(xt, yt), (x, y));
+        END
+        _ FOLLOWS
+          RETURN [];
+        END
+      END
+    END
+    _ FOLLOWS
+      RETURN [];
+    END
+  END
+END
+INVOKE PRINT(zip(ls, [1, 2, 3]));
+
+DECL max_helper[T KNOWS GREATER](T, [T]) : T;
+IMPL max_helper(best, ys) DOES
+  WHEN ys THEN
+    [] FOLLOWS
+      RETURN best;
+    END
+    [y, ...rest] AND y > best FOLLOWS
+      RETURN max_helper(y, rest);
+    END
+    [y, ...rest] FOLLOWS
+      RETURN max_helper(best, rest);
+    END
+  END
+END
+
+DECL max[T KNOWS GREATER]([T]) : Hopefully[T];
+IMPL max(xs) DOES
+  WHEN xs THEN
+    [] FOLLOWS
+      RETURN Hopefully.Alas;
+    END
+    [x, ...rest] FOLLOWS
+      RETURN Hopefully.Gotcha(max_helper(x, rest));
+    END
+  END
+END
+INVOKE PRINT(max(ls));
+
+MODULE List END

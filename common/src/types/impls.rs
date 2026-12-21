@@ -57,6 +57,10 @@ impl<'a> Type<'a> {
     pub fn dispatch_key(self) -> Self {
         match self {
             Self::Poly(PolyType::List(_)) => Self::list(Spanned::empty(Self::sentinel())),
+            Self::Poly(PolyType::Tuple { .. }) => Self::Poly(PolyType::Tuple {
+                fst: Box::new(Spanned::empty(Self::sentinel())),
+                snd: Box::new(Spanned::empty(Self::sentinel())),
+            }),
             other => other,
         }
     }
