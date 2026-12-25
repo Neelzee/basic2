@@ -1,11 +1,16 @@
 use common::ToB2;
 use interpreter::interpreter::{
     EvalError, eval_line,
-    gst::{GlobalSymbolTable, Printer, Reader}, native::load_prelude,
+    gst::{GlobalSymbolTable, Printer, Reader},
     gstate::IR,
     interpret,
+    native::load_prelude,
 };
-use parser::{pexpr::PExpr, pmod::PModule, utils::{Input, convert_error}};
+use parser::{
+    pexpr::PExpr,
+    pmod::PModule,
+    utils::{Input, convert_error},
+};
 use std::{cell::RefCell, collections::VecDeque, rc::Rc};
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -88,26 +93,29 @@ impl Repl {
     }
 
     pub fn push_input(&mut self, text: &str) {
-        self.inp.borrow_mut().extend(text.lines().map(str::to_owned));
+        self.inp
+            .borrow_mut()
+            .extend(text.lines().map(str::to_owned));
     }
 
     pub fn eval(&mut self, line: &str) -> EvalResult {
         // Nothing to see here
         let line: &'static str = Box::leak(line.to_owned().into_boxed_str());
         let gst = self.gst.clone();
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| eval_line(gst, line)))
-            .unwrap_or_else(|p| {
-                let msg = p
-                    .downcast_ref::<&str>()
-                    .map(|s| s.to_string())
-                    .or_else(|| p.downcast_ref::<String>().cloned())
-                    .unwrap_or_default();
-                Err(EvalError {
-                    line: 1,
-                    col: 1,
-                    message: format!("internal error: {msg}"),
-                })
-            });
+        let result =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| eval_line(gst, line)))
+                .unwrap_or_else(|p| {
+                    let msg = p
+                        .downcast_ref::<&str>()
+                        .map(|s| s.to_string())
+                        .or_else(|| p.downcast_ref::<String>().cloned())
+                        .unwrap_or_default();
+                    Err(EvalError {
+                        line: 1,
+                        col: 1,
+                        message: format!("internal error: {msg}"),
+                    })
+                });
         let stdout = std::mem::take(&mut *self.out.borrow_mut());
         match result {
             Ok((gst, expr)) => {
@@ -179,7 +187,7 @@ pub fn run_program_with_input(src: &str, stdin: &str) -> EvalResult {
                 stdout: out.take(),
                 line: 0,
                 col: 0,
-                message: String::new()
+                message: String::new(),
             }
         }
         Err(err) => EvalResult {
@@ -192,4 +200,3 @@ pub fn run_program_with_input(src: &str, stdin: &str) -> EvalResult {
         },
     }
 }
-

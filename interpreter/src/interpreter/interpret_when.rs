@@ -137,10 +137,13 @@ pub fn match_pattern<'a>(
 
         (WhenMatch::Type { b2_type, .. }, v) => infer_type(gst, v) == b2_type.node,
 
-        (WhenMatch::StructField { fields, .. }, PExpr::Struct {
-            field_implementations,
-            ..
-        }) => fields.iter().all(|f| match field_implementations.get(f) {
+        (
+            WhenMatch::StructField { fields, .. },
+            PExpr::Struct {
+                field_implementations,
+                ..
+            },
+        ) => fields.iter().all(|f| match field_implementations.get(f) {
             Some(v) => {
                 binds.push((f.clone(), v.clone()));
                 true
@@ -172,7 +175,11 @@ fn match_expr<'a>(
             match_expr(gst, &pa.node, a, binds) && match_expr(gst, &pb.node, b, binds)
         }
         (PExpr::List(ps), PExpr::List(xs)) => {
-            ps.len() == xs.len() && ps.iter().zip(xs).all(|(p, x)| match_expr(gst, &p.node, x, binds))
+            ps.len() == xs.len()
+                && ps
+                    .iter()
+                    .zip(xs)
+                    .all(|(p, x)| match_expr(gst, &p.node, x, binds))
         }
         (
             PExpr::Enum {
@@ -189,7 +196,10 @@ fn match_expr<'a>(
             gst.type_name(ident.node) == gst.type_name(v_ident.node)
                 && instance.node == v_instance.node
                 && ps.len() == xs.len()
-                && ps.iter().zip(xs).all(|(p, x)| match_expr(gst, &p.node, x, binds))
+                && ps
+                    .iter()
+                    .zip(xs)
+                    .all(|(p, x)| match_expr(gst, &p.node, x, binds))
         }
         _ => false,
     }

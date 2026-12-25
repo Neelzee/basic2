@@ -47,15 +47,24 @@ fn bounded_generic_parameter_needs_the_skill_at_the_call_site() {
 fn bounded_generic_parameter_accepts_an_enum_that_learned_the_skill() {
     let f = "DECL shown[T KNOWS PRINTABLE](T) : NIL;\nIMPL shown(x) INVOKE PRINT(x);";
     let show = "Days KNOWS PRINTABLE WITH IMPL show(x) BY INSTINCT; END";
-    let out = run(prog(&format!("{DAYS}\n{show}\n{f}\nINVOKE shown(Days.Monday);"))).unwrap();
+    let out = run(prog(&format!(
+        "{DAYS}\n{show}\n{f}\nINVOKE shown(Days.Monday);"
+    )))
+    .unwrap();
     assert_eq!(out, ["Days.Monday"]);
 }
 
 #[test]
 fn applied_enum_argument_checks_its_type_argument() {
     let f = "DECL f(Maybe[INT]) : INT;\nIMPL f(m) RETURN 1;";
-    run(prog(&format!("{MAYBE}\n{f}\nINVOKE f(Maybe.Something(1));"))).unwrap();
-    let err = run(prog(&format!("{MAYBE}\n{f}\nINVOKE f(Maybe.Something(\"x\"));"))).unwrap_err();
+    run(prog(&format!(
+        "{MAYBE}\n{f}\nINVOKE f(Maybe.Something(1));"
+    )))
+    .unwrap();
+    let err = run(prog(&format!(
+        "{MAYBE}\n{f}\nINVOKE f(Maybe.Something(\"x\"));"
+    )))
+    .unwrap_err();
     assert!(err.contains("ArgumentTypeMismatch"), "{err}");
 }
 
@@ -83,7 +92,10 @@ fn enum_argument_must_be_that_enum() {
 
 #[test]
 fn annotated_variable_must_match_its_value() {
-    run(prog("LET a: INT = 1;\nLET b: [INT] = [];\nLET c: [BOOL] = [];")).unwrap();
+    run(prog(
+        "LET a: INT = 1;\nLET b: [INT] = [];\nLET c: [BOOL] = [];",
+    ))
+    .unwrap();
     let err = run(prog("LET a: INT = \"x\";")).unwrap_err();
     assert!(err.contains("VariableTypeMismatch"), "{err}");
 }
@@ -104,7 +116,10 @@ fn annotated_variable_checks_applied_types() {
 #[test]
 fn nested_enum_payload_checks_the_applied_type() {
     let wrap = "ENUMS Wrap Inner(Maybe[INT]); END";
-    run(prog(&format!("{MAYBE}\n{wrap}\nLET a = Wrap.Inner(Maybe.Something(1));"))).unwrap();
+    run(prog(&format!(
+        "{MAYBE}\n{wrap}\nLET a = Wrap.Inner(Maybe.Something(1));"
+    )))
+    .unwrap();
     let err = run(prog(&format!(
         "{MAYBE}\n{wrap}\nLET a = Wrap.Inner(Maybe.Something(\"x\"));"
     )))
@@ -128,7 +143,10 @@ fn recursive_generic_enum_keeps_one_element_type() {
 
 #[test]
 fn empty_list_fits_a_list_payload() {
-    run(prog("ENUMS Boxed Ints([INT]); END\nLET a = Boxed.Ints([]);")).unwrap();
+    run(prog(
+        "ENUMS Boxed Ints([INT]); END\nLET a = Boxed.Ints([]);",
+    ))
+    .unwrap();
 }
 
 #[test]

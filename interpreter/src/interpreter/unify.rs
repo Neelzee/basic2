@@ -66,15 +66,27 @@ fn merge<'a>(gst: &GlobalSymbolTable<'a>, a: &Type<'a>, b: &Type<'a>) -> Option<
             merge_spanned(gst, asd, bsd)?,
         )),
         (
-            Type::Poly(PolyType::FnType { input: ai, output: ao }),
-            Type::Poly(PolyType::FnType { input: bi, output: bo }),
+            Type::Poly(PolyType::FnType {
+                input: ai,
+                output: ao,
+            }),
+            Type::Poly(PolyType::FnType {
+                input: bi,
+                output: bo,
+            }),
         ) => Some(Type::fun(
             merge_spanned(gst, ai, bi)?,
             merge_spanned(gst, ao, bo)?,
         )),
         (
-            Type::Mono(MonoType::TypeVarGen { ident: ai, generics: aa }),
-            Type::Mono(MonoType::TypeVarGen { ident: bi, generics: ba }),
+            Type::Mono(MonoType::TypeVarGen {
+                ident: ai,
+                generics: aa,
+            }),
+            Type::Mono(MonoType::TypeVarGen {
+                ident: bi,
+                generics: ba,
+            }),
         ) if ai.node == bi.node && aa.len() == ba.len() => {
             let generics = aa
                 .iter()
@@ -153,21 +165,15 @@ pub fn unify<'a>(
         (Type::Mono(MonoType::Generic(name)), _) => bind(gst, declared, name, actual, bindings),
         (Type::Mono(MonoType::SelfType), Type::Mono(_)) => Ok(()),
         (
-            Type::Mono(
-                expected @ (MonoType::EnumType(_) | MonoType::TypeVarGen { .. }),
-            ),
+            Type::Mono(expected @ (MonoType::EnumType(_) | MonoType::TypeVarGen { .. })),
             Type::Mono(MonoType::EnumVariant(kind, _)),
         ) if named(expected) == Some(kind.node.identifier()) => Ok(()),
         (
             Type::Mono(expected @ (MonoType::EnumVariant(..) | MonoType::EnumType(_))),
-            Type::Mono(
-                kind @ (MonoType::EnumVariant(..) | MonoType::TypeVarGen { .. }),
-            ),
+            Type::Mono(kind @ (MonoType::EnumVariant(..) | MonoType::TypeVarGen { .. })),
         ) if named(expected).is_some() && named(expected) == named(kind) => Ok(()),
         (
-            Type::Mono(
-                expected @ (MonoType::StructType(_) | MonoType::TypeVarGen { .. }),
-            ),
+            Type::Mono(expected @ (MonoType::StructType(_) | MonoType::TypeVarGen { .. })),
             Type::Mono(actual @ MonoType::StructType(_)),
         ) if named(expected).is_some() && named(expected) == named(actual) => Ok(()),
         (
@@ -179,7 +185,9 @@ pub fn unify<'a>(
                 ident: actual_ident,
                 generics: actual_args,
             }),
-        ) if expected_ident.node == actual_ident.node && expected_args.len() == actual_args.len() => {
+        ) if expected_ident.node == actual_ident.node
+            && expected_args.len() == actual_args.len() =>
+        {
             expected_args
                 .iter()
                 .zip(actual_args)
@@ -199,8 +207,20 @@ pub fn unify<'a>(
                 snd: actual_snd,
             }),
         ) => {
-            unify(gst, declared, &expected_fst.node, &actual_fst.node, bindings)?;
-            unify(gst, declared, &expected_snd.node, &actual_snd.node, bindings)
+            unify(
+                gst,
+                declared,
+                &expected_fst.node,
+                &actual_fst.node,
+                bindings,
+            )?;
+            unify(
+                gst,
+                declared,
+                &expected_snd.node,
+                &actual_snd.node,
+                bindings,
+            )
         }
         (
             Type::Poly(PolyType::FnType {
@@ -212,8 +232,20 @@ pub fn unify<'a>(
                 output: actual_output,
             }),
         ) => {
-            unify(gst, declared, &expected_input.node, &actual_input.node, bindings)?;
-            unify(gst, declared, &expected_output.node, &actual_output.node, bindings)
+            unify(
+                gst,
+                declared,
+                &expected_input.node,
+                &actual_input.node,
+                bindings,
+            )?;
+            unify(
+                gst,
+                declared,
+                &expected_output.node,
+                &actual_output.node,
+                bindings,
+            )
         }
         _ => Err(Mismatch::Types),
     }

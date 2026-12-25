@@ -1,12 +1,7 @@
 use super::when::run;
 use crate::{
     common::utils::infer_type,
-    interpreter::{
-        gst::GlobalSymbolTable,
-        gstate::IR,
-        interpret,
-        native::load_prelude,
-    },
+    interpreter::{gst::GlobalSymbolTable, gstate::IR, interpret, native::load_prelude},
 };
 use common::types::Type;
 use parser::{pexpr::PExpr, pmod::PModule, utils::Input};

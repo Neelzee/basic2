@@ -43,7 +43,8 @@ pub(super) fn run_in(
 }
 
 fn when(subject_decl: &str, branches: &str) -> &'static str {
-    let src = format!("BEGIN MODULE T\n{subject_decl}\nWHEN foo THEN\n{branches}\nEND\nMODULE T END");
+    let src =
+        format!("BEGIN MODULE T\n{subject_decl}\nWHEN foo THEN\n{branches}\nEND\nMODULE T END");
     Box::leak(src.into_boxed_str())
 }
 
@@ -69,7 +70,8 @@ fn guard_falls_through_to_the_next_branch() {
 
 #[test]
 fn too_short_list_is_no_match_not_an_error() {
-    let b = r#"[x, y, ...xs] FOLLOWS INVOKE PRINT("long"); END _ FOLLOWS INVOKE PRINT("other"); END"#;
+    let b =
+        r#"[x, y, ...xs] FOLLOWS INVOKE PRINT("long"); END _ FOLLOWS INVOKE PRINT("other"); END"#;
     assert_eq!(run(when("LET foo = [1];", b)).unwrap(), ["other"]);
 }
 
@@ -77,7 +79,10 @@ fn too_short_list_is_no_match_not_an_error() {
 fn bindings_are_visible_in_the_body() {
     // the remainder is itself a list that can be matched again
     let b = r#"[x, ...xs] FOLLOWS INVOKE PRINT(x); WHEN xs THEN [y, ...ys] FOLLOWS INVOKE PRINT(y); END END END"#;
-    assert_eq!(run(when(r#"LET foo = ["a", "b", "c"];"#, b)).unwrap(), ["a", "b"]);
+    assert_eq!(
+        run(when(r#"LET foo = ["a", "b", "c"];"#, b)).unwrap(),
+        ["a", "b"]
+    );
 }
 
 #[test]
@@ -164,6 +169,8 @@ fn branch_scope_does_not_leak() {
     let b = r#"[x] FOLLOWS INVOKE PRINT("in"); END"#;
     let src = format!("{}\nINVOKE PRINT(x);", when("LET foo = [1];", b));
     // `x` only lives inside the branch
-    let src = src.replace("\nMODULE T END", "").replace("\nINVOKE PRINT(x);", "\nINVOKE PRINT(x);\nMODULE T END");
+    let src = src
+        .replace("\nMODULE T END", "")
+        .replace("\nINVOKE PRINT(x);", "\nINVOKE PRINT(x);\nMODULE T END");
     assert!(run(Box::leak(src.into_boxed_str())).is_err());
 }

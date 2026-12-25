@@ -1,6 +1,5 @@
 use crate::{
     ToB2,
-    identifier::{Identifier, Reference},
     consts::{
         pstms::{
             ENUM_INDEXING_KW,
@@ -15,6 +14,7 @@ use crate::{
             SELF_TYPE_KW, STR_TYPE_KW, TUPLE_DELIMITER_KW, TUPLE_END_KW, TUPLE_START_KW,
         },
     },
+    identifier::{Identifier, Reference},
     spanned::Spanned,
     types::{MonoType, PolyType, Type},
 };

@@ -124,7 +124,11 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
             let indexee_type = infer_type(&gst, &indexee);
             let index_type = infer_type(&gst, &index);
             let r#type = Type::tuple(Spanned::empty(indexee_type), Spanned::empty(index_type));
-            match gst.lookup_method_impl((Identifier::local(INDEX_SKILL_KW), INDEX_METHOD_SKILL_KW, r#type.clone())) {
+            match gst.lookup_method_impl((
+                Identifier::local(INDEX_SKILL_KW),
+                INDEX_METHOD_SKILL_KW,
+                r#type.clone(),
+            )) {
                 Some(MethodImpl::Source(fun)) => {
                     match invoke_function(&gst, fun, vec![indexee, index]) {
                         Ok(new_value) => todo!(),
@@ -666,7 +670,11 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
     }
 }
 
-pub fn impl_bounds_hold<'a>(gst: &GlobalSymbolTable<'a>, skill: Identifier<'a>, ty: &Type<'a>) -> bool {
+pub fn impl_bounds_hold<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    skill: Identifier<'a>,
+    ty: &Type<'a>,
+) -> bool {
     let Type::Mono(MonoType::TypeVarGen { ident, generics }) = ty else {
         return true;
     };
@@ -686,7 +694,8 @@ pub fn impl_bounds_hold<'a>(gst: &GlobalSymbolTable<'a>, skill: Identifier<'a>, 
 pub fn knows_skill<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>, skill: &'a str) -> bool {
     match gst.lookup_trait_decl(skill) {
         Some(decl) => {
-            type_knows_skill(gst, &unify::skill_key(ty), skill) && impl_bounds_hold(gst, decl.canonical(), ty)
+            type_knows_skill(gst, &unify::skill_key(ty), skill)
+                && impl_bounds_hold(gst, decl.canonical(), ty)
         }
         None => false,
     }
@@ -751,8 +760,11 @@ fn check_instinct_payloads<'a>(
                         bounds
                             .get(position)
                             .and_then(|arg| arg.bound.as_ref())
-                            .is_some_and(|bound| gst.canonical(Path::new(bound.node)) == skill
-                                || gst.lookup_trait_decl(bound.node).map(TraitDecl::canonical) == Some(skill))
+                            .is_some_and(|bound| {
+                                gst.canonical(Path::new(bound.node)) == skill
+                                    || gst.lookup_trait_decl(bound.node).map(TraitDecl::canonical)
+                                        == Some(skill)
+                            })
                     }),
                 _ => None,
             }
@@ -871,7 +883,9 @@ fn apply_import_items<'a>(
     items: Vec<ImportItem<'a>>,
 ) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
     items.into_iter().try_fold(gst, |gst, item| match item {
-        ImportItem::Item { kind, name, rename } => take_import_item(gst, module, kind, name, rename),
+        ImportItem::Item { kind, name, rename } => {
+            take_import_item(gst, module, kind, name, rename)
+        }
         ImportItem::Nested(Import::Total {
             module: inner,
             rename,
@@ -911,7 +925,10 @@ fn take_import_item<'a>(
     let missing = || missing_import(module, &kind, &name);
     match kind {
         ImportKind::Variable => {
-            let var = gst.export_var(from, name.node).cloned().ok_or_else(missing)?;
+            let var = gst
+                .export_var(from, name.node)
+                .cloned()
+                .ok_or_else(missing)?;
             Ok(gst.insert_var_ass(local, var))
         }
         ImportKind::Function => {
@@ -999,7 +1016,10 @@ pub fn unpack_expr<'a>(
             arguments,
             receiver,
             skill,
-        } => unpack_expr(gst, call_method_on(gst, ident, arguments, *receiver, skill)?),
+        } => unpack_expr(
+            gst,
+            call_method_on(gst, ident, arguments, *receiver, skill)?,
+        ),
         PExpr::Op(b2_op) => Ok(vec![eval_operation(&gst, Spanned::new(span, *b2_op))?]),
         PExpr::Struct {
             field_implementations: _xs,
@@ -1305,13 +1325,16 @@ fn validate_enum_construction<'a>(
             &inferred_type,
             &mut bindings,
         ) {
-            return Err(mismatch_error(&ident.bare(), value.span.clone(), mismatch, || {
-                IE::EnumTypeMissmatch {
+            return Err(mismatch_error(
+                &ident.bare(),
+                value.span.clone(),
+                mismatch,
+                || IE::EnumTypeMissmatch {
                     r#enum: ident.bare(),
                     inferred_type: Spanned::new(value.span.clone(), inferred_type),
                     expected_type: expected_type.clone(),
-                }
-            }));
+                },
+            ));
         }
     }
     Ok(values)

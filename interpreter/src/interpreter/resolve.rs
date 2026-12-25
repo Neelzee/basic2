@@ -100,9 +100,9 @@ fn resolve_type<'a>(
         Type::Mono(MonoType::TypeVarGen { ident, generics }) => {
             let ident = match lookup_name(gst, mode.own, &ident.bare()) {
                 None => return Err(IE::UnknownType(ident.bare())),
-                Some(Type::Mono(MonoType::StructType(canonical) | MonoType::EnumType(canonical))) => {
-                    Spanned::new(canonical.span, Reference::Resolved(canonical.node))
-                }
+                Some(Type::Mono(
+                    MonoType::StructType(canonical) | MonoType::EnumType(canonical),
+                )) => Spanned::new(canonical.span, Reference::Resolved(canonical.node)),
                 Some(_) => ident,
             };
             let generics = generics
@@ -151,7 +151,9 @@ fn resolve_all<'a>(
     mode: Mode<'a>,
     ts: Vec<Spanned<Type<'a>>>,
 ) -> Result<Vec<Spanned<Type<'a>>>, IE<'a>> {
-    ts.into_iter().map(|t| resolve_spanned(gst, mode, t)).collect()
+    ts.into_iter()
+        .map(|t| resolve_spanned(gst, mode, t))
+        .collect()
 }
 
 fn check_generics<'a>(gst: &GlobalSymbolTable<'a>, generics: &Generics<'a>) -> Result<(), IE<'a>> {

@@ -36,7 +36,10 @@ fn applied_type_knows_the_skill_when_its_argument_does() {
 #[test]
 fn applied_type_does_not_know_the_skill_when_its_argument_does_not() {
     missing(
-        &format!("{}\nINVOKE PRINT(Option.Some(Days.Monday) == Option.Some(Days.Monday));", setup()),
+        &format!(
+            "{}\nINVOKE PRINT(Option.Some(Days.Monday) == Option.Some(Days.Monday));",
+            setup()
+        ),
         "EQUALITY",
     );
 }

@@ -58,7 +58,10 @@ INVOKE PRINT(Hopefully.Alas);"#,
         &["x"],
     )
     .unwrap();
-    assert_eq!(out, ["Hopefully.Gotcha(x)", "TRUE", "TRUE", "Hopefully.Alas"]);
+    assert_eq!(
+        out,
+        ["Hopefully.Gotcha(x)", "TRUE", "TRUE", "Hopefully.Alas"]
+    );
 }
 
 #[test]
@@ -93,6 +96,9 @@ fn fizzbuzz_stops_when_input_runs_out() {
     let src = std::fs::read_to_string("../assets/valid-examples/FizzBuzz.b2").unwrap();
     let src: &'static str = Box::leak(src.into_boxed_str());
     let out = run_with_input(src, &["3"]).unwrap();
-    assert_eq!(out.last().map(String::as_str), Some("Input a number, or Q to quit"));
+    assert_eq!(
+        out.last().map(String::as_str),
+        Some("Input a number, or Q to quit")
+    );
     assert!(out.contains(&"Fizz".to_string()));
 }

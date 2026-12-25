@@ -1,6 +1,8 @@
 use crate::pstmt::{
-    FunDeclComps, FunImplComps, decls::variants::{
-        EnumDeclaration, FunctionDeclaration, ListUnpacking, StructDeclaration, StructUnpacking, TraitDecl, TupleUnpacking, TypeAlias, VariableDeclaration, VariableDeclarationAssignment,
+    FunDeclComps, FunImplComps,
+    decls::variants::{
+        EnumDeclaration, FunctionDeclaration, ListUnpacking, StructDeclaration, StructUnpacking,
+        TraitDecl, TupleUnpacking, TypeAlias, VariableDeclaration, VariableDeclarationAssignment,
     },
 };
 use common::{spanned::Spanned, types::Type};

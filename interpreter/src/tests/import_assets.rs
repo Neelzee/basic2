@@ -40,7 +40,10 @@ fn every_failing_import_program_fails_with_the_expected_error() {
     for (name, src, expected) in sources("failing") {
         let error = run_program(src).expect_err(&format!("{name} should fail"));
         let needle = expected.trim();
-        assert!(error.contains(needle), "{name}: expected {needle:?} in {error}");
+        assert!(
+            error.contains(needle),
+            "{name}: expected {needle:?} in {error}"
+        );
     }
 }
 

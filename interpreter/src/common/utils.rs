@@ -144,12 +144,16 @@ pub fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a
                 B2OpInner::Binary(l, _, _) => l,
             };
             let (skill, method) = b2_op.skill();
-            op_result_type(gst, Identifier::local(skill), method, infer_type(gst, operand))
+            op_result_type(
+                gst,
+                Identifier::local(skill),
+                method,
+                infer_type(gst, operand),
+            )
         }
-        PExpr::Struct { ident, .. } => Type::r#struct(Spanned::new(
-            ident.span.clone(),
-            gst.type_name(ident.node),
-        )),
+        PExpr::Struct { ident, .. } => {
+            Type::r#struct(Spanned::new(ident.span.clone(), gst.type_name(ident.node)))
+        }
         PExpr::StructFieldAccessing { ident, field } => gst
             .lookup_struct_decl(ident.node)
             .and_then(|d| d.fields.get(field))

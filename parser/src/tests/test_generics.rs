@@ -16,7 +16,10 @@ fn list(inner: Type<'static>) -> Type<'static> {
     Type::list(Spanned::empty(inner))
 }
 
-fn parse(src: &'static str, parser: fn(Input<'static>) -> crate::utils::B2PResult<'static, PStmt<'static>>) -> PStmt<'static> {
+fn parse(
+    src: &'static str,
+    parser: fn(Input<'static>) -> crate::utils::B2PResult<'static, PStmt<'static>>,
+) -> PStmt<'static> {
     let (rest, stmt) = parser(Input::new(src)).expect("parses");
     assert_eq!(rest.to_string(), "");
     stmt
@@ -24,20 +27,26 @@ fn parse(src: &'static str, parser: fn(Input<'static>) -> crate::utils::B2PResul
 
 #[test]
 fn declared_generic_is_bound_in_parameters_and_return_type() {
-    let decl = parse("DECL reverse[T]([T]) : [T];", PStmt::parse_function_declaration)
-        .as_decl()
-        .and_then(|d| d.as_fn_decl())
-        .unwrap();
+    let decl = parse(
+        "DECL reverse[T]([T]) : [T];",
+        PStmt::parse_function_declaration,
+    )
+    .as_decl()
+    .and_then(|d| d.as_fn_decl())
+    .unwrap();
     assert_eq!(decl.parameters[0].node, list(generic("T")));
     assert_eq!(decl.return_type.unwrap().node, list(generic("T")));
 }
 
 #[test]
 fn names_outside_the_header_stay_unresolved() {
-    let decl = parse("DECL foo[T]([T], K) : [T];", PStmt::parse_function_declaration)
-        .as_decl()
-        .and_then(|d| d.as_fn_decl())
-        .unwrap();
+    let decl = parse(
+        "DECL foo[T]([T], K) : [T];",
+        PStmt::parse_function_declaration,
+    )
+    .as_decl()
+    .and_then(|d| d.as_fn_decl())
+    .unwrap();
     assert_eq!(decl.parameters[0].node, list(generic("T")));
     assert_eq!(decl.parameters[1].node, var("K"));
 }
@@ -54,10 +63,13 @@ fn undeclared_generic_stays_unresolved() {
 
 #[test]
 fn generic_with_a_bound_is_bound() {
-    let decl = parse("DECL show[T KNOWS PRINTABLE](T) : NIL;", PStmt::parse_function_declaration)
-        .as_decl()
-        .and_then(|d| d.as_fn_decl())
-        .unwrap();
+    let decl = parse(
+        "DECL show[T KNOWS PRINTABLE](T) : NIL;",
+        PStmt::parse_function_declaration,
+    )
+    .as_decl()
+    .and_then(|d| d.as_fn_decl())
+    .unwrap();
     assert_eq!(decl.parameters[0].node, generic("T"));
 }
 
@@ -83,7 +95,15 @@ fn struct_fields_use_the_structs_generics() {
     .as_decl()
     .and_then(|d| d.as_struct_decl())
     .unwrap();
-    let field = |name: &str| decl.fields.iter().find(|(k, _)| k.node == name).unwrap().1.node.clone();
+    let field = |name: &str| {
+        decl.fields
+            .iter()
+            .find(|(k, _)| k.node == name)
+            .unwrap()
+            .1
+            .node
+            .clone()
+    };
     assert_eq!(field("value"), generic("T"));
     assert_eq!(field("other"), var("K"));
 }
@@ -171,7 +191,10 @@ fn type_arguments_are_separated_by_semicolons() {
 fn declared_generic_is_bound_inside_nested_type_arguments() {
     assert_eq!(
         first_parameter("DECL f[T](Maybe[Maybe[T]]) : NIL;"),
-        applied("Maybe", vec![arg(applied("Maybe", vec![arg(generic("T"))]))])
+        applied(
+            "Maybe",
+            vec![arg(applied("Maybe", vec![arg(generic("T"))]))]
+        )
     );
 }
 

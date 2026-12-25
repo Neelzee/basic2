@@ -192,7 +192,9 @@ fn module_accessors() {
 #[case::glued_module_kw("IMPORT MODULEFoo;")]
 #[case::rename_without_as("IMPORT MODULE Foo REBRAND Bar;")]
 #[case::unterminated_block("IMPORT MODULE Foo WITH TAKE VARIABLE a;")]
-#[case::unterminated_nested_block("IMPORT MODULE Foo WITH IMPORT MODULE Bar WITH TAKE VARIABLE a; END")]
+#[case::unterminated_nested_block(
+    "IMPORT MODULE Foo WITH IMPORT MODULE Bar WITH TAKE VARIABLE a; END"
+)]
 #[case::take_without_kind("IMPORT MODULE Foo WITH TAKE a; END")]
 #[case::take_without_end_stmt("IMPORT MODULE Foo WITH TAKE VARIABLE a END")]
 #[case::unknown_kind("IMPORT MODULE Foo WITH TAKE STRUCTURE a; END")]

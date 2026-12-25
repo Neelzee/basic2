@@ -77,7 +77,8 @@ fn reassignment_in_an_inner_scope_is_checked_too() {
 
 #[test]
 fn struct_field_reassignment_is_checked_against_the_field_type() {
-    let person = "STRUCTURE P WHERE DECL age : INT; END\nLET me = STRUCTURE P WITH IMPL age = 1; END;";
+    let person =
+        "STRUCTURE P WHERE DECL age : INT; END\nLET me = STRUCTURE P WITH IMPL age = 1; END;";
     let out = run(prog(&format!(
         "{person}\nme::age = 2;\nINVOKE PRINT(me::age);"
     )))

@@ -301,8 +301,11 @@ impl<'a> PExpr<'a> {
     }
 
     pub fn parse_struct(input: Input<'a>) -> B2PResult<'a, Self> {
-        let (i, ident) =
-            preceded(tag(STRUCT_KW), preceded(space0, spanned(parse_qualified_identifier))).parse(input)?;
+        let (i, ident) = preceded(
+            tag(STRUCT_KW),
+            preceded(space0, spanned(parse_qualified_identifier)),
+        )
+        .parse(input)?;
         let (rem, field_implementations) = terminated(
             preceded(
                 multispace0,

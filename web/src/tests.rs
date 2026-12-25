@@ -38,7 +38,10 @@ fn input_reads_pushed_lines_and_writes_the_prompt() {
     assert!(first.ok(), "{}", first.message());
     assert_eq!(first.output(), "Hopefully.Gotcha(\"hello\")");
     assert_eq!(first.stdout(), "> ");
-    assert_eq!(r.eval("INPUT(\"\")").output(), "Hopefully.Gotcha(\"world\")");
+    assert_eq!(
+        r.eval("INPUT(\"\")").output(),
+        "Hopefully.Gotcha(\"world\")"
+    );
     assert_eq!(r.eval("INPUT(\"\")").output(), "Hopefully.Alas");
 }
 

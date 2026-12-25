@@ -83,7 +83,10 @@ fn bounded_generic_checks_lists_and_tuples_by_their_own_skill() {
 #[test]
 fn primitive_payload_must_match_exactly() {
     let enums = "ENUMS Boxed Int(INT); Text(STR); END";
-    run(prog(&format!("{enums}\nLET a = Boxed.Int(1);\nLET b = Boxed.Text(\"x\");"))).unwrap();
+    run(prog(&format!(
+        "{enums}\nLET a = Boxed.Int(1);\nLET b = Boxed.Text(\"x\");"
+    )))
+    .unwrap();
     let err = run(prog(&format!("{enums}\nLET a = Boxed.Int(\"x\");"))).unwrap_err();
     assert!(err.contains("EnumTypeMissmatch"), "{err}");
 }

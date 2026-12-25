@@ -194,9 +194,9 @@ impl IE<'_> {
             | Self::FnErrMissingDeclaration(spanned)
             | Self::UndefinedVariable(spanned) => (spanned.span.start, spanned.span.end),
             Self::UnknownEnumVariant { r#enum, variant }
-            | Self::EnumVariantArity { r#enum, variant, .. } => {
-                (r#enum.span.start, variant.span.end)
-            }
+            | Self::EnumVariantArity {
+                r#enum, variant, ..
+            } => (r#enum.span.start, variant.span.end),
             Self::FnErrArgumentMissMatch(spanned, _, _) => (spanned.span.start, spanned.span.end),
             Self::FnErrArgumentParity { .. } => (0, 0),
             Self::StructAccessingOnNonStruct(s, e, _) => (s.span.start, e.span.end),
@@ -227,7 +227,10 @@ impl IE<'_> {
             },
             Self::Import { module, .. } => (module.span.start, module.span.end),
             Self::ImportMissingItem { name, .. } => (name.span.start, name.span.end),
-            Self::EnumTypeMissmatch { inferred_type: actual, .. }
+            Self::EnumTypeMissmatch {
+                inferred_type: actual,
+                ..
+            }
             | Self::GenericBoundNotMet { actual, .. }
             | Self::ArgumentTypeMismatch { actual, .. }
             | Self::VariableTypeMismatch { actual, .. }
@@ -276,11 +279,24 @@ impl IE<'_> {
                 "Unpacking count missmatch: identifiers: {}, expressions: {}",
                 ident_count, expr_count
             ),
-            IE::InstinctPayloadMissingSkill { r#enum, payload, skill, method } => format!(
+            IE::InstinctPayloadMissingSkill {
+                r#enum,
+                payload,
+                skill,
+                method,
+            } => format!(
                 "{} cannot be implemented BY INSTINCT for {}: its payload type {} does not implement {} of SKILL {}",
-                method.node, r#enum.node, payload.node.to_b2(), method.node, skill.node
+                method.node,
+                r#enum.node,
+                payload.node.to_b2(),
+                method.node,
+                skill.node
             ),
-            IE::MissingPrerequisite { r#type, skill, prerequisite } => format!(
+            IE::MissingPrerequisite {
+                r#type,
+                skill,
+                prerequisite,
+            } => format!(
                 "TYPE {} cannot learn SKILL {}: it does not know its prerequisite SKILL {}",
                 r#type.to_b2(),
                 skill.node,
@@ -299,7 +315,11 @@ impl IE<'_> {
                 "No ENUMS called {} (at {}, {})",
                 ident.node, ident.span.start, ident.span.end
             ),
-            IE::ArgumentTypeMismatch { function, expected_type, actual } => format!(
+            IE::ArgumentTypeMismatch {
+                function,
+                expected_type,
+                actual,
+            } => format!(
                 "{} expects {}, got {} (at {}, {})",
                 function.node,
                 expected_type.to_b2(),
@@ -307,7 +327,11 @@ impl IE<'_> {
                 actual.span.start,
                 actual.span.end
             ),
-            IE::VariableTypeMismatch { variable, expected_type, actual } => format!(
+            IE::VariableTypeMismatch {
+                variable,
+                expected_type,
+                actual,
+            } => format!(
                 "{} is declared as {}, but got {} (at {}, {})",
                 variable.node,
                 expected_type.to_b2(),
@@ -315,7 +339,12 @@ impl IE<'_> {
                 actual.span.start,
                 actual.span.end
             ),
-            IE::GenericBoundNotMet { owner, generic, skill, actual } => format!(
+            IE::GenericBoundNotMet {
+                owner,
+                generic,
+                skill,
+                actual,
+            } => format!(
                 "{}: {} must know SKILL {}, but TYPE {} does not (at {}, {})",
                 owner.node,
                 generic.node,
@@ -324,7 +353,12 @@ impl IE<'_> {
                 actual.span.start,
                 actual.span.end
             ),
-            IE::GenericConflict { owner, generic, bound_to, actual } => format!(
+            IE::GenericConflict {
+                owner,
+                generic,
+                bound_to,
+                actual,
+            } => format!(
                 "{}: {} is already {}, but got {} (at {}, {})",
                 owner.node,
                 generic.node,
@@ -345,7 +379,12 @@ impl IE<'_> {
                 "ENUMS {} has no variant {} (at {}, {})",
                 r#enum.node, variant.node, variant.span.start, variant.span.end
             ),
-            IE::EnumVariantArity { r#enum, variant, expected, got } => format!(
+            IE::EnumVariantArity {
+                r#enum,
+                variant,
+                expected,
+                got,
+            } => format!(
                 "Variant {}.{} takes {} values, got {}",
                 r#enum.node, variant.node, expected, got
             ),
@@ -374,22 +413,29 @@ impl IE<'_> {
             IE::TraitErrMissingDeclaration { r#type, skill } => {
                 format!("TYPE {} does not know SKILL {}", r#type.to_b2(), skill.node)
             }
-            IE::NoNativeImplementation { r#type, skill, method } => format!(
+            IE::NoNativeImplementation {
+                r#type,
+                skill,
+                method,
+            } => format!(
                 "There is no native implementation of {} of SKILL {} for TYPE {}",
                 method.node,
                 skill.node,
                 r#type.to_b2()
             ),
-            IE::TraitErrMissingMethod { r#type, skill, method } => format!(
+            IE::TraitErrMissingMethod {
+                r#type,
+                skill,
+                method,
+            } => format!(
                 "TYPE {} knows SKILL {}, but does not implement {}",
                 r#type.to_b2(),
                 skill.node,
                 method.node
             ),
-            IE::TraitErrUnknownMethod { skill, method } => format!(
-                "SKILL {} has no method called {}",
-                skill.node, method.node
-            ),
+            IE::TraitErrUnknownMethod { skill, method } => {
+                format!("SKILL {} has no method called {}", skill.node, method.node)
+            }
             IE::TraitErrUnknownSkill(skill) => format!("There is no SKILL called {}", skill.node),
             IE::ByInstinctOutsideImpl => {
                 "BY INSTINCT is only allowed as the body of an IMPL".to_string()
@@ -437,13 +483,30 @@ impl IE<'_> {
             IE::Overflow { lhs, rhs } => format!("Overflow on {lhs} and {rhs}"),
             IE::ModuloOnZero => format!("Modulo on zero"),
             IE::DivOnZero => format!("Division on zero"),
-            IE::EnumTypeMissmatch { r#enum, expected_type: actual_type, inferred_type } => {
-                format!("Enum {} expected type: {} but got type {}", r#enum.node, actual_type.to_b2(), inferred_type.to_b2())
+            IE::EnumTypeMissmatch {
+                r#enum,
+                expected_type: actual_type,
+                inferred_type,
+            } => {
+                format!(
+                    "Enum {} expected type: {} but got type {}",
+                    r#enum.node,
+                    actual_type.to_b2(),
+                    inferred_type.to_b2()
+                )
             }
-            Self::ParseError { module, error } => format!("Module: {} gave error:\n{}", module, error),
+            Self::ParseError { module, error } => {
+                format!("Module: {} gave error:\n{}", module, error)
+            }
             Self::IOError { path, error } => format!("Got IO error from: {}: {}", path, error),
-            Self::ImportMissingItem { module, kind, name } => format!("Module {} has no {} named {}", module, kind, name),
-            Self::Import { module, error } => format!("Got error from module {}, while intepreting it: {}", module, error.convert_error())
+            Self::ImportMissingItem { module, kind, name } => {
+                format!("Module {} has no {} named {}", module, kind, name)
+            }
+            Self::Import { module, error } => format!(
+                "Got error from module {}, while intepreting it: {}",
+                module,
+                error.convert_error()
+            ),
         }
     }
 }

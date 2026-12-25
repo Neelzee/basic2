@@ -1,10 +1,10 @@
-use common::identifier::Reference;
-use common::ToB2;
 use crate::{
     pexpr::PExpr,
     pstmt::PStmt,
     utils::{Input, convert_error},
 };
+use common::ToB2;
+use common::identifier::Reference;
 use common::{
     spanned::Spanned,
     types::{MonoType, Type},
@@ -45,7 +45,10 @@ fn field_access_stays_a_field_access() {
 
 #[test]
 fn multi_segment_module_path() {
-    assert_eq!(expr("Outer<-Inner<-limit"), PExpr::Variable("Outer<-Inner<-limit"));
+    assert_eq!(
+        expr("Outer<-Inner<-limit"),
+        PExpr::Variable("Outer<-Inner<-limit")
+    );
 }
 
 #[test]

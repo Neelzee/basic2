@@ -47,7 +47,10 @@ INVOKE PRINT(loud("x"));"#
 
 #[test]
 fn method_without_default_must_still_be_implemented() {
-    let err = run(prog(&format!("{GREETER}\nINT KNOWS Greeter WITH\n  IMPL loud(n) RETURN \"x\";\nEND"))).unwrap_err();
+    let err = run(prog(&format!(
+        "{GREETER}\nINT KNOWS Greeter WITH\n  IMPL loud(n) RETURN \"x\";\nEND"
+    )))
+    .unwrap_err();
     assert!(err.contains("TraitErrMissingMethod"), "{err}");
 }
 

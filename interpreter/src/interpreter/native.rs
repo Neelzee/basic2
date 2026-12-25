@@ -6,10 +6,10 @@ use crate::interpreter::{
     interpret,
 };
 use common::ToB2;
-use common::identifier::{Identifier, Reference};
 use common::consts::skills::{
     EQ_METHOD_SKILL_KW, EQ_SKILL_KW, PRINT_METHOD_SKILL_KW, PRINT_SKILL_KW,
 };
+use common::identifier::{Identifier, Reference};
 use common::spanned::Spanned;
 use parser::{common::primitive::Primitive, pexpr::PExpr, pmod::PModule, utils::Input};
 
@@ -61,8 +61,16 @@ pub fn enum_equality<'a>(
     };
     let equal = match (&l.node, &r.node) {
         (
-            PExpr::Enum { ident: li, instance: ln, values: lv },
-            PExpr::Enum { ident: ri, instance: rn, values: rv },
+            PExpr::Enum {
+                ident: li,
+                instance: ln,
+                values: lv,
+            },
+            PExpr::Enum {
+                ident: ri,
+                instance: rn,
+                values: rv,
+            },
         ) => {
             if li.node != ri.node || ln.node != rn.node || lv.len() != rv.len() {
                 false
@@ -71,7 +79,12 @@ pub fn enum_equality<'a>(
                 for (a, b) in lv.iter().zip(rv) {
                     let a = eval_expr(gst, a.clone())?;
                     let b = eval_expr(gst, b.clone())?;
-                    let same = call_method(gst, Identifier::local(EQ_SKILL_KW), EQ_METHOD_SKILL_KW, vec![a, b])?;
+                    let same = call_method(
+                        gst,
+                        Identifier::local(EQ_SKILL_KW),
+                        EQ_METHOD_SKILL_KW,
+                        vec![a, b],
+                    )?;
                     if !matches!(same.node, PExpr::Literal(Primitive::Bool(true))) {
                         all = false;
                         break;
@@ -112,7 +125,14 @@ pub fn enum_show<'a>(
     let mut shown = Vec::with_capacity(values.len());
     for payload in values {
         let payload = eval_expr(gst, payload.clone())?;
-        match call_method(gst, Identifier::local(PRINT_SKILL_KW), PRINT_METHOD_SKILL_KW, vec![payload])?.node {
+        match call_method(
+            gst,
+            Identifier::local(PRINT_SKILL_KW),
+            PRINT_METHOD_SKILL_KW,
+            vec![payload],
+        )?
+        .node
+        {
             PExpr::Literal(Primitive::Str(s)) => shown.push(s),
             other => shown.push(other.to_b2()),
         }
@@ -133,18 +153,36 @@ fn show_value<'a>(
     value: Spanned<PExpr<'a>>,
 ) -> Result<String, IE<'a>> {
     let value = eval_expr(gst, value)?;
-    Ok(match call_method(gst, Identifier::local(PRINT_SKILL_KW), PRINT_METHOD_SKILL_KW, vec![value])?.node {
-        PExpr::Literal(Primitive::Str(s)) => s,
-        other => other.to_b2(),
-    })
+    Ok(
+        match call_method(
+            gst,
+            Identifier::local(PRINT_SKILL_KW),
+            PRINT_METHOD_SKILL_KW,
+            vec![value],
+        )?
+        .node
+        {
+            PExpr::Literal(Primitive::Str(s)) => s,
+            other => other.to_b2(),
+        },
+    )
 }
 
 pub fn list_show<'a>(
     gst: &GlobalSymbolTable<'a>,
     args: Vec<Spanned<PExpr<'a>>>,
 ) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
-    let [Spanned { node: PExpr::List(items), span }] = args.as_slice() else {
-        return Err(IE::FnErrArgumentParity { expected: 1, got: args.len() });
+    let [
+        Spanned {
+            node: PExpr::List(items),
+            span,
+        },
+    ] = args.as_slice()
+    else {
+        return Err(IE::FnErrArgumentParity {
+            expected: 1,
+            got: args.len(),
+        });
     };
     let shown = items
         .iter()
@@ -160,8 +198,17 @@ pub fn tuple_show<'a>(
     gst: &GlobalSymbolTable<'a>,
     args: Vec<Spanned<PExpr<'a>>>,
 ) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
-    let [Spanned { node: PExpr::Tuple(fst, snd), span }] = args.as_slice() else {
-        return Err(IE::FnErrArgumentParity { expected: 1, got: args.len() });
+    let [
+        Spanned {
+            node: PExpr::Tuple(fst, snd),
+            span,
+        },
+    ] = args.as_slice()
+    else {
+        return Err(IE::FnErrArgumentParity {
+            expected: 1,
+            got: args.len(),
+        });
     };
     let fst = show_value(gst, (**fst).clone())?;
     let snd = show_value(gst, (**snd).clone())?;
@@ -233,9 +280,9 @@ fn append_fn<'a>(
             },
             elem,
         ] => {
-            let compatible = items
-                .first()
-                .map_or(true, |first| infer_type(gst, &first.node) == infer_type(gst, &elem.node));
+            let compatible = items.first().map_or(true, |first| {
+                infer_type(gst, &first.node) == infer_type(gst, &elem.node)
+            });
             if !compatible {
                 return Err(IE::OperandTypeMismatch {
                     expected: "an element of the same type as the list",

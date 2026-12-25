@@ -1,9 +1,12 @@
-use std::{collections::HashMap, path::{Path as FsPath, PathBuf}, rc::Rc};
+use std::{
+    collections::HashMap,
+    path::{Path as FsPath, PathBuf},
+    rc::Rc,
+};
 
 use common::{
     AsB2Type, ToB2,
     consts::pstms::MODULE_PATH_KW,
-    identifier::{Identifier, Path, Reference},
     consts::skills::{
         ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW, DIV_METHOD_SKILL_KW,
         DIV_SKILL_KW, EQ_METHOD_SKILL_KW, EQ_SKILL_KW, GEQ_METHOD_SKILL_KW, GEQ_SKILL_KW,
@@ -13,6 +16,7 @@ use common::{
         OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW,
         PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
     },
+    identifier::{Identifier, Path, Reference},
     spanned::Spanned,
     symbol_table::{SymbolTable, visible_scopes},
     types::{MonoType, PolyType, Type},
@@ -885,15 +889,27 @@ impl<'a> GlobalSymbolTable<'a> {
         table.lookup_exact(Identifier::in_module(module, name))
     }
 
-    pub fn export_var(&self, module: &'a str, name: &'a str) -> Option<&VariableDeclarationAssignment<'a>> {
+    pub fn export_var(
+        &self,
+        module: &'a str,
+        name: &'a str,
+    ) -> Option<&VariableDeclarationAssignment<'a>> {
         self.exported(&self.vars, module, name)
     }
 
-    pub fn export_fn_decl(&self, module: &'a str, name: &'a str) -> Option<&FunctionDeclaration<'a>> {
+    pub fn export_fn_decl(
+        &self,
+        module: &'a str,
+        name: &'a str,
+    ) -> Option<&FunctionDeclaration<'a>> {
         self.exported(&self.fn_decls, module, name)
     }
 
-    pub fn export_fn_impl(&self, module: &'a str, name: &'a str) -> Option<&FunctionImplementation<'a>> {
+    pub fn export_fn_impl(
+        &self,
+        module: &'a str,
+        name: &'a str,
+    ) -> Option<&FunctionImplementation<'a>> {
         self.exported(&self.fn_impls, module, name)
     }
 
@@ -901,7 +917,11 @@ impl<'a> GlobalSymbolTable<'a> {
         self.exported(&self.native_fns, module, name).copied()
     }
 
-    pub fn export_struct_decl(&self, module: &'a str, name: &'a str) -> Option<&StructDeclaration<'a>> {
+    pub fn export_struct_decl(
+        &self,
+        module: &'a str,
+        name: &'a str,
+    ) -> Option<&StructDeclaration<'a>> {
         self.exported(&self.struct_decls, module, name)
     }
 
@@ -1013,12 +1033,17 @@ impl<'a> GlobalSymbolTable<'a> {
                 self.frame.floor,
                 self.frame.reach,
                 name,
-                self.frame.module.map(|m| Identifier::in_module(m, name.ident)),
+                self.frame
+                    .module
+                    .map(|m| Identifier::in_module(m, name.ident)),
             ),
         }
     }
 
-    pub fn lookup_var(&self, ident: impl AsIdentifier<'a>) -> Option<&VariableDeclarationAssignment<'a>> {
+    pub fn lookup_var(
+        &self,
+        ident: impl AsIdentifier<'a>,
+    ) -> Option<&VariableDeclarationAssignment<'a>> {
         self.find(&self.vars, ident)
     }
 
@@ -1037,7 +1062,10 @@ impl<'a> GlobalSymbolTable<'a> {
 
     pub fn reassign_var(mut self, ident: &'a str, var: VariableDeclarationAssignment<'a>) -> Self {
         let name = self.canonical(Path::new(ident));
-        let qualified = self.frame.module.map(|m| Identifier::in_module(m, name.ident));
+        let qualified = self
+            .frame
+            .module
+            .map(|m| Identifier::in_module(m, name.ident));
         self.vars = self.vars.replace_in(
             self.current_scope,
             self.frame.floor,
@@ -1073,7 +1101,10 @@ impl<'a> GlobalSymbolTable<'a> {
         self
     }
 
-    pub fn lookup_fn_impl(&self, ident: impl AsIdentifier<'a>) -> Option<&FunctionImplementation<'a>> {
+    pub fn lookup_fn_impl(
+        &self,
+        ident: impl AsIdentifier<'a>,
+    ) -> Option<&FunctionImplementation<'a>> {
         self.find(&self.fn_impls, ident)
     }
 
@@ -1148,7 +1179,10 @@ impl<'a> GlobalSymbolTable<'a> {
         self
     }
 
-    pub fn lookup_impl_bounds(&self, key: (Identifier<'a>, Type<'a>)) -> Option<&Vec<Option<&'a str>>> {
+    pub fn lookup_impl_bounds(
+        &self,
+        key: (Identifier<'a>, Type<'a>),
+    ) -> Option<&Vec<Option<&'a str>>> {
         self.impl_bounds.lookup_type((self.current_scope, key))
     }
 
@@ -1162,7 +1196,10 @@ impl<'a> GlobalSymbolTable<'a> {
         self
     }
 
-    pub fn lookup_struct_decl(&self, ident: impl AsIdentifier<'a>) -> Option<&StructDeclaration<'a>> {
+    pub fn lookup_struct_decl(
+        &self,
+        ident: impl AsIdentifier<'a>,
+    ) -> Option<&StructDeclaration<'a>> {
         self.find(&self.struct_decls, ident)
     }
 

@@ -1,7 +1,10 @@
 use std::io;
 
 use common::ToB2;
-use interpreter::{Interpret, InterpretTerminal, interpreter::{eval_line, gst::GlobalSymbolTable, gstate::IR, native::load_prelude}};
+use interpreter::{
+    Interpret, InterpretTerminal,
+    interpreter::{eval_line, gst::GlobalSymbolTable, gstate::IR, native::load_prelude},
+};
 use parser::{pexpr::PExpr, pstmt::PStmt, utils::Input};
 
 pub fn main() {
@@ -19,10 +22,10 @@ pub fn main() {
                 Ok((g, v)) => {
                     println!("{}", v.to_b2());
                     gst = g;
-                },
+                }
                 Err(err) => {
                     eprintln!("[Error] {}", err.message);
-                },
+                }
             }
         }
     }

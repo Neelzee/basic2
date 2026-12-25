@@ -316,11 +316,7 @@ impl<'a> WhenMatch<'a> {
                                     (multispace0, tag(TUPLE_DELIMITER_KW), multispace0),
                                     context("snd", PExpr::parse_expr),
                                 ),
-                                (
-                                    multispace0,
-                                    tag(TUPLE_END_KW),
-                                    multispace0,
-                                ),
+                                (multispace0, tag(TUPLE_END_KW), multispace0),
                             ),
                         ),
                         Self::parse_condition_and_stmt,

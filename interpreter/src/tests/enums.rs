@@ -76,7 +76,10 @@ INVOKE PRINT(B.Wrap(A.X) == B.Wrap(A.Y));"#
 
 #[test]
 fn generic_enum_payload_is_rejected() {
-    let err = run(prog(&format!("ENUMS Opt[T] Some(T); Nothing; END\nOpt {EQ}"))).unwrap_err();
+    let err = run(prog(&format!(
+        "ENUMS Opt[T] Some(T); Nothing; END\nOpt {EQ}"
+    )))
+    .unwrap_err();
     assert!(err.contains("InstinctPayloadMissingSkill"), "{err}");
 }
 
@@ -126,7 +129,10 @@ fn payload_count_must_match_the_declaration() {
     ] {
         let err = run(prog(&format!("{decls}\nLET v = {value};"))).unwrap_err();
         assert!(err.contains("EnumVariantArity"), "{value}: {err}");
-        assert!(err.contains(&format!("expected: {expected}")), "{value}: {err}");
+        assert!(
+            err.contains(&format!("expected: {expected}")),
+            "{value}: {err}"
+        );
         assert!(err.contains(&format!("got: {got}")), "{value}: {err}");
     }
 }
@@ -162,7 +168,10 @@ INVOKE PRINT(Option.Some(Option.Some(1)) == Option.Some(Option.Some(1)));
 INVOKE PRINT(Option.Some(Option.Some(1)) == Option.Some(Option.Some(2)));"#
     )))
     .unwrap();
-    assert_eq!(out, ["TRUE", "FALSE", "TRUE", "TRUE", "FALSE", "TRUE", "FALSE"]);
+    assert_eq!(
+        out,
+        ["TRUE", "FALSE", "TRUE", "TRUE", "FALSE", "TRUE", "FALSE"]
+    );
 }
 
 #[test]
@@ -197,7 +206,10 @@ fn unbounded_parameter_is_rejected() {
         "Option[T KNOWS ADDITION] KNOWS EQUALITY WITH IMPL equality(a, b) BY INSTINCT; END",
     ] {
         let err = run(prog(&format!("{OPTION}\n{header}"))).unwrap_err();
-        assert!(err.contains("InstinctPayloadMissingSkill"), "{header}: {err}");
+        assert!(
+            err.contains("InstinctPayloadMissingSkill"),
+            "{header}: {err}"
+        );
     }
 }
 
@@ -287,7 +299,11 @@ INVOKE PRINT(Option.Nothing);"#
     .unwrap();
     assert_eq!(
         out,
-        ["Option.Some(5)", "Option.Some(Option.Some(5))", "Option.Nothing"]
+        [
+            "Option.Some(5)",
+            "Option.Some(Option.Some(5))",
+            "Option.Nothing"
+        ]
     );
 }
 

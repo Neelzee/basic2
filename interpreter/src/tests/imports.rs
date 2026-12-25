@@ -39,7 +39,10 @@ fn total_import_does_not_leak_unprefixed_names() {
 #[test]
 fn rebranded_import_uses_the_new_prefix_only() {
     let _m = Fixture::new("ImpRebrand", r#"LET a = "A";"#);
-    let out = run(prog("IMPORT MODULE ImpRebrand REBRAND AS R;\nINVOKE PRINT(R<-a);")).unwrap();
+    let out = run(prog(
+        "IMPORT MODULE ImpRebrand REBRAND AS R;\nINVOKE PRINT(R<-a);",
+    ))
+    .unwrap();
     assert_eq!(out, ["A"]);
     let result = run(prog(
         "IMPORT MODULE ImpRebrand REBRAND AS R;\nINVOKE PRINT(ImpRebrand<-a);",
@@ -60,7 +63,10 @@ IMPL area(n) DOES
   RETURN helper(n) * 2;
 END"#,
     );
-    let out = run(prog("IMPORT MODULE ImpHelper;\nINVOKE PRINT(ImpHelper<-area(3));")).unwrap();
+    let out = run(prog(
+        "IMPORT MODULE ImpHelper;\nINVOKE PRINT(ImpHelper<-area(3));",
+    ))
+    .unwrap();
     assert_eq!(out, ["8"]);
 }
 
@@ -160,9 +166,14 @@ END"#,
 #[test]
 fn locals_of_a_modules_top_level_blocks_do_not_escape() {
     let _m = Fixture::new("ImpLocals", "DO\n  LET inner = 1;\nEND\nLET outer = 2;");
-    let out = run(prog("IMPORT MODULE ImpLocals;\nINVOKE PRINT(ImpLocals<-outer);")).unwrap();
+    let out = run(prog(
+        "IMPORT MODULE ImpLocals;\nINVOKE PRINT(ImpLocals<-outer);",
+    ))
+    .unwrap();
     assert_eq!(out, ["2"]);
-    let result = run(prog("IMPORT MODULE ImpLocals;\nINVOKE PRINT(ImpLocals<-inner);"));
+    let result = run(prog(
+        "IMPORT MODULE ImpLocals;\nINVOKE PRINT(ImpLocals<-inner);",
+    ));
     assert!(result.is_err(), "{result:?}");
 }
 
@@ -411,10 +422,7 @@ END"#,
 #[test]
 fn nested_import_reaches_through_a_modules_own_import() {
     let _inner = Fixture::new("ImpDeepInner", "LET limit = 42;\nLET other = 1;");
-    let _outer = Fixture::new(
-        "ImpDeepOuter",
-        "IMPORT MODULE ImpDeepInner;\nLET own = 5;",
-    );
+    let _outer = Fixture::new("ImpDeepOuter", "IMPORT MODULE ImpDeepInner;\nLET own = 5;");
     let out = run(prog(
         r#"IMPORT MODULE ImpDeepOuter WITH
   TAKE VARIABLE own;

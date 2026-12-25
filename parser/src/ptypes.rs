@@ -1,8 +1,6 @@
 use crate::utils::{
     B2PError, B2PResult, Input,
-    helper_parsers::{
-        parse_identifier, parse_poly_list_with, parse_qualified_identifier, spanned,
-    },
+    helper_parsers::{parse_identifier, parse_poly_list_with, parse_qualified_identifier, spanned},
 };
 use common::{
     consts::{
@@ -225,7 +223,12 @@ impl<'a> TypeParser {
                 spanned(parse_identifier),
             ),
         )
-        .map(|(e, v)| Type::Mono(MonoType::EnumVariant(Spanned::new(e.span, Reference::written(e.node)), v)))
+        .map(|(e, v)| {
+            Type::Mono(MonoType::EnumVariant(
+                Spanned::new(e.span, Reference::written(e.node)),
+                v,
+            ))
+        })
         .parse(input)
     }
 }
