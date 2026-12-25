@@ -51,7 +51,7 @@ fn bind_generics<'a>(
     decl: &FunctionDeclaration<'a>,
     argument_types: &[Type<'a>],
 ) -> Type<'a> {
-    let Type::Mono(MonoType::TypeVar(var)) = ret else {
+    let Type::Mono(MonoType::Generic(var)) = ret else {
         return ret.clone();
     };
     if !decl.generics.iter().any(|(g, _)| g.node == var.node) {
@@ -93,7 +93,7 @@ fn subst_self<'a>(t: &Type<'a>, with: &Type<'a>) -> Type<'a> {
 
 pub fn dispatch_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a> {
     match infer_type(gst, value) {
-        Type::Mono(MonoType::EnumVariant(ident, _)) => Type::Mono(MonoType::TypeVar(ident)),
+        Type::Mono(MonoType::EnumVariant(ident, _)) => Type::enum_type(ident),
         other => other.dispatch_key(),
     }
 }
@@ -129,7 +129,7 @@ pub fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a
             let (skill, method) = b2_op.skill();
             op_result_type(gst, skill, method, infer_type(gst, operand))
         }
-        PExpr::Struct { ident, .. } => Type::var(ident.clone()),
+        PExpr::Struct { ident, .. } => Type::r#struct(ident.clone()),
         PExpr::StructFieldAccessing { ident, field } => gst
             .lookup_struct_decl(ident.node)
             .and_then(|d| d.fields.get(field))

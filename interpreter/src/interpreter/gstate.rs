@@ -4,6 +4,11 @@ use parser::{pexpr::PExpr, pstmt::when_match::WhenMatch};
 
 #[derive(Debug, Clone)]
 pub enum IE<'a> {
+    EnumTypeMissmatch {
+        r#enum: Spanned<&'a str>,
+        expected_type: Spanned<Type<'a>>,
+        inferred_type: Spanned<Type<'a>>,
+    },
     Overflow {
         lhs: i32,
         rhs: i32,
@@ -56,6 +61,20 @@ pub enum IE<'a> {
     FnErrMissingImplementation(Spanned<&'a str>),
     UnknownNativeFunction(Spanned<&'a str>),
     UnknownEnum(Spanned<&'a str>),
+    UnknownType(Spanned<&'a str>),
+    GenericShadowsType(Spanned<&'a str>),
+    GenericBoundNotMet {
+        r#enum: Spanned<&'a str>,
+        generic: Spanned<&'a str>,
+        skill: Spanned<&'a str>,
+        actual: Spanned<Type<'a>>,
+    },
+    GenericConflict {
+        r#enum: Spanned<&'a str>,
+        generic: Spanned<&'a str>,
+        bound_to: Type<'a>,
+        actual: Spanned<Type<'a>>,
+    },
     UnknownEnumVariant {
         r#enum: Spanned<&'a str>,
         variant: Spanned<&'a str>,
@@ -142,6 +161,8 @@ impl IE<'_> {
             Self::FnErrMissingImplementation(spanned)
             | Self::UnknownNativeFunction(spanned)
             | Self::UnknownEnum(spanned)
+            | Self::UnknownType(spanned)
+            | Self::GenericShadowsType(spanned)
             | Self::FnErrMissingDeclaration(spanned)
             | Self::UndefinedVariable(spanned) => (spanned.span.start, spanned.span.end),
             Self::UnknownEnumVariant { r#enum, variant }
@@ -173,6 +194,9 @@ impl IE<'_> {
                 (Some(f), Some(l)) => (f.span.start, l.span.end),
                 _ => (0, 0),
             },
+            Self::EnumTypeMissmatch { inferred_type: actual, .. }
+            | Self::GenericBoundNotMet { actual, .. }
+            | Self::GenericConflict { actual, .. } => (actual.span.start, actual.span.end),
         }
     }
 
@@ -238,6 +262,32 @@ impl IE<'_> {
             ),
             IE::UnknownEnum(ident) => format!(
                 "No ENUMS called {} (at {}, {})",
+                ident.node, ident.span.start, ident.span.end
+            ),
+            IE::GenericBoundNotMet { r#enum, generic, skill, actual } => format!(
+                "ENUMS {}: {} must know SKILL {}, but TYPE {} does not (at {}, {})",
+                r#enum.node,
+                generic.node,
+                skill.node,
+                actual.node.to_b2(),
+                actual.span.start,
+                actual.span.end
+            ),
+            IE::GenericConflict { r#enum, generic, bound_to, actual } => format!(
+                "ENUMS {}: {} is already {}, but got {} (at {}, {})",
+                r#enum.node,
+                generic.node,
+                bound_to.to_b2(),
+                actual.node.to_b2(),
+                actual.span.start,
+                actual.span.end
+            ),
+            IE::UnknownType(ident) => format!(
+                "No TYPE called {} (at {}, {})",
+                ident.node, ident.span.start, ident.span.end
+            ),
+            IE::GenericShadowsType(ident) => format!(
+                "The generic {} has the same name as a declared TYPE (at {}, {})",
                 ident.node, ident.span.start, ident.span.end
             ),
             IE::UnknownEnumVariant { r#enum, variant } => format!(
@@ -335,6 +385,9 @@ impl IE<'_> {
             IE::Overflow { lhs, rhs } => format!("Overflow on {lhs} and {rhs}"),
             IE::ModuloOnZero => format!("Modulo on zero"),
             IE::DivOnZero => format!("Division on zero"),
+            IE::EnumTypeMissmatch { r#enum, expected_type: actual_type, inferred_type } => {
+                format!("Enum {} expected type: {} but got type {}", r#enum.node, actual_type.to_b2(), inferred_type.to_b2())
+            }
         }
     }
 }

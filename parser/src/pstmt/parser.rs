@@ -372,7 +372,29 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
+    fn generic_names(generics: &[(Spanned<&'a str>, Vec<Spanned<&'a str>>)]) -> Vec<&'a str> {
+        generics.iter().map(|(name, _)| name.node).collect()
+    }
+
+    fn bind_fun_decl_comps(comps: FunDeclComps<'a>, outer: &[&str]) -> FunDeclComps<'a> {
+        let (identifier, generics, parameters, return_type) = comps;
+        let mut names = Self::generic_names(&generics);
+        names.extend_from_slice(outer);
+        let parameters = parameters
+            .into_iter()
+            .map(|p| p.bind_generics(&names))
+            .collect();
+        let return_type = return_type.map(|r| r.bind_generics(&names));
+        (identifier, generics, parameters, return_type)
+    }
+
     fn parse_function_decl_comps(input: Input<'a>) -> B2PResult<'a, FunDeclComps<'a>> {
+        Self::parse_unbound_function_decl_comps
+            .map(|comps| Self::bind_fun_decl_comps(comps, &[]))
+            .parse(input)
+    }
+
+    fn parse_unbound_function_decl_comps(input: Input<'a>) -> B2PResult<'a, FunDeclComps<'a>> {
         delimited(
             tag(FUNCTION_DECLARATION_KW).and(multispace0),
             (
@@ -535,7 +557,12 @@ impl<'a> PStmt<'a> {
             ),
         )
         .map(|((identifier, generics), fields)| {
-            Self::new_struct_decl(identifier, generics, fields.into_iter().collect())
+            let names = Self::generic_names(&generics);
+            let fields = fields
+                .into_iter()
+                .map(|(field, ty)| (field, ty.bind_generics(&names)))
+                .collect();
+            Self::new_struct_decl(identifier, generics, fields)
         })
         .parse(input)
     }
@@ -585,6 +612,7 @@ impl<'a> PStmt<'a> {
             ),
         )
         .map(|((identifier, generics), b2_type)| {
+            let b2_type = b2_type.bind_generics(&Self::generic_names(&generics));
             Self::new_type_alias(identifier, generics, b2_type)
         })
         .parse(input)
@@ -807,6 +835,17 @@ impl<'a> PStmt<'a> {
             ),
         )
         .map(|(identifier, generics, enumerations)| {
+            let names = Self::generic_names(&generics);
+            let enumerations = enumerations
+                .into_iter()
+                .map(|(variant, payloads)| {
+                    let payloads = payloads
+                        .into_iter()
+                        .map(|p| p.bind_generics(&names))
+                        .collect();
+                    (variant, payloads)
+                })
+                .collect();
             Self::new_enum_decl(identifier, generics, enumerations)
         })
         .parse(input)
@@ -904,7 +943,7 @@ impl<'a> PStmt<'a> {
                         multispace0,
                         alt((
                             Self::parse_function_impl_components.map(|o| Ok(o)),
-                            Self::parse_function_decl_comps.map(|o| Err(o)),
+                            Self::parse_unbound_function_decl_comps.map(|o| Err(o)),
                         )),
                     )),
                 ),
@@ -912,12 +951,13 @@ impl<'a> PStmt<'a> {
             ),
         )
         .map(|((skill, generics, prerequisites), impls_decls)| {
+            let outer = Self::generic_names(&generics);
             let mut decls = Vec::new();
             let mut impls = Vec::new();
             for id in impls_decls {
                 match id {
                     Ok(i) => impls.push(i),
-                    Err(d) => decls.push(d),
+                    Err(d) => decls.push(Self::bind_fun_decl_comps(d, &outer)),
                 }
             }
             Self::new_trait_decl(skill, generics, prerequisites, decls, impls)

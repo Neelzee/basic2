@@ -38,6 +38,8 @@ pub mod gst;
 pub mod gstate;
 pub mod interpret_when;
 pub mod native;
+pub mod resolve;
+pub mod unify;
 pub mod skills;
 
 pub fn run_block<'a>(
@@ -316,6 +318,10 @@ fn interpret_while<'a>(
 }
 
 pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, ()> {
+    let dcl = match resolve::resolve_decl(&gst, dcl) {
+        Ok(dcl) => dcl,
+        Err(e) => return IR::Err(e),
+    };
     match dcl {
         Decl::VarDecl(var) => IR::Ok {
             gst: gst.insert_var(var.identifier.node, var),
@@ -482,6 +488,10 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
 }
 
 pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, ()> {
+    let ipl = match resolve::resolve_impl(&gst, ipl) {
+        Ok(ipl) => ipl,
+        Err(e) => return IR::Err(e),
+    };
     match ipl {
         Impl::FnImpl(FunctionImplementation {
             identifier,
@@ -521,7 +531,7 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
             };
             let skill = til.skill_identifier.node;
             let declared = til.type_identifier.node.clone();
-            let ty = bare_type(&declared);
+            let ty = bare_type(&gst, &declared);
             for prerequisite in &decl.prerequisites {
                 if !type_knows_skill(&gst, &ty, prerequisite.node) {
                     return IR::Err(IE::MissingPrerequisite {
@@ -608,13 +618,13 @@ fn type_knows_skill<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>, skill: &'a s
     }
 }
 
-/// `ENUMFOO KNOWS SKILL WITH IMPL method(..) BY INSTINCT; END` works on the
-/// payloads of every variant, so every payload type has to know the same
-/// method. Checked when the skill is declared, not when it is first used.
-fn bare_type<'a>(ty: &Type<'a>) -> Type<'a> {
+fn bare_type<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>) -> Type<'a> {
     match ty {
         Type::Mono(MonoType::TypeVarGen { ident, .. }) => {
-            Type::Mono(MonoType::TypeVar(ident.clone()))
+            match gst.lookup_struct_decl(ident.node) {
+                Some(_) => Type::r#struct(ident.clone()),
+                None => Type::enum_type(ident.clone()),
+            }
         }
         other => other.clone().dispatch_key(),
     }
@@ -627,14 +637,14 @@ fn check_instinct_payloads<'a>(
     method: &'a str,
 ) -> Result<(), IE<'a>> {
     let (ident, bounds) = match declared {
-        Type::Mono(MonoType::TypeVar(ident)) => (ident, [].as_slice()),
+        Type::Mono(MonoType::EnumType(ident)) => (ident, [].as_slice()),
         Type::Mono(MonoType::TypeVarGen { ident, generics }) => (ident, generics.as_slice()),
         _ => return Ok(()),
     };
     let Some(decl) = gst.lookup_enum_decl(ident.node) else {
         return Ok(());
     };
-    let bare = bare_type(declared);
+    let bare = bare_type(gst, declared);
     for (_, payloads) in &decl.enumerations {
         for payload in payloads {
             if payload.node == bare || payload.node == Type::Mono(MonoType::SelfType) {
@@ -646,14 +656,14 @@ fn check_instinct_payloads<'a>(
                 }
             }
             let covered = match &payload.node {
-                Type::Mono(MonoType::TypeVar(parameter)) => decl
+                Type::Mono(MonoType::Generic(parameter)) => decl
                     .generics
                     .iter()
                     .position(|(name, _)| name.node == parameter.node)
                     .map(|position| {
                         bounds
                             .get(position)
-                            .and_then(|(_, bound)| bound.as_ref())
+                            .and_then(|arg| arg.bound.as_ref())
                             .is_some_and(|bound| bound.node == skill)
                     }),
                 _ => None,
@@ -724,7 +734,7 @@ pub fn unpack_expr<'a>(
                     .map(|t| t.node.clone())
                     .unwrap_or_else(|| infer_type(gst, &var.value));
                 match &b2_type {
-                    Type::Mono(MonoType::TypeVar(ident)) => {
+                    Type::Mono(MonoType::StructType(ident)) => {
                         match gst.lookup_struct_decl(ident.node) {
                             Some(struct_decl) => match struct_decl.fields.contains_key(&field) {
                                 true => match &var.value.node {
@@ -941,7 +951,51 @@ fn validate_enum_construction<'a>(
             got: values.len(),
         });
     }
+    let mut bindings = unify::Bindings::new();
+    for (value, expected_type) in values.iter().zip(payloads.iter()) {
+        let span = value.span.clone();
+        let inferred_type = infer_type(&gst, value);
+        if let Err(mismatch) = unify::unify(
+            gst,
+            &decl.generics,
+            expected_type,
+            &inferred_type,
+            &mut bindings,
+        ) {
+            return Err(match mismatch {
+                unify::Mismatch::Types => IE::EnumTypeMissmatch {
+                    r#enum: ident.clone(),
+                    inferred_type: Spanned::new(span, inferred_type),
+                    expected_type: expected_type.clone(),
+                },
+                unify::Mismatch::BoundNotMet {
+                    generic,
+                    skill,
+                    actual,
+                } => IE::GenericBoundNotMet {
+                    r#enum: ident.clone(),
+                    generic,
+                    skill,
+                    actual: Spanned::new(span, actual),
+                },
+                unify::Mismatch::Conflict {
+                    generic,
+                    bound_to,
+                    actual,
+                } => IE::GenericConflict {
+                    r#enum: ident.clone(),
+                    generic,
+                    bound_to,
+                    actual: Spanned::new(span, actual),
+                },
+            });
+        }
+    }
     Ok(values)
+}
+
+pub fn compare_type<'a>(gst: &GlobalSymbolTable<'a>, expected: &Type<'a>, actual: &Type<'a>) -> bool {
+    unify::unify(gst, &[], expected, actual, &mut unify::Bindings::new()).is_ok()
 }
 
 fn eval_all<'a>(

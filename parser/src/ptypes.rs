@@ -18,7 +18,7 @@ use common::{
         },
     },
     spanned::{Span, Spanned},
-    types::{MonoType, PolyType, Type},
+    types::{GenericArg, MonoType, PolyType, Type},
 };
 use nom::{
     Parser,
@@ -124,12 +124,13 @@ impl<'a> TypeParser {
                                 multispace0,
                             ),
                             (
-                                spanned(parse_identifier),
+                                spanned(TypeParser::parse_type),
                                 opt(preceded(
                                     (multispace1, tag(FUNCTION_GENERIC_SKILL_KW), multispace1),
                                     spanned(parse_identifier),
                                 )),
-                            ),
+                            )
+                                .map(|(ty, bound)| GenericArg::new(ty, bound)),
                         ),
                         (multispace0, tag(FUNCTION_GENERICS_END_KW), multispace0),
                     ),

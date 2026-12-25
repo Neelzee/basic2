@@ -363,6 +363,13 @@ macro_rules! lyv {
 }
 
 #[macro_export]
+macro_rules! lyg {
+    ($t:expr) => {
+        Type::Mono(MonoType::Generic($t.into()))
+    };
+}
+
+#[macro_export]
 macro_rules! hashmap {
     () => {
         ::std::collections::HashMap::new()

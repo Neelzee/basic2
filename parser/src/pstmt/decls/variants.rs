@@ -83,7 +83,7 @@ pub struct StructDeclaration<'a> {
 
 impl<'a> AsB2Type<'a> for StructDeclaration<'a> {
     fn as_b2_type(&self) -> Type<'a> {
-        Type::Mono(MonoType::TypeVar(self.identifier.clone()))
+        Type::Mono(MonoType::StructType(self.identifier.clone()))
     }
 }
 

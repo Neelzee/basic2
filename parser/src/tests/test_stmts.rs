@@ -17,7 +17,7 @@ use crate::{
 };
 use common::types::{MonoType, PolyType, Type};
 use p_macros::{
-    b2, create_return_type, hashmap, lbop, leel, lfin, lfne, lg, lprt, ltype, lv, lvda, lvdar, lyv,
+    b2, create_return_type, hashmap, lbop, leel, lfin, lfne, lg, lprt, ltype, lv, lvda, lvdar, lyg,
     rt,
 };
 use rstest::rstest;
@@ -572,7 +572,7 @@ fn test_parse_function_invocation(#[case] input: &str, #[case] expected: PStmt) 
 )]
 #[case(
     r##"ALIAS Foo[T] = (INT, (INT, T));"##,
-    PStmt::Decl(Decl::TypeDecl(TypeAlias::new("Foo".into(), vec![(common::spanned::Spanned::empty("T"), Vec::new())], ltype!((INT, ltype!((INT, lyv!("T"))))).into())))
+    PStmt::Decl(Decl::TypeDecl(TypeAlias::new("Foo".into(), vec![(common::spanned::Spanned::empty("T"), Vec::new())], ltype!((INT, ltype!((INT, lyg!("T"))))).into())))
 )]
 fn test_parse_type_alias(#[case] input: &str, #[case] expected: PStmt) {
     let input = Input::new(input);

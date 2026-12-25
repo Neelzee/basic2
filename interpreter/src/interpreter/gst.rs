@@ -311,12 +311,12 @@ pub fn lookup_native_method<'a>(
                 _ => Err(IE::FnErrArgumentParity { expected: 1, got: xs.len() })
             }))
         },
-        (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::TypeVar(id)))
+        (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::EnumType(id)))
             if gst.lookup_enum_decl(id.node).is_some() =>
         {
             Some(MethodImpl::Native(|gst, xs| enum_equality(gst, xs)))
         }
-        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::TypeVar(id)))
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::EnumType(id)))
             if gst.lookup_enum_decl(id.node).is_some() =>
         {
             Some(MethodImpl::Native(|gst, xs| enum_show(gst, xs)))

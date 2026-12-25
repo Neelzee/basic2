@@ -31,7 +31,7 @@ type FunImplComps<'a> = (
     // Function body
     Vec<PStmt<'a>>,
 );
-type FunDeclComps<'a> = (
+pub type FunDeclComps<'a> = (
     // Identifier
     Spanned<&'a str>,
     // Generics with restrictions

@@ -83,6 +83,62 @@ impl<'a> Type<'a> {
     pub fn r#struct(identifier: Spanned<&'a str>) -> Self {
         Self::Mono(MonoType::StructType(identifier))
     }
+
+    pub fn generic(identifier: Spanned<&'a str>) -> Self {
+        Self::Mono(MonoType::Generic(identifier))
+    }
+
+    pub fn enum_type(identifier: Spanned<&'a str>) -> Self {
+        Self::Mono(MonoType::EnumType(identifier))
+    }
+
+    pub fn bind_generics(self, generics: &[&str]) -> Self {
+        match self {
+            Self::Mono(MonoType::TypeVar(id)) if generics.contains(&id.node) => {
+                Self::Mono(MonoType::Generic(id))
+            }
+            Self::Mono(MonoType::TypeVarGen {
+                ident,
+                generics: args,
+            }) => Self::Mono(MonoType::TypeVarGen {
+                ident,
+                generics: args
+                    .into_iter()
+                    .map(|arg| arg.map_type(|ty| ty.bind_generics(generics)))
+                    .collect(),
+            }),
+            Self::Poly(poly) => Self::Poly(match poly {
+                PolyType::List(inner) => PolyType::List(bind_boxed(inner, generics)),
+                PolyType::Tuple { fst, snd } => PolyType::Tuple {
+                    fst: bind_boxed(fst, generics),
+                    snd: bind_boxed(snd, generics),
+                },
+                PolyType::FnType { input, output } => PolyType::FnType {
+                    input: bind_boxed(input, generics),
+                    output: bind_boxed(output, generics),
+                },
+            }),
+            other => other,
+        }
+    }
+}
+
+fn bind_boxed<'a>(t: Box<Spanned<Type<'a>>>, generics: &[&str]) -> Box<Spanned<Type<'a>>> {
+    let Spanned { span, node } = *t;
+    Box::new(Spanned {
+        span,
+        node: node.bind_generics(generics),
+    })
+}
+
+impl<'a> Spanned<Type<'a>> {
+    pub fn bind_generics(self, generics: &[&str]) -> Self {
+        let Spanned { span, node } = self;
+        Spanned {
+            span,
+            node: node.bind_generics(generics),
+        }
+    }
 }
 
 impl<'a> ToB2 for Type<'a> {
@@ -115,15 +171,14 @@ impl<'a> ToB2 for MonoType<'a> {
             MonoType::Float => FLOAT_TYPE_KW.to_string(),
             MonoType::Bool => BOOL_TYPE_KW.to_string(),
             MonoType::SelfType => SELF_TYPE_KW.to_string(),
-            MonoType::TypeVar(v) => v.to_string(),
+            MonoType::TypeVar(v) | MonoType::Generic(v) | MonoType::EnumType(v) => v.to_string(),
             MonoType::TypeVarGen { ident, generics } => format!(
                 "{ident}{FUNCTION_GENERICS_START_KW}{}{FUNCTION_GENERICS_END_KW}",
                 generics
-                    .into_iter()
-                    .map(|(s, r)| if let Some(r) = r {
-                        format!("{s} KNOWS {r}")
-                    } else {
-                        s.node.to_string()
+                    .iter()
+                    .map(|arg| match &arg.bound {
+                        Some(bound) => format!("{} KNOWS {bound}", arg.ty.node.to_b2()),
+                        None => arg.ty.node.to_b2(),
                     })
                     .collect::<Vec<_>>()
                     .join(FUNCTION_GENERICS_DELIMITER_KW)

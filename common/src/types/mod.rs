@@ -20,9 +20,11 @@ pub enum MonoType<'a> {
     SelfType,
     /// Can be a Type alias, a generic, and a struct
     TypeVar(Spanned<&'a str>),
+    Generic(Spanned<&'a str>),
+    EnumType(Spanned<&'a str>),
     TypeVarGen {
         ident: Spanned<&'a str>,
-        generics: Vec<(Spanned<&'a str>,  Option<Spanned<&'a str>>)>,
+        generics: Vec<GenericArg<'a>>,
     },
     /// # Example
     ///
@@ -39,6 +41,26 @@ pub enum MonoType<'a> {
     EnumVariant(Spanned<&'a str>, Spanned<&'a str>),
     StructType(Spanned<&'a str>),
     SentinelType,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct GenericArg<'a> {
+    pub ty: Spanned<Type<'a>>,
+    pub bound: Option<Spanned<&'a str>>,
+}
+
+impl<'a> GenericArg<'a> {
+    pub fn new(ty: Spanned<Type<'a>>, bound: Option<Spanned<&'a str>>) -> Self {
+        Self { ty, bound }
+    }
+
+    pub fn map_type(self, f: impl FnOnce(Type<'a>) -> Type<'a>) -> Self {
+        let Spanned { span, node } = self.ty;
+        Self {
+            ty: Spanned::new(span, f(node)),
+            bound: self.bound,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
