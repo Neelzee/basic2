@@ -1,0 +1,12 @@
+BEGIN MODULE Disguise
+IMPORT MODULE Geometry WITH
+  DISGUISE FUNCTION bump TO next;
+  DISGUISE VARIABLE unit TO one;
+  DISGUISE TYPE Point TO Spot;
+  TAKE VARIABLE origin;
+  TAKE FUNCTION norm;
+END
+LET here: Spot = origin;
+INVOKE PRINT(next(one));
+INVOKE PRINT(norm(here));
+MODULE Disguise END

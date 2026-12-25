@@ -591,7 +591,7 @@ fn test_parse_type_alias(#[case] input: &str, #[case] expected: PStmt) {
 #[case::variable_assignment(r##"LET foo = "bar""##)]
 #[case::variable_reassignment(r##"foo = "bar""##)]
 #[case::variable_reassignment_add(r##"foo += "bar""##)]
-#[case::import(r##"USE Foobar"##)]
+#[case::import(r##"IMPORT MODULE Foobar"##)]
 #[case::function_invocation(r##"INVOKE Foo()"##)]
 fn test_parse_stmts_fail_with_missing_end_stmt_kw(#[case] input: &str) {
     let input = Input::new(input);

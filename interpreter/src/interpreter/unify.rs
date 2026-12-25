@@ -1,5 +1,6 @@
 use crate::interpreter::{gst::GlobalSymbolTable, knows_skill};
 use common::{
+    identifier::Identifier,
     spanned::Spanned,
     types::{GenericArg, MonoType, PolyType, Type},
 };
@@ -26,9 +27,19 @@ pub enum Mismatch<'a> {
 pub fn skill_key<'a>(ty: &Type<'a>) -> Type<'a> {
     match ty {
         Type::Mono(MonoType::EnumVariant(ident, _) | MonoType::TypeVarGen { ident, .. }) => {
-            Type::enum_type(ident.clone())
+            Type::enum_type(ident.identifier())
         }
         other => other.clone().dispatch_key(),
+    }
+}
+
+fn named<'a>(ty: &MonoType<'a>) -> Option<Identifier<'a>> {
+    match ty {
+        MonoType::EnumType(id) | MonoType::StructType(id) => Some(id.node),
+        MonoType::EnumVariant(id, _) | MonoType::TypeVarGen { ident: id, .. } => {
+            Some(id.node.identifier())
+        }
+        _ => None,
     }
 }
 
@@ -142,17 +153,23 @@ pub fn unify<'a>(
         (Type::Mono(MonoType::Generic(name)), _) => bind(gst, declared, name, actual, bindings),
         (Type::Mono(MonoType::SelfType), Type::Mono(_)) => Ok(()),
         (
-            Type::Mono(MonoType::EnumType(expected) | MonoType::TypeVarGen { ident: expected, .. }),
+            Type::Mono(
+                expected @ (MonoType::EnumType(_) | MonoType::TypeVarGen { .. }),
+            ),
             Type::Mono(MonoType::EnumVariant(kind, _)),
-        ) if expected.node == kind.node => Ok(()),
+        ) if named(expected) == Some(kind.node.identifier()) => Ok(()),
         (
-            Type::Mono(MonoType::EnumVariant(expected, _) | MonoType::EnumType(expected)),
-            Type::Mono(MonoType::EnumVariant(kind, _) | MonoType::TypeVarGen { ident: kind, .. }),
-        ) if expected.node == kind.node => Ok(()),
+            Type::Mono(expected @ (MonoType::EnumVariant(..) | MonoType::EnumType(_))),
+            Type::Mono(
+                kind @ (MonoType::EnumVariant(..) | MonoType::TypeVarGen { .. }),
+            ),
+        ) if named(expected).is_some() && named(expected) == named(kind) => Ok(()),
         (
-            Type::Mono(MonoType::StructType(expected) | MonoType::TypeVarGen { ident: expected, .. }),
-            Type::Mono(MonoType::StructType(actual)),
-        ) if expected.node == actual.node => Ok(()),
+            Type::Mono(
+                expected @ (MonoType::StructType(_) | MonoType::TypeVarGen { .. }),
+            ),
+            Type::Mono(actual @ MonoType::StructType(_)),
+        ) if named(expected).is_some() && named(expected) == named(actual) => Ok(()),
         (
             Type::Mono(MonoType::TypeVarGen {
                 ident: expected_ident,

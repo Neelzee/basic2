@@ -1,0 +1,4 @@
+BEGIN MODULE Loaded
+INVOKE PRINT("loaded");
+LET count = 0;
+MODULE Loaded END

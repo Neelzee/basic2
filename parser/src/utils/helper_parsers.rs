@@ -5,7 +5,7 @@ use crate::{
 };
 use common::{
     consts::pstms::{
-        ASSIGNMENT_KW, MULTI_LINE_COMMENT_END_KW, MULTI_LINE_COMMENT_START_KW,
+        ASSIGNMENT_KW, MODULE_PATH_KW, MULTI_LINE_COMMENT_END_KW, MULTI_LINE_COMMENT_START_KW,
         SINGLE_LINE_COMMENT_END_KW, SINGLE_LINE_COMMENT_KW, UNUSED_IDENTIFIER_KW,
     },
     spanned::{Span, Spanned},
@@ -27,6 +27,18 @@ pub fn parse_identifier<'a>(input: Input<'a>) -> B2PResult<'a, &'a str> {
         recognize((
             alt((tag(UNUSED_IDENTIFIER_KW), alpha1)),
             many0(alt((alphanumeric1, tag(UNUSED_IDENTIFIER_KW)))),
+        )),
+    )
+    .map(|s: Input<'a>| -> &'a str { &s })
+    .parse(input)
+}
+
+pub fn parse_qualified_identifier<'a>(input: Input<'a>) -> B2PResult<'a, &'a str> {
+    context(
+        "qualified-identifier",
+        recognize((
+            parse_identifier,
+            many0((tag(MODULE_PATH_KW), parse_identifier)),
         )),
     )
     .map(|s: Input<'a>| -> &'a str { &s })

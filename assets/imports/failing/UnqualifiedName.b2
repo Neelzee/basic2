@@ -1,0 +1,4 @@
+BEGIN MODULE UnqualifiedName
+IMPORT MODULE Geometry;
+INVOKE PRINT(unit);
+MODULE UnqualifiedName END

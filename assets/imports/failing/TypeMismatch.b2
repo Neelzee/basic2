@@ -1,0 +1,4 @@
+BEGIN MODULE TypeMismatch
+IMPORT MODULE Geometry;
+INVOKE PRINT(Geometry<-bump("one"));
+MODULE TypeMismatch END

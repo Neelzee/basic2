@@ -1,0 +1,6 @@
+BEGIN MODULE TotalImport
+IMPORT MODULE Geometry;
+INVOKE PRINT(Geometry<-unit);
+INVOKE PRINT(Geometry<-bump(41));
+INVOKE PRINT(Geometry<-norm(Geometry<-origin));
+MODULE TotalImport END

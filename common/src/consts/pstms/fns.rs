@@ -22,3 +22,6 @@ pub const FUNCTION_GENERIC_SKILL_SEP_KW: &'static str = ",";
 
 pub const FUNCTION_INVOCATION_START_KW: &'static str = "INVOKE";
 pub const FUNCTION_INVOCATION_END: &'static str = ";";
+
+pub const FUNCTION_RECEIVER_KW: &'static str = "ON";
+pub const FUNCTION_RECEIVER_SKILL_KW: &'static str = "AS";

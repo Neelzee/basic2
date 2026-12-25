@@ -13,6 +13,8 @@ pub struct FunctionImplementation<'a> {
     pub identifier: Spanned<&'a str>,
     pub parameters: Vec<(Spanned<&'a str>, Option<Spanned<PExpr<'a>>>)>,
     pub body: Vec<PStmt<'a>>,
+    pub module: Option<&'a str>,
+    pub scope: usize,
 }
 
 impl<'a> FunctionImplementation<'a> {
@@ -53,6 +55,8 @@ impl<'a> Impl<'a> {
             identifier,
             parameters,
             body,
+            module: None,
+            scope: 0,
         })
     }
 

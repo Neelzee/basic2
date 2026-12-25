@@ -1,0 +1,189 @@
+================
+Qualified variable
+================
+
+BEGIN MODULE T
+LET a = Foo<-x;
+MODULE T END
+
+
+---
+
+(source_file
+  module_name: (ident)
+  (var_decl
+    name: (ident)
+    value: (qualified_ident
+      (ident)
+      (ident)))
+  module_name: (ident))
+
+================
+Qualified call and nested path
+================
+
+BEGIN MODULE T
+LET a = Foo<-f(1);
+LET b = Outer<-Inner<-limit;
+MODULE T END
+
+
+---
+
+(source_file
+  module_name: (ident)
+  (var_decl
+    name: (ident)
+    value: (fn_call
+      function: (qualified_ident
+        (ident)
+        (ident))
+      args: (int)))
+  (var_decl
+    name: (ident)
+    value: (qualified_ident
+      (ident)
+      (ident)
+      (ident)))
+  module_name: (ident))
+
+================
+Qualified type, struct and enum
+================
+
+BEGIN MODULE T
+LET c: Foo<-Person = STRUCTURE Foo<-Person WITH IMPL name = "a"; END;
+LET d = Foo<-Days.Monday;
+MODULE T END
+
+
+---
+
+(source_file
+  module_name: (ident)
+  (var_decl
+    name: (ident)
+    type: (type
+      (enum_type
+        enum: (qualified_ident
+          (ident)
+          (ident))))
+    value: (struct
+      struct: (qualified_ident
+        (ident)
+        (ident))
+      field: (ident)
+      value: (string)))
+  (var_decl
+    name: (ident)
+    value: (enum
+      (qualified_ident
+        (ident)
+        (ident))
+      (ident)))
+  module_name: (ident))
+
+================
+Method call statement
+================
+
+BEGIN MODULE T
+INVOKE scale(2) ON me;
+MODULE T END
+
+
+---
+
+(source_file
+  module_name: (ident)
+  (invoke_fn
+    (method_call
+      (fn_call
+        function: (ident)
+        args: (int))
+      receiver: (ident)))
+  module_name: (ident))
+
+================
+Method call with skill
+================
+
+BEGIN MODULE T
+INVOKE shout() ON me AS Foo<-Loud;
+MODULE T END
+
+
+---
+
+(source_file
+  module_name: (ident)
+  (invoke_fn
+    (method_call
+      (fn_call
+        function: (ident))
+      receiver: (ident)
+      skill: (qualified_ident
+        (ident)
+        (ident))))
+  module_name: (ident))
+
+================
+Method call expression with grouped receiver
+================
+
+BEGIN MODULE T
+LET e = scale(2) ON (1 + 2);
+MODULE T END
+
+
+---
+
+(source_file
+  module_name: (ident)
+  (var_decl
+    name: (ident)
+    value: (method_call
+      (fn_call
+        function: (ident)
+        args: (int))
+      receiver: (group
+        (binop
+          (int)
+          (int)))))
+  module_name: (ident))
+
+================
+Receiver stops before an operator
+================
+
+BEGIN MODULE T
+LET e = scale(2) ON me + 1;
+MODULE T END
+
+
+---
+
+(source_file
+  module_name: (ident)
+  (var_decl
+    name: (ident)
+    value: (binop
+      (method_call
+        (fn_call
+          function: (ident)
+          args: (int))
+        receiver: (ident))
+      (int)))
+  module_name: (ident))
+
+================
+Skill qualifier without receiver is an error
+:error
+================
+
+BEGIN MODULE T
+INVOKE shout() AS Loud;
+MODULE T END
+
+---
+

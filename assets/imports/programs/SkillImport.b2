@@ -1,0 +1,13 @@
+BEGIN MODULE SkillImport
+IMPORT MODULE Greeter WITH
+  TAKE SKILL Loud;
+  TAKE FUNCTION hello;
+END
+INT KNOWS Loud WITH
+  IMPL shout(x) DOES
+    RETURN "LOUD";
+  END
+END
+INVOKE PRINT(shout() ON 1 AS Loud);
+INVOKE PRINT(hello("you"));
+MODULE SkillImport END

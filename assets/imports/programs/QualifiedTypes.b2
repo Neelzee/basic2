@@ -1,0 +1,8 @@
+BEGIN MODULE QualifiedTypes
+IMPORT MODULE Geometry;
+LET here: Geometry<-Point = STRUCTURE Geometry<-Point WITH
+  IMPL x = 1;
+  IMPL y = 1;
+END;
+INVOKE PRINT(Geometry<-norm(here));
+MODULE QualifiedTypes END

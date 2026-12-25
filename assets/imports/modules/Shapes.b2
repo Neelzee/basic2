@@ -1,0 +1,13 @@
+BEGIN MODULE Shapes
+IMPORT MODULE Geometry;
+
+LET corner = STRUCTURE Geometry<-Point WITH
+  IMPL x = 3;
+  IMPL y = 4;
+END;
+
+DECL perimeter(INT) : INT;
+IMPL perimeter(side) DOES
+  RETURN Geometry<-bump(side) * 4;
+END
+MODULE Shapes END

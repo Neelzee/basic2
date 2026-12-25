@@ -1,0 +1,9 @@
+BEGIN MODULE LoadedOnce
+IMPORT MODULE Loaded;
+IMPORT MODULE Loaded REBRAND AS Other;
+DO
+  IMPORT MODULE Loaded REBRAND AS Inner;
+  INVOKE PRINT(Inner<-count);
+END
+INVOKE PRINT(Other<-count);
+MODULE LoadedOnce END

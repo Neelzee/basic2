@@ -60,7 +60,7 @@ macro_rules! b2 {
         END
     ) => {
         PExpr::Struct {
-            ident: $crate::id!($ident),
+            ident: $crate::sp!(common::identifier::Reference::written(stringify!($ident))),
             field_implementations: hashmap![$( ($crate::id!($field), $crate::sp!($expr.into())), )*]
         }
     };
@@ -319,7 +319,7 @@ macro_rules! ltype {
     (
         $id:expr ; $va:expr
     ) => {
-        Type::Mono(MonoType::EnumVariant($id.into(), $va.into()))
+        Type::Mono(MonoType::EnumVariant(common::spanned::Spanned::empty(common::identifier::Reference::written($id)), $va.into()))
     };
     (
         [ $($i:tt)+ ]

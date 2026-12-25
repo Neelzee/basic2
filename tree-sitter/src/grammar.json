@@ -128,7 +128,11 @@
         },
         {
           "type": "SYMBOL",
-          "name": "use_stmt"
+          "name": "import_total"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "import_partial"
         },
         {
           "type": "SYMBOL",
@@ -148,12 +152,70 @@
         }
       ]
     },
-    "use_stmt": {
+    "import_total": {
       "type": "SEQ",
       "members": [
         {
           "type": "STRING",
-          "value": "USE"
+          "value": "IMPORT"
+        },
+        {
+          "type": "STRING",
+          "value": "MODULE"
+        },
+        {
+          "type": "FIELD",
+          "name": "module",
+          "content": {
+            "type": "SYMBOL",
+            "name": "ident"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "REBRAND"
+                },
+                {
+                  "type": "STRING",
+                  "value": "AS"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "rename",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "ident"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "STRING",
+          "value": ";"
+        }
+      ]
+    },
+    "import_partial": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "IMPORT"
+        },
+        {
+          "type": "STRING",
+          "value": "MODULE"
         },
         {
           "type": "FIELD",
@@ -165,7 +227,134 @@
         },
         {
           "type": "STRING",
+          "value": "WITH"
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_import_item"
+          }
+        },
+        {
+          "type": "STRING",
+          "value": "END"
+        }
+      ]
+    },
+    "_import_item": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "import_take"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "import_disguise"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "import_total"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "import_partial"
+        }
+      ]
+    },
+    "import_take": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "TAKE"
+        },
+        {
+          "type": "FIELD",
+          "name": "kind",
+          "content": {
+            "type": "SYMBOL",
+            "name": "import_kind"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "SYMBOL",
+            "name": "ident"
+          }
+        },
+        {
+          "type": "STRING",
           "value": ";"
+        }
+      ]
+    },
+    "import_disguise": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "DISGUISE"
+        },
+        {
+          "type": "FIELD",
+          "name": "kind",
+          "content": {
+            "type": "SYMBOL",
+            "name": "import_kind"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "SYMBOL",
+            "name": "ident"
+          }
+        },
+        {
+          "type": "STRING",
+          "value": "TO"
+        },
+        {
+          "type": "FIELD",
+          "name": "rename",
+          "content": {
+            "type": "SYMBOL",
+            "name": "ident"
+          }
+        },
+        {
+          "type": "STRING",
+          "value": ";"
+        }
+      ]
+    },
+    "import_kind": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "VARIABLE"
+        },
+        {
+          "type": "STRING",
+          "value": "FUNCTION"
+        },
+        {
+          "type": "STRING",
+          "value": "TYPE"
+        },
+        {
+          "type": "STRING",
+          "value": "SKILL"
+        },
+        {
+          "type": "STRING",
+          "value": "MODULE"
         }
       ]
     },
@@ -400,8 +589,17 @@
           "value": "INVOKE"
         },
         {
-          "type": "SYMBOL",
-          "name": "fn_call"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "method_call"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "fn_call"
+            }
+          ]
         },
         {
           "type": "STRING",
@@ -878,7 +1076,7 @@
                   "members": [
                     {
                       "type": "FIELD",
-                      "name": "restriction",
+                      "name": "prerequisite",
                       "content": {
                         "type": "SYMBOL",
                         "name": "ident"
@@ -895,7 +1093,7 @@
                           },
                           {
                             "type": "FIELD",
-                            "name": "restriction",
+                            "name": "prerequisite",
                             "content": {
                               "type": "SYMBOL",
                               "name": "ident"
@@ -1511,7 +1709,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "ident"
+          "name": "_name"
         },
         {
           "type": "SYMBOL",
@@ -1520,6 +1718,10 @@
         {
           "type": "SYMBOL",
           "name": "unary_expr"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "method_call"
         },
         {
           "type": "SYMBOL",
@@ -1559,6 +1761,151 @@
         }
       ]
     },
+    "_receiver": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "int"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "float"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "bool"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "string"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "nil"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_name"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "group"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "list_lit"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "enum"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "tuple"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "struct_index"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "struct"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "fn_call"
+        }
+      ]
+    },
+    "qualified_ident": {
+      "type": "PREC_LEFT",
+      "value": 0,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "ident"
+          },
+          {
+            "type": "REPEAT1",
+            "content": {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "<-"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "ident"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "_name": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "qualified_ident"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "ident"
+        }
+      ]
+    },
+    "method_call": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "fn_call"
+        },
+        {
+          "type": "STRING",
+          "value": "ON"
+        },
+        {
+          "type": "FIELD",
+          "name": "receiver",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_receiver"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "AS"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "skill",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_name"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        }
+      ]
+    },
     "fn_call": {
       "type": "SEQ",
       "members": [
@@ -1567,7 +1914,7 @@
           "name": "function",
           "content": {
             "type": "SYMBOL",
-            "name": "ident"
+            "name": "_name"
           }
         },
         {
@@ -1629,7 +1976,7 @@
           "name": "struct",
           "content": {
             "type": "SYMBOL",
-            "name": "ident"
+            "name": "_name"
           }
         },
         {
@@ -1745,7 +2092,7 @@
       "members": [
         {
           "type": "SYMBOL",
-          "name": "ident"
+          "name": "_name"
         },
         {
           "type": "STRING",
@@ -2268,7 +2615,7 @@
           "name": "enum",
           "content": {
             "type": "SYMBOL",
-            "name": "ident"
+            "name": "_name"
           }
         },
         {
@@ -2432,20 +2779,20 @@
   ],
   "conflicts": [
     [
-      "_expr",
-      "enum_type"
-    ],
-    [
-      "nil",
-      "type"
-    ],
-    [
       "enum",
       "enum_type"
     ],
     [
-      "generic_param",
+      "_expr",
       "enum_type"
+    ],
+    [
+      "struct_decl",
+      "_name"
+    ],
+    [
+      "nil",
+      "type"
     ]
   ],
   "precedences": [],

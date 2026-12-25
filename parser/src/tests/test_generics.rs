@@ -116,7 +116,7 @@ fn skill_generics_apply_to_its_methods() {
 
 fn applied(name: &'static str, args: Vec<GenericArg<'static>>) -> Type<'static> {
     Type::Mono(MonoType::TypeVarGen {
-        ident: Spanned::empty(name),
+        ident: Spanned::empty(common::identifier::Reference::written(name)),
         generics: args,
     })
 }

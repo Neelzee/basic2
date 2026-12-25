@@ -1,0 +1,13 @@
+BEGIN MODULE EnumImport
+IMPORT MODULE Calendar;
+LET today: Calendar<-Days = Calendar<-Days.Monday;
+LET next: Calendar<-Days = Calendar<-tomorrow(today);
+WHEN next THEN
+  Calendar<-Days.Tuesday FOLLOWS
+    INVOKE PRINT("tuesday");
+  END
+  Calendar<-Days.Monday FOLLOWS
+    INVOKE PRINT("monday");
+  END
+END
+MODULE EnumImport END

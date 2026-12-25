@@ -1,0 +1,251 @@
+================
+Total import
+================
+
+BEGIN MODULE T
+IMPORT MODULE Foo;
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (import_total
+    (ident))
+  (ident))
+
+================
+Total import with rename
+================
+
+BEGIN MODULE T
+IMPORT MODULE Foo REBRAND AS Bar;
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (import_total
+    (ident)
+    (ident))
+  (ident))
+
+================
+Empty partial import
+================
+
+BEGIN MODULE T
+IMPORT MODULE Foo WITH END
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (import_partial
+    (ident))
+  (ident))
+
+================
+Partial import with every kind
+================
+
+BEGIN MODULE T
+IMPORT MODULE Foo WITH
+  TAKE VARIABLE a;
+  TAKE FUNCTION b;
+  TAKE TYPE C;
+  TAKE SKILL D;
+  TAKE MODULE E;
+END
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (import_partial
+    (ident)
+    (import_take
+      (import_kind)
+      (ident))
+    (import_take
+      (import_kind)
+      (ident))
+    (import_take
+      (import_kind)
+      (ident))
+    (import_take
+      (import_kind)
+      (ident))
+    (import_take
+      (import_kind)
+      (ident)))
+  (ident))
+
+================
+Partial import with disguise
+================
+
+BEGIN MODULE T
+IMPORT MODULE Foo WITH
+  TAKE TYPE Person;
+  DISGUISE VARIABLE nope TO no_thanks;
+  DISGUISE FUNCTION area TO surface;
+  DISGUISE MODULE Util TO U;
+END
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (import_partial
+    (ident)
+    (import_take
+      (import_kind)
+      (ident))
+    (import_disguise
+      (import_kind)
+      (ident)
+      (ident))
+    (import_disguise
+      (import_kind)
+      (ident)
+      (ident))
+    (import_disguise
+      (import_kind)
+      (ident)
+      (ident)))
+  (ident))
+
+================
+Nested imports three levels deep
+================
+
+BEGIN MODULE T
+IMPORT MODULE Foo WITH
+  TAKE TYPE Person;
+  IMPORT MODULE Util REBRAND AS U;
+  IMPORT MODULE Bar WITH
+    TAKE VARIABLE limit;
+    IMPORT MODULE Baz WITH
+      TAKE TYPE Days;
+    END
+  END
+END
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (import_partial
+    (ident)
+    (import_take
+      (import_kind)
+      (ident))
+    (import_total
+      (ident)
+      (ident))
+    (import_partial
+      (ident)
+      (import_take
+        (import_kind)
+        (ident))
+      (import_partial
+        (ident)
+        (import_take
+          (import_kind)
+          (ident)))))
+  (ident))
+
+================
+Imports mixed with other statements
+================
+
+BEGIN MODULE T
+IMPORT MODULE Foo;
+LET x = 1;
+IMPORT MODULE Bar WITH
+  TAKE VARIABLE y;
+END
+INVOKE PRINT(x);
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (import_total
+    (ident))
+  (var_decl
+    (ident)
+    (int))
+  (import_partial
+    (ident)
+    (import_take
+      (import_kind)
+      (ident)))
+  (invoke_fn
+    (fn_call
+      (ident)
+      (ident)))
+  (ident))
+
+================
+Take without a kind is an error
+:error
+================
+
+BEGIN MODULE T
+IMPORT MODULE Foo WITH
+  TAKE a;
+END
+MODULE T END
+
+---
+
+
+
+================
+Disguise without TO is an error
+:error
+================
+
+BEGIN MODULE T
+IMPORT MODULE Foo WITH
+  DISGUISE VARIABLE a b;
+END
+MODULE T END
+
+---
+
+
+
+================
+Import without MODULE is an error
+:error
+================
+
+BEGIN MODULE T
+IMPORT Foo;
+MODULE T END
+
+---
+
+
+
+================
+Old USE keyword is an error
+:error
+================
+
+BEGIN MODULE T
+USE Foo;
+MODULE T END
+
+---
+
+

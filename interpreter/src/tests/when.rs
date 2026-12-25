@@ -13,11 +13,20 @@ pub(super) fn run(src: &'static str) -> Result<Vec<String>, String> {
 }
 
 pub(super) fn run_with_input(src: &'static str, input: &[&str]) -> Result<Vec<String>, String> {
+    run_in(src, input, ".")
+}
+
+pub(super) fn run_in(
+    src: &'static str,
+    input: &[&str],
+    module_root: &str,
+) -> Result<Vec<String>, String> {
     let out = Rc::new(RefCell::new(Vec::new()));
     let sink = out.clone();
     let queue: VecDeque<String> = input.iter().map(|s| s.to_string()).collect();
     let queue = Rc::new(RefCell::new(queue));
     let mut gst = load_prelude(GlobalSymbolTable::new())
+        .with_module_root(module_root)
         .with_printer(Printer::new(move |s| sink.borrow_mut().push(s.to_string())))
         .with_reader(Reader::new(move |_| queue.borrow_mut().pop_front()));
     let module = match PModule::parse_program(Input::new(src)) {

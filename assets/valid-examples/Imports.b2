@@ -1,8 +1,10 @@
 BEGIN MODULE Imports
-USE ImportBar;
-USE ImportFoo;
+IMPORT MODULE ImportBar;
+IMPORT MODULE ImportFoo WITH
+  TAKE FUNCTION Foo;
+END
 IMPL Foo() DOES
-  INVOKE PRINT(Bar);
+  INVOKE PRINT(ImportBar<-Bar);
 END
 LET _ = Foo();
 MODULE Imports END

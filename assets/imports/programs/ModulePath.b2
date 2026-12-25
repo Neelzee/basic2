@@ -1,0 +1,5 @@
+BEGIN MODULE ModulePath
+IMPORT MODULE Shapes;
+INVOKE PRINT(Shapes<-Geometry<-unit);
+INVOKE PRINT(Shapes<-perimeter(2));
+MODULE ModulePath END

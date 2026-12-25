@@ -2,7 +2,7 @@ use crate::{
     common::utils::{infer_type, nil},
     interpreter::{
         eval_expr,
-        gst::GlobalSymbolTable,
+        gst::{AsIdentifier, GlobalSymbolTable},
         gstate::{Completion, IE, IR},
         interpret,
     },
@@ -119,11 +119,11 @@ pub fn match_pattern<'a>(
         }
 
         (WhenMatch::TupleBranch { fst, snd, .. }, PExpr::Tuple(a, b)) => {
-            match_expr(fst, a, &mut binds) && match_expr(snd, b, &mut binds)
+            match_expr(gst, fst, a, &mut binds) && match_expr(gst, snd, b, &mut binds)
         }
 
         (WhenMatch::EnumBranch { r#enum, .. }, PExpr::Enum { .. }) => {
-            match_expr(r#enum, val, &mut binds)
+            match_expr(gst, r#enum, val, &mut binds)
         }
 
         (WhenMatch::Literal { value, .. }, PExpr::Literal(v)) => value == v,
@@ -154,6 +154,7 @@ pub fn match_pattern<'a>(
 }
 
 fn match_expr<'a>(
+    gst: &GlobalSymbolTable<'a>,
     pat: &PExpr<'a>,
     val: &Spanned<PExpr<'a>>,
     binds: &mut Vec<Binding<'a>>,
@@ -164,14 +165,14 @@ fn match_expr<'a>(
             binds.push((Spanned::empty(*name), val.clone()));
             true
         }
-        (PExpr::Group(inner), _) => match_expr(&inner.node, val, binds),
+        (PExpr::Group(inner), _) => match_expr(gst, &inner.node, val, binds),
         (PExpr::Nil, PExpr::Nil) => true,
         (PExpr::Literal(p), PExpr::Literal(v)) => p == v,
         (PExpr::Tuple(pa, pb), PExpr::Tuple(a, b)) => {
-            match_expr(&pa.node, a, binds) && match_expr(&pb.node, b, binds)
+            match_expr(gst, &pa.node, a, binds) && match_expr(gst, &pb.node, b, binds)
         }
         (PExpr::List(ps), PExpr::List(xs)) => {
-            ps.len() == xs.len() && ps.iter().zip(xs).all(|(p, x)| match_expr(&p.node, x, binds))
+            ps.len() == xs.len() && ps.iter().zip(xs).all(|(p, x)| match_expr(gst, &p.node, x, binds))
         }
         (
             PExpr::Enum {
@@ -185,10 +186,10 @@ fn match_expr<'a>(
                 values: xs,
             },
         ) => {
-            ident.node == v_ident.node
+            gst.type_name(ident.node) == gst.type_name(v_ident.node)
                 && instance.node == v_instance.node
                 && ps.len() == xs.len()
-                && ps.iter().zip(xs).all(|(p, x)| match_expr(&p.node, x, binds))
+                && ps.iter().zip(xs).all(|(p, x)| match_expr(gst, &p.node, x, binds))
         }
         _ => false,
     }

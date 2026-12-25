@@ -1,5 +1,6 @@
 use crate::{
     ToB2,
+    identifier::{Identifier, Reference},
     consts::{
         pstms::{
             ENUM_INDEXING_KW,
@@ -76,7 +77,7 @@ impl<'a> Type<'a> {
         })
     }
 
-    pub fn r#enum(identifier: Spanned<&'a str>, instance: Spanned<&'a str>) -> Self {
+    pub fn r#enum(identifier: Spanned<Reference<'a>>, instance: Spanned<&'a str>) -> Self {
         Self::Mono(MonoType::EnumVariant(identifier, instance))
     }
 
@@ -84,7 +85,7 @@ impl<'a> Type<'a> {
         Self::Mono(MonoType::TypeVar(identifier))
     }
 
-    pub fn r#struct(identifier: Spanned<&'a str>) -> Self {
+    pub fn r#struct(identifier: Spanned<Identifier<'a>>) -> Self {
         Self::Mono(MonoType::StructType(identifier))
     }
 
@@ -92,7 +93,7 @@ impl<'a> Type<'a> {
         Self::Mono(MonoType::Generic(identifier))
     }
 
-    pub fn enum_type(identifier: Spanned<&'a str>) -> Self {
+    pub fn enum_type(identifier: Spanned<Identifier<'a>>) -> Self {
         Self::Mono(MonoType::EnumType(identifier))
     }
 
@@ -175,7 +176,8 @@ impl<'a> ToB2 for MonoType<'a> {
             MonoType::Float => FLOAT_TYPE_KW.to_string(),
             MonoType::Bool => BOOL_TYPE_KW.to_string(),
             MonoType::SelfType => SELF_TYPE_KW.to_string(),
-            MonoType::TypeVar(v) | MonoType::Generic(v) | MonoType::EnumType(v) => v.to_string(),
+            MonoType::TypeVar(v) | MonoType::Generic(v) => v.to_string(),
+            MonoType::EnumType(v) => v.to_string(),
             MonoType::TypeVarGen { ident, generics } => format!(
                 "{ident}{FUNCTION_GENERICS_START_KW}{}{FUNCTION_GENERICS_END_KW}",
                 generics

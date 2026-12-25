@@ -2,7 +2,7 @@ use crate::{
     common::binop::BinOp,
     pexpr::PExpr,
     pstmt::{
-        FunDeclComps, FunImplComps, Import, PStmt,
+        FunDeclComps, FunImplComps, Import, ImportItem, ImportKind, PStmt,
         decls::{
             Decl,
             variants::{FunctionDeclaration, VariableDeclarationAssignment},
@@ -26,16 +26,19 @@ use common::{
             CONTINUE_STMT_KW, END_STMT_KW, ENUM_END_KW, ENUM_START_KW, FOR_BODY_START_KW,
             FOR_CONDITION_END_KW, FOR_CONDITION_START_KW, FOR_END_KW, FOR_START_KW,
             IF_STATEMENT_BODY_START_KW, IF_STATEMENT_END_KW, IF_STATEMENT_START_KW,
-            IMPORT_MODULE_KW, NATIVE_IMPL_KW, RETURN_STMT_KW, TYPE_ALIAS_KW,
+            IMPORT_BLOCK_END_KW, IMPORT_BLOCK_START_KW, IMPORT_DISGUISE_KW, IMPORT_DISGUISE_TO_KW,
+            IMPORT_KIND_FUNCTION_KW, IMPORT_KIND_MODULE_KW, IMPORT_KIND_SKILL_KW,
+            IMPORT_KIND_TYPE_KW, IMPORT_KIND_VARIABLE_KW, IMPORT_MODULE_KW, IMPORT_MODULE_SND_KW,
+            IMPORT_RENAME_KW, IMPORT_RENAME_SND_KW, IMPORT_TAKE_KW, NATIVE_IMPL_KW, RETURN_STMT_KW, TYPE_ALIAS_KW,
             VARIABLE_DECLARATION_KW, VARIABLE_REASIGNMENT_KW, VARIABLE_TYPE_START_KW,
             WHILE_STATEMENT_BODY_START_KW, WHILE_STATEMENT_END_KW, WHILE_STATEMENT_START_KW,
             fns::{
-                FUNCTION_BODY_END_KW, FUNCTION_DECLARATION_KW, NATIVE_FUNCTION_KW, FUNCTION_GENERIC_SKILL_KW,
+                FUNCTION_BODY_END_KW, FUNCTION_DECLARATION_KW, FUNCTION_GENERIC_SKILL_KW,
                 FUNCTION_GENERIC_SKILL_SEP_KW, FUNCTION_GENERICS_DELIMITER_KW,
                 FUNCTION_GENERICS_END_KW, FUNCTION_GENERICS_START_KW, FUNCTION_IMPLEMENTATION_KW,
                 FUNCTION_IMPLEMENTATION_START_KW, FUNCTION_INVOCATION_END,
                 FUNCTION_INVOCATION_START_KW, FUNCTION_PARAMETERS_DELIMITER_KW,
-                FUNCTION_PARAMETERS_END_KW, FUNCTION_PARAMETERS_START_KW,
+                FUNCTION_PARAMETERS_END_KW, FUNCTION_PARAMETERS_START_KW, NATIVE_FUNCTION_KW,
             },
             skill::{
                 SKILL_DECL_BODY_END_KW, SKILL_DECL_BODY_START_KW, SKILL_DECL_KW,
@@ -511,7 +514,7 @@ impl<'a> PStmt<'a> {
             "function-invocation",
             delimited(
                 tag(FUNCTION_INVOCATION_START_KW).and(multispace0),
-                PExpr::parse_function_call,
+                alt((PExpr::parse_method_call, PExpr::parse_function_call)),
                 tag(FUNCTION_INVOCATION_END),
             ),
         )
@@ -519,7 +522,18 @@ impl<'a> PStmt<'a> {
             PExpr::FunctionCall { ident, arguments } => {
                 Self::FunctionInvocation { ident, arguments }
             }
-            _ => unreachable!("parse_function_call should only return functioncall"),
+            PExpr::MethodCall {
+                ident,
+                arguments,
+                receiver,
+                skill,
+            } => Self::MethodInvocation {
+                ident,
+                arguments,
+                receiver: *receiver,
+                skill,
+            },
+            _ => unreachable!("only calls are parsed here"),
         })
         .parse(input)
     }
@@ -619,17 +633,147 @@ impl<'a> PStmt<'a> {
     }
 
     pub fn parse_import_module(input: Input<'a>) -> B2PResult<'a, Self> {
+        context("import-module-statement", Self::parse_import)
+            .map(Self::Import)
+            .parse(input)
+    }
+
+    pub fn parse_import(input: Input<'a>) -> B2PResult<'a, Import<'a>> {
         context(
-            "import-module-statement",
+            "import",
+            alt((Self::parse_import_partial, Self::parse_import_total)),
+        )
+        .parse(input)
+    }
+
+    fn parse_import_head(input: Input<'a>) -> B2PResult<'a, Spanned<&'a str>> {
+        preceded(
+            (
+                tag(IMPORT_MODULE_KW),
+                multispace1,
+                tag(IMPORT_MODULE_SND_KW),
+                multispace1,
+            ),
+            spanned(parse_identifier),
+        )
+        .parse(input)
+    }
+
+    pub fn parse_import_total(input: Input<'a>) -> B2PResult<'a, Import<'a>> {
+        context(
+            "import-module-total",
             terminated(
-                preceded(
-                    preceded(tag(IMPORT_MODULE_KW), multispace0),
-                    spanned(parse_identifier),
+                (
+                    Self::parse_import_head,
+                    opt(preceded(
+                        (
+                            multispace1,
+                            tag(IMPORT_RENAME_KW),
+                            multispace1,
+                            tag(IMPORT_RENAME_SND_KW),
+                            multispace1,
+                        ),
+                        spanned(parse_identifier),
+                    )),
                 ),
                 tag(END_STMT_KW),
             ),
         )
-        .map(|identifier| Self::Import(Import { identifier }))
+        .map(|(module, rename)| Import::Total { module, rename })
+        .parse(input)
+    }
+
+    pub fn parse_import_partial(input: Input<'a>) -> B2PResult<'a, Import<'a>> {
+        context(
+            "import-module-partial",
+            terminated(
+                (
+                    Self::parse_import_head,
+                    preceded(
+                        (multispace1, tag(IMPORT_BLOCK_START_KW), multispace1),
+                        many0(terminated(Self::parse_import_item, multispace0)),
+                    ),
+                ),
+                tag(IMPORT_BLOCK_END_KW),
+            ),
+        )
+        .map(|(module, items)| Import::Partial { module, items })
+        .parse(input)
+    }
+
+    pub fn parse_import_item(input: Input<'a>) -> B2PResult<'a, ImportItem<'a>> {
+        context(
+            "import-item",
+            alt((
+                Self::parse_import_take,
+                Self::parse_import_disguise,
+                Self::parse_nested_import,
+            )),
+        )
+        .parse(input)
+    }
+
+    pub fn parse_nested_import(input: Input<'a>) -> B2PResult<'a, ImportItem<'a>> {
+        context("nested-import", Self::parse_import)
+            .map(ImportItem::Nested)
+            .parse(input)
+    }
+
+    pub fn parse_import_kind(input: Input<'a>) -> B2PResult<'a, ImportKind> {
+        context(
+            "import-kind",
+            alt((
+                tag(IMPORT_KIND_VARIABLE_KW).map(|_| ImportKind::Variable),
+                tag(IMPORT_KIND_FUNCTION_KW).map(|_| ImportKind::Function),
+                tag(IMPORT_KIND_TYPE_KW).map(|_| ImportKind::Type),
+                tag(IMPORT_KIND_SKILL_KW).map(|_| ImportKind::Skill),
+                tag(IMPORT_KIND_MODULE_KW).map(|_| ImportKind::Module),
+            )),
+        )
+        .parse(input)
+    }
+
+    pub fn parse_import_take(input: Input<'a>) -> B2PResult<'a, ImportItem<'a>> {
+        context(
+            "import-take",
+            delimited(
+                (tag(IMPORT_TAKE_KW), multispace1),
+                (
+                    Self::parse_import_kind,
+                    preceded(multispace1, spanned(parse_identifier)),
+                ),
+                tag(END_STMT_KW),
+            ),
+        )
+        .map(|(kind, name)| ImportItem::Item {
+            kind,
+            name,
+            rename: None,
+        })
+        .parse(input)
+    }
+
+    pub fn parse_import_disguise(input: Input<'a>) -> B2PResult<'a, ImportItem<'a>> {
+        context(
+            "import-disguise",
+            delimited(
+                (tag(IMPORT_DISGUISE_KW), multispace1),
+                (
+                    Self::parse_import_kind,
+                    preceded(multispace1, spanned(parse_identifier)),
+                    preceded(
+                        (multispace1, tag(IMPORT_DISGUISE_TO_KW), multispace1),
+                        spanned(parse_identifier),
+                    ),
+                ),
+                tag(END_STMT_KW),
+            ),
+        )
+        .map(|(kind, name, rename)| ImportItem::Item {
+            kind,
+            name,
+            rename: Some(rename),
+        })
         .parse(input)
     }
 
@@ -878,7 +1022,10 @@ impl<'a> PStmt<'a> {
                     context(
                         "type-identifier",
                         preceded(
-                            not(terminated(tag(SKILL_IMPL_BODY_END_KW), not(peek(alphanumeric1)))),
+                            not(terminated(
+                                tag(SKILL_IMPL_BODY_END_KW),
+                                not(peek(alphanumeric1)),
+                            )),
                             terminated(
                                 spanned(TypeParser::parse_type),
                                 (multispace0, tag(SKILL_IMPL_KW), multispace0),

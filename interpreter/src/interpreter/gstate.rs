@@ -1,9 +1,26 @@
 use crate::interpreter::{gst::GlobalSymbolTable, nil};
 use common::{ToB2, spanned::Spanned, types::Type};
-use parser::{pexpr::PExpr, pstmt::when_match::WhenMatch};
+use parser::{pexpr::PExpr, pstmt::when_match::WhenMatch, utils::convert_error};
 
 #[derive(Debug, Clone)]
 pub enum IE<'a> {
+    Import {
+        module: Spanned<&'a str>,
+        error: Box<Self>,
+    },
+    ImportMissingItem {
+        module: Spanned<&'a str>,
+        kind: String,
+        name: Spanned<&'a str>,
+    },
+    IOError {
+        path: String,
+        error: String,
+    },
+    ParseError {
+        module: String,
+        error: String,
+    },
     EnumTypeMissmatch {
         r#enum: Spanned<&'a str>,
         expected_type: Spanned<Type<'a>>,
@@ -128,6 +145,7 @@ pub enum IE<'a> {
         skill: Spanned<&'a str>,
         method: Spanned<&'a str>,
     },
+    TraitErrUnknownSkill(Spanned<&'a str>),
     ByInstinctOutsideImpl,
     MoreArgumentsSuppliedToFunctionThanExpected(
         Spanned<&'a str>,
@@ -190,7 +208,8 @@ impl IE<'_> {
             Self::NoNativeImplementation { method, .. }
             | Self::TraitErrMissingMethod { method, .. }
             | Self::TraitErrUnknownMethod { method, .. } => (method.span.start, method.span.end),
-            Self::MissingVariableDeclaration(spanned)
+            Self::TraitErrUnknownSkill(spanned)
+            | Self::MissingVariableDeclaration(spanned)
             | Self::MoreArgumentsSuppliedToFunctionThanExpected(spanned, _, _) => {
                 (spanned.span.start, spanned.span.end)
             }
@@ -199,11 +218,15 @@ impl IE<'_> {
             | Self::ByInstinctOutsideImpl
             | Self::Overflow { .. }
             | Self::ModuloOnZero
+            | Self::IOError { .. }
+            | Self::ParseError { .. }
             | Self::DivOnZero => (0, 0),
             Self::OperandTypeMismatch { got, .. } => match (got.first(), got.last()) {
                 (Some(f), Some(l)) => (f.span.start, l.span.end),
                 _ => (0, 0),
             },
+            Self::Import { module, .. } => (module.span.start, module.span.end),
+            Self::ImportMissingItem { name, .. } => (name.span.start, name.span.end),
             Self::EnumTypeMissmatch { inferred_type: actual, .. }
             | Self::GenericBoundNotMet { actual, .. }
             | Self::ArgumentTypeMismatch { actual, .. }
@@ -367,6 +390,7 @@ impl IE<'_> {
                 "SKILL {} has no method called {}",
                 skill.node, method.node
             ),
+            IE::TraitErrUnknownSkill(skill) => format!("There is no SKILL called {}", skill.node),
             IE::ByInstinctOutsideImpl => {
                 "BY INSTINCT is only allowed as the body of an IMPL".to_string()
             }
@@ -416,6 +440,10 @@ impl IE<'_> {
             IE::EnumTypeMissmatch { r#enum, expected_type: actual_type, inferred_type } => {
                 format!("Enum {} expected type: {} but got type {}", r#enum.node, actual_type.to_b2(), inferred_type.to_b2())
             }
+            Self::ParseError { module, error } => format!("Module: {} gave error:\n{}", module, error),
+            Self::IOError { path, error } => format!("Got IO error from: {}: {}", path, error),
+            Self::ImportMissingItem { module, kind, name } => format!("Module {} has no {} named {}", module, kind, name),
+            Self::Import { module, error } => format!("Got error from module {}, while intepreting it: {}", module, error.convert_error())
         }
     }
 }

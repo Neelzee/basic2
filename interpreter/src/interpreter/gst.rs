@@ -1,9 +1,21 @@
-use std::rc::Rc;
+use std::{collections::HashMap, path::{Path as FsPath, PathBuf}, rc::Rc};
 
 use common::{
-    AsB2Type, ToB2, consts::skills::{
-        ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW, DIV_METHOD_SKILL_KW, DIV_SKILL_KW, EQ_METHOD_SKILL_KW, EQ_SKILL_KW, GEQ_METHOD_SKILL_KW, GEQ_SKILL_KW, GT_METHOD_SKILL_KW, GT_SKILL_KW, LEN_METHOD_SKILL_KW, LEN_SKILL_KW, LEQ_METHOD_SKILL_KW, LEQ_SKILL_KW, LT_METHOD_SKILL_KW, LT_SKILL_KW, MOD_METHOD_SKILL_KW, MOD_SKILL_KW, MUL_METHOD_SKILL_KW, MUL_SKILL_KW, NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW, OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW, PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
-    }, spanned::{Span, Spanned}, symbol_table::SymbolTable, types::{MonoType, PolyType, Type},
+    AsB2Type, ToB2,
+    consts::pstms::MODULE_PATH_KW,
+    identifier::{Identifier, Path, Reference},
+    consts::skills::{
+        ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW, DIV_METHOD_SKILL_KW,
+        DIV_SKILL_KW, EQ_METHOD_SKILL_KW, EQ_SKILL_KW, GEQ_METHOD_SKILL_KW, GEQ_SKILL_KW,
+        GT_METHOD_SKILL_KW, GT_SKILL_KW, LEN_METHOD_SKILL_KW, LEN_SKILL_KW, LEQ_METHOD_SKILL_KW,
+        LEQ_SKILL_KW, LT_METHOD_SKILL_KW, LT_SKILL_KW, MOD_METHOD_SKILL_KW, MOD_SKILL_KW,
+        MUL_METHOD_SKILL_KW, MUL_SKILL_KW, NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW,
+        OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW,
+        PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
+    },
+    spanned::Spanned,
+    symbol_table::{SymbolTable, visible_scopes},
+    types::{MonoType, PolyType, Type},
 };
 use parser::{
     common::primitive::Primitive,
@@ -17,9 +29,45 @@ use parser::{
     },
 };
 
-use crate::interpreter::{gstate::IE, native::{NativeFnImpl, enum_equality, enum_show, list_show, tuple_show}};
+use crate::interpreter::{
+    gstate::IE,
+    native::{NativeFnImpl, enum_equality, enum_show, list_show, tuple_show},
+};
 
 use super::native::load_prelude;
+
+pub trait AsIdentifier<'a> {
+    fn resolve(self, gst: &GlobalSymbolTable<'a>) -> Identifier<'a>;
+}
+
+impl<'a> AsIdentifier<'a> for &'a str {
+    fn resolve(self, gst: &GlobalSymbolTable<'a>) -> Identifier<'a> {
+        gst.canonical(Path::new(self))
+    }
+}
+
+impl<'a> AsIdentifier<'a> for Path<'a> {
+    fn resolve(self, gst: &GlobalSymbolTable<'a>) -> Identifier<'a> {
+        gst.canonical(self)
+    }
+}
+
+impl<'a> AsIdentifier<'a> for Identifier<'a> {
+    fn resolve(self, _: &GlobalSymbolTable<'a>) -> Identifier<'a> {
+        self
+    }
+}
+
+impl<'a> AsIdentifier<'a> for Reference<'a> {
+    fn resolve(self, gst: &GlobalSymbolTable<'a>) -> Identifier<'a> {
+        match self {
+            Reference::Written(path) => gst.canonical(path),
+            Reference::Resolved(id) => id,
+        }
+    }
+}
+
+type Table<'a, T> = SymbolTable<'a, T, Identifier<'a>>;
 
 pub type NativeFn = for<'a> fn(
     &GlobalSymbolTable<'a>,
@@ -296,21 +344,44 @@ fn comparrision_str<'a>(
 
 pub fn lookup_native_method<'a>(
     gst: &GlobalSymbolTable<'a>,
-    key: (&str, &str, Type<'a>),
+    key: (Identifier<'a>, &str, Type<'a>),
 ) -> Option<MethodImpl<'a>> {
-    match key {
+    if key.0.module.is_some() {
+        return None;
+    }
+    match (key.0.ident, key.1, key.2) {
         (LEN_SKILL_KW, LEN_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
             Some(MethodImpl::Native(|_, xs| match xs.as_slice() {
-                [Spanned { node: PExpr::Literal(Primitive::Str(s)), .. }] => Ok(Spanned::empty(PExpr::Literal(Primitive::Int(s.chars().count() as i32)))),
-                _ => Err(IE::FnErrArgumentParity { expected: 1, got: xs.len() })
+                [
+                    Spanned {
+                        node: PExpr::Literal(Primitive::Str(s)),
+                        ..
+                    },
+                ] => Ok(Spanned::empty(PExpr::Literal(Primitive::Int(
+                    s.chars().count() as i32,
+                )))),
+                _ => Err(IE::FnErrArgumentParity {
+                    expected: 1,
+                    got: xs.len(),
+                }),
             }))
-        },
+        }
         (LEN_SKILL_KW, LEN_METHOD_SKILL_KW, Type::Poly(PolyType::List(_))) => {
             Some(MethodImpl::Native(|_, xs| match xs.as_slice() {
-                [Spanned { node: PExpr::List(xs), .. }] => Ok(Spanned::empty(PExpr::Literal(Primitive::Int(xs.len() as i32)))),
-                _ => Err(IE::FnErrArgumentParity { expected: 1, got: xs.len() })
+                [
+                    Spanned {
+                        node: PExpr::List(xs),
+                        ..
+                    },
+                ] => Ok(Spanned::empty(PExpr::Literal(Primitive::Int(
+                    xs.len() as i32
+                )))),
+                _ => Err(IE::FnErrArgumentParity {
+                    expected: 1,
+                    got: xs.len(),
+                }),
             }))
-        },
+        }
         (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::EnumType(id)))
             if gst.lookup_enum_decl(id.node).is_some() =>
         {
@@ -329,99 +400,123 @@ pub fn lookup_native_method<'a>(
             Some(MethodImpl::Native(|gst, xs| tuple_show(gst, xs)))
         }
 
-        (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|_, xs| {
-            int_method(xs, |l, r| match l.overflowing_add(r) {
-                (r, false) => Ok(r),
-                _ => Err(IE::Overflow { rhs: r, lhs: l }),
-            })
-        })),
-        (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|_, xs| {
-            int_method(xs, |l, r| match l.overflowing_sub(r) {
-                (r, false) => Ok(r),
-                _ => Err(IE::Overflow { rhs: r, lhs: l }),
-            })
-        })),
-
-        (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|_, xs| {
-            int_method(xs, |l, r| match l.overflowing_mul(r) {
-                (r, false) => Ok(r),
-                _ => Err(IE::Overflow { rhs: r, lhs: l }),
-            })
-        })),
-
-        (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|_, xs| {
-            int_method(xs, |l, r| match l.overflowing_div(r) {
-                (r, false) => Ok(r),
-                _ => Err(IE::Overflow { rhs: r, lhs: l }),
-            })
-        })),
-
-        (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|_, xs| {
-            int_method(xs, |l, r| {
-                let lhs = l;
-                let rhs = if r.is_negative() {
-                    r.abs().cast_unsigned()
-                } else {
-                    r.cast_unsigned()
-                };
-                match lhs.overflowing_pow(rhs) {
+        (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|_, xs| {
+                int_method(xs, |l, r| match l.overflowing_add(r) {
                     (r, false) => Ok(r),
                     _ => Err(IE::Overflow { rhs: r, lhs: l }),
-                }
-            })
-        })),
+                })
+            }))
+        }
+        (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|_, xs| {
+                int_method(xs, |l, r| match l.overflowing_sub(r) {
+                    (r, false) => Ok(r),
+                    _ => Err(IE::Overflow { rhs: r, lhs: l }),
+                })
+            }))
+        }
 
-        (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|_, xs| {
-            int_method(xs, |l, r| {
-                if r != 0 {
-                    Ok(l % r)
-                } else {
-                    Err(IE::ModuloOnZero)
-                }
-            })
-        })),
+        (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|_, xs| {
+                int_method(xs, |l, r| match l.overflowing_mul(r) {
+                    (r, false) => Ok(r),
+                    _ => Err(IE::Overflow { rhs: r, lhs: l }),
+                })
+            }))
+        }
+
+        (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|_, xs| {
+                int_method(xs, |l, r| match l.overflowing_div(r) {
+                    (r, false) => Ok(r),
+                    _ => Err(IE::Overflow { rhs: r, lhs: l }),
+                })
+            }))
+        }
+
+        (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|_, xs| {
+                int_method(xs, |l, r| {
+                    let lhs = l;
+                    let rhs = if r.is_negative() {
+                        r.abs().cast_unsigned()
+                    } else {
+                        r.cast_unsigned()
+                    };
+                    match lhs.overflowing_pow(rhs) {
+                        (r, false) => Ok(r),
+                        _ => Err(IE::Overflow { rhs: r, lhs: l }),
+                    }
+                })
+            }))
+        }
+
+        (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|_, xs| {
+                int_method(xs, |l, r| {
+                    if r != 0 {
+                        Ok(l % r)
+                    } else {
+                        Err(IE::ModuloOnZero)
+                    }
+                })
+            }))
+        }
 
         (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|_, xs| float_method(xs, |l, r| Ok(l + r))))
-        },
+            Some(MethodImpl::Native(|_, xs| {
+                float_method(xs, |l, r| Ok(l + r))
+            }))
+        }
 
         (SUB_SKILL_KW, SUB_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|_, xs| float_method(xs, |l, r| Ok(l - r))))
-        },
+            Some(MethodImpl::Native(|_, xs| {
+                float_method(xs, |l, r| Ok(l - r))
+            }))
+        }
 
         (MUL_SKILL_KW, MUL_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|_, xs| float_method(xs, |l, r| Ok(l * r))))
-        },
+            Some(MethodImpl::Native(|_, xs| {
+                float_method(xs, |l, r| Ok(l * r))
+            }))
+        }
 
-        (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => Some(MethodImpl::Native(|_, xs| {
-            float_method(xs, |l, r| {
-                if r == 0f32 {
-                    Err(IE::DivOnZero)
-                } else {
-                    Ok(l / r)
-                }
-            })
-        })),
+        (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|_, xs| {
+                float_method(xs, |l, r| {
+                    if r == 0f32 {
+                        Err(IE::DivOnZero)
+                    } else {
+                        Ok(l / r)
+                    }
+                })
+            }))
+        }
 
-        (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => Some(MethodImpl::Native(|_, xs| {
-            float_method(xs, |l, r| {
-                if r <= 0f32 {
-                    Ok(1f32 / l.powf(r.abs()))
-                } else {
-                    Ok(l.powf(r))
-                }
-            })
-        })),
+        (POW_SKILL_KW, POW_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|_, xs| {
+                float_method(xs, |l, r| {
+                    if r <= 0f32 {
+                        Ok(1f32 / l.powf(r.abs()))
+                    } else {
+                        Ok(l.powf(r))
+                    }
+                })
+            }))
+        }
 
-        (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => Some(MethodImpl::Native(|_, xs| {
-            float_method(xs, |l, r| {
-                if r == 0f32 {
-                    Err(IE::ModuloOnZero)
-                } else {
-                    Ok(l % r)
-                }
-            })
-        })),
+        (MOD_SKILL_KW, MOD_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|_, xs| {
+                float_method(xs, |l, r| {
+                    if r == 0f32 {
+                        Err(IE::ModuloOnZero)
+                    } else {
+                        Ok(l % r)
+                    }
+                })
+            }))
+        }
 
         (NEGATION_SKILL_KW, NEGATION_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => {
             Some(MethodImpl::Native(|_, xs| match xs.as_slice() {
@@ -445,66 +540,96 @@ pub fn lookup_native_method<'a>(
                     got: xs.len(),
                 }),
             }))
-        },
+        }
 
         (AND_SKILL_KW, AND_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => {
             Some(MethodImpl::Native(|_, xs| logic_method(xs, |l, r| l && r)))
-        },
+        }
 
         (OR_SKILL_KW, OR_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => {
             Some(MethodImpl::Native(|_, xs| logic_method(xs, |l, r| l || r)))
-        },
+        }
 
-        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => Some(MethodImpl::Native(|_, xs| showable(xs))),
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => {
+            Some(MethodImpl::Native(|_, xs| showable(xs)))
+        }
 
-        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => Some(MethodImpl::Native(|_, xs| showable(xs))),
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
+            Some(MethodImpl::Native(|_, xs| showable(xs)))
+        }
 
-        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => Some(MethodImpl::Native(|_, xs| show_str(xs))),
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
+            Some(MethodImpl::Native(|_, xs| show_str(xs)))
+        }
 
-        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => Some(MethodImpl::Native(|_, xs| showable(xs))),
+        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
+            Some(MethodImpl::Native(|_, xs| showable(xs)))
+        }
 
         (GT_SKILL_KW, GT_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_int(xs, |l, r| l > r)))
+            Some(MethodImpl::Native(|_, xs| {
+                comparrision_int(xs, |l, r| l > r)
+            }))
         }
 
         (LT_SKILL_KW, LT_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_int(xs, |l, r| l < r)))
+            Some(MethodImpl::Native(|_, xs| {
+                comparrision_int(xs, |l, r| l < r)
+            }))
         }
 
         (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_int(xs, |l, r| l == r)))
+            Some(MethodImpl::Native(|_, xs| {
+                comparrision_int(xs, |l, r| l == r)
+            }))
         }
 
         (GEQ_SKILL_KW, GEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_int(xs, |l, r| l >= r)))
+            Some(MethodImpl::Native(|_, xs| {
+                comparrision_int(xs, |l, r| l >= r)
+            }))
         }
 
         (LEQ_SKILL_KW, LEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_int(xs, |l, r| l <= r)))
+            Some(MethodImpl::Native(|_, xs| {
+                comparrision_int(xs, |l, r| l <= r)
+            }))
         }
 
         (GT_SKILL_KW, GT_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_float(xs, |l, r| l > r)))
+            Some(MethodImpl::Native(|_, xs| {
+                comparrision_float(xs, |l, r| l > r)
+            }))
         }
 
         (LT_SKILL_KW, LT_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_float(xs, |l, r| l < r)))
+            Some(MethodImpl::Native(|_, xs| {
+                comparrision_float(xs, |l, r| l < r)
+            }))
         }
 
         (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_float(xs, |l, r| l == r)))
+            Some(MethodImpl::Native(|_, xs| {
+                comparrision_float(xs, |l, r| l == r)
+            }))
         }
 
         (GEQ_SKILL_KW, GEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_float(xs, |l, r| l >= r)))
+            Some(MethodImpl::Native(|_, xs| {
+                comparrision_float(xs, |l, r| l >= r)
+            }))
         }
 
         (LEQ_SKILL_KW, LEQ_METHOD_SKILL_KW, Type::Mono(MonoType::Float)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_float(xs, |l, r| l <= r)))
+            Some(MethodImpl::Native(|_, xs| {
+                comparrision_float(xs, |l, r| l <= r)
+            }))
         }
 
         (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
-            Some(MethodImpl::Native(|_, xs| comparrision_str(xs, |l, r| l == r)))
+            Some(MethodImpl::Native(|_, xs| {
+                comparrision_str(xs, |l, r| l == r)
+            }))
         }
 
         (EQ_SKILL_KW, EQ_METHOD_SKILL_KW, Type::Mono(MonoType::Bool)) => {
@@ -602,27 +727,47 @@ pub enum MethodImpl<'a> {
     Native(NativeFn),
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Frame<'a> {
+    pub module: Option<&'a str>,
+    pub load_top: Option<usize>,
+    pub floor: usize,
+    pub reach: usize,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ModuleInfo<'a> {
+    aliases: HashMap<&'a str, &'a str>,
+}
+
 #[derive(Debug, Clone)]
 pub struct GlobalSymbolTable<'a> {
+    frame: Frame<'a>,
+    modules: HashMap<&'a str, ModuleInfo<'a>>,
+    aliases: HashMap<usize, HashMap<&'a str, &'a str>>,
     current_scope: usize,
-    vars: SymbolTable<'a, VariableDeclarationAssignment<'a>>,
-    fn_decls: SymbolTable<'a, FunctionDeclaration<'a>>,
-    fn_impls: SymbolTable<'a, FunctionImplementation<'a>>,
-    native_fns: SymbolTable<'a, NativeFnImpl>,
-    skill_methods: SymbolTable<'a, MethodImpl<'a>, (&'a str, &'a str, Type<'a>)>,
-    impl_bounds: SymbolTable<'a, Vec<Option<&'a str>>, (&'a str, Type<'a>)>,
-    skill_decls: SymbolTable<'a, TraitDecl<'a>>,
-    skill_of_method: SymbolTable<'a, &'a str>,
-    struct_decls: SymbolTable<'a, StructDeclaration<'a>>,
-    type_decls: SymbolTable<'a, TypeAlias<'a>>,
-    enum_decls: SymbolTable<'a, EnumDeclaration<'a>>,
+    vars: Table<'a, VariableDeclarationAssignment<'a>>,
+    fn_decls: Table<'a, FunctionDeclaration<'a>>,
+    fn_impls: Table<'a, FunctionImplementation<'a>>,
+    native_fns: Table<'a, NativeFnImpl>,
+    skill_methods: SymbolTable<'a, MethodImpl<'a>, (Identifier<'a>, &'a str, Type<'a>)>,
+    impl_bounds: SymbolTable<'a, Vec<Option<&'a str>>, (Identifier<'a>, Type<'a>)>,
+    skill_decls: Table<'a, TraitDecl<'a>>,
+    skill_of_method: Table<'a, Identifier<'a>>,
+    struct_decls: Table<'a, StructDeclaration<'a>>,
+    type_decls: Table<'a, TypeAlias<'a>>,
+    enum_decls: Table<'a, EnumDeclaration<'a>>,
     printer: Printer,
     reader: Reader,
+    module_root: Rc<PathBuf>,
 }
 
 impl<'a> GlobalSymbolTable<'a> {
     pub fn new() -> Self {
         Self {
+            frame: Frame::default(),
+            modules: HashMap::new(),
+            aliases: HashMap::new(),
             current_scope: 0,
             vars: SymbolTable::new(),
             fn_decls: SymbolTable::new(),
@@ -637,7 +782,178 @@ impl<'a> GlobalSymbolTable<'a> {
             impl_bounds: SymbolTable::new(),
             printer: Printer::stdout(),
             reader: Reader::stdin(),
+            module_root: Rc::new(PathBuf::from(".")),
         }
+    }
+
+    pub fn frame(&self) -> Frame<'a> {
+        self.frame
+    }
+
+    pub fn with_frame(mut self, frame: Frame<'a>) -> Self {
+        self.frame = frame;
+        self
+    }
+
+    pub fn current_scope(&self) -> usize {
+        self.current_scope
+    }
+
+    pub fn current_module(&self) -> Option<&'a str> {
+        self.frame.module
+    }
+
+    fn at_module_top(&self) -> bool {
+        matches!(
+            (self.frame.module, self.frame.load_top),
+            (Some(_), Some(top)) if top == self.current_scope
+        )
+    }
+
+    pub fn decl_scope(&self) -> usize {
+        if self.at_module_top() {
+            0
+        } else {
+            self.current_scope
+        }
+    }
+
+    pub fn declared_name(&self, ident: &'a str) -> Identifier<'a> {
+        match self.frame.module {
+            Some(module) if self.at_module_top() => Identifier::in_module(module, ident),
+            _ => Identifier::local(ident),
+        }
+    }
+
+    pub fn is_loaded(&self, module: &str) -> bool {
+        self.modules.contains_key(module)
+    }
+
+    pub fn mark_loaded(mut self, module: &'a str) -> Self {
+        self.modules.entry(module).or_default();
+        self
+    }
+
+    pub fn bind_alias(mut self, local: &'a str, module: &'a str) -> Self {
+        match self.frame.module {
+            Some(current) if self.at_module_top() => {
+                self.modules
+                    .entry(current)
+                    .or_default()
+                    .aliases
+                    .insert(local, module);
+            }
+            _ => {
+                self.aliases
+                    .entry(self.current_scope)
+                    .or_default()
+                    .insert(local, module);
+            }
+        }
+        self
+    }
+
+    pub fn lookup_alias(&self, name: &str) -> Option<&'a str> {
+        visible_scopes(self.current_scope, self.frame.floor, self.frame.reach)
+            .find_map(|s| self.aliases.get(&s).and_then(|m| m.get(name)))
+            .or_else(|| {
+                self.frame
+                    .module
+                    .and_then(|m| self.modules.get(m))
+                    .and_then(|info| info.aliases.get(name))
+            })
+            .or_else(|| match self.frame.module {
+                None => self.aliases.get(&0).and_then(|m| m.get(name)),
+                Some(_) => None,
+            })
+            .copied()
+    }
+
+    pub fn module_alias(&self, module: &str, name: &str) -> Option<&'a str> {
+        self.modules
+            .get(module)
+            .and_then(|info| info.aliases.get(name))
+            .copied()
+    }
+
+    fn exported<'t, T>(
+        &self,
+        table: &'t Table<'a, T>,
+        module: &'a str,
+        name: &'a str,
+    ) -> Option<&'t T> {
+        table.lookup_exact(Identifier::in_module(module, name))
+    }
+
+    pub fn export_var(&self, module: &'a str, name: &'a str) -> Option<&VariableDeclarationAssignment<'a>> {
+        self.exported(&self.vars, module, name)
+    }
+
+    pub fn export_fn_decl(&self, module: &'a str, name: &'a str) -> Option<&FunctionDeclaration<'a>> {
+        self.exported(&self.fn_decls, module, name)
+    }
+
+    pub fn export_fn_impl(&self, module: &'a str, name: &'a str) -> Option<&FunctionImplementation<'a>> {
+        self.exported(&self.fn_impls, module, name)
+    }
+
+    pub fn export_native_fn(&self, module: &'a str, name: &'a str) -> Option<NativeFnImpl> {
+        self.exported(&self.native_fns, module, name).copied()
+    }
+
+    pub fn export_struct_decl(&self, module: &'a str, name: &'a str) -> Option<&StructDeclaration<'a>> {
+        self.exported(&self.struct_decls, module, name)
+    }
+
+    pub fn export_enum_decl(&self, module: &'a str, name: &'a str) -> Option<&EnumDeclaration<'a>> {
+        self.exported(&self.enum_decls, module, name)
+    }
+
+    pub fn export_type_decl(&self, module: &'a str, name: &'a str) -> Option<&TypeAlias<'a>> {
+        self.exported(&self.type_decls, module, name)
+    }
+
+    pub fn export_skill(&self, module: &'a str, name: &'a str) -> Option<&TraitDecl<'a>> {
+        self.exported(&self.skill_decls, module, name)
+    }
+
+    pub fn canonical(&self, path: Path<'a>) -> Identifier<'a> {
+        let text = path.as_str();
+        let Some((head, rest)) = text.split_once(MODULE_PATH_KW) else {
+            return Identifier::local(text);
+        };
+        let Some(mut module) = self.lookup_alias(head) else {
+            return Identifier::local(text);
+        };
+        let mut rest = rest;
+        while let Some((next, tail)) = rest.split_once(MODULE_PATH_KW) {
+            match self.module_alias(module, next) {
+                Some(target) => {
+                    module = target;
+                    rest = tail;
+                }
+                None => return Identifier::local(text),
+            }
+        }
+        Identifier::in_module(module, rest)
+    }
+
+    pub fn type_name(&self, ident: impl AsIdentifier<'a>) -> Identifier<'a> {
+        let name = ident.resolve(self);
+        self.lookup_struct_decl(name)
+            .map(StructDeclaration::canonical)
+            .or_else(|| self.lookup_enum_decl(name).map(EnumDeclaration::canonical))
+            .or_else(|| self.lookup_type_decl(name).map(TypeAlias::canonical))
+            .unwrap_or(name)
+    }
+
+    pub fn with_module_root(mut self, root: impl Into<PathBuf>) -> Self {
+        self.module_root = Rc::new(root.into());
+        self
+    }
+
+    pub fn module_root(&self) -> &FsPath {
+        &self.module_root
     }
 
     pub fn with_printer(mut self, p: Printer) -> Self {
@@ -657,11 +973,12 @@ impl<'a> GlobalSymbolTable<'a> {
         }
     }
 
-    pub fn drop_scope(self) -> Self {
+    pub fn drop_scope(mut self) -> Self {
         if self.current_scope == 0 {
             panic!("Cant drop global scope");
         }
 
+        self.aliases.remove(&self.current_scope);
         Self {
             current_scope: self.current_scope - 1,
             vars: self.vars.drop_scope(self.current_scope),
@@ -675,8 +992,7 @@ impl<'a> GlobalSymbolTable<'a> {
             enum_decls: self.enum_decls.drop_scope(self.current_scope),
             skill_methods: self.skill_methods.drop_scope(self.current_scope),
             impl_bounds: self.impl_bounds.drop_scope(self.current_scope),
-            printer: self.printer,
-            reader: self.reader,
+            ..self
         }
     }
 
@@ -688,13 +1004,28 @@ impl<'a> GlobalSymbolTable<'a> {
         self.reader.read_line(prompt)
     }
 
-    pub fn lookup_var(&self, ident: &'a str) -> Option<&VariableDeclarationAssignment<'a>> {
-        self.vars.lookup((self.current_scope, ident))
+    fn find<'t, T>(&self, table: &'t Table<'a, T>, ident: impl AsIdentifier<'a>) -> Option<&'t T> {
+        let name = ident.resolve(self);
+        match name.module {
+            Some(_) => table.lookup_exact(name),
+            None => table.lookup_in(
+                self.current_scope,
+                self.frame.floor,
+                self.frame.reach,
+                name,
+                self.frame.module.map(|m| Identifier::in_module(m, name.ident)),
+            ),
+        }
+    }
+
+    pub fn lookup_var(&self, ident: impl AsIdentifier<'a>) -> Option<&VariableDeclarationAssignment<'a>> {
+        self.find(&self.vars, ident)
     }
 
     pub fn insert_var(mut self, ident: &'a str, var: VariableDeclaration<'a>) -> Self {
+        let slot = (self.decl_scope(), self.declared_name(ident));
         self.vars = self.vars.insert(
-            (self.current_scope, ident),
+            slot,
             VariableDeclarationAssignment {
                 identifier: var.identifier,
                 variable_type: Some(var.variable_type),
@@ -704,12 +1035,17 @@ impl<'a> GlobalSymbolTable<'a> {
         self
     }
 
-    pub fn reassign_var(
-        mut self,
-        ident: &'a str,
-        var: VariableDeclarationAssignment<'a>,
-    ) -> Self {
-        self.vars = self.vars.replace((self.current_scope, ident), var);
+    pub fn reassign_var(mut self, ident: &'a str, var: VariableDeclarationAssignment<'a>) -> Self {
+        let name = self.canonical(Path::new(ident));
+        let qualified = self.frame.module.map(|m| Identifier::in_module(m, name.ident));
+        self.vars = self.vars.replace_in(
+            self.current_scope,
+            self.frame.floor,
+            self.frame.reach,
+            name,
+            qualified,
+            var,
+        );
         self
     }
 
@@ -718,60 +1054,81 @@ impl<'a> GlobalSymbolTable<'a> {
         ident: &'a str,
         var: VariableDeclarationAssignment<'a>,
     ) -> Self {
-        self.vars = self.vars.insert((self.current_scope, ident), var);
+        let slot = (self.decl_scope(), self.declared_name(ident));
+        self.vars = self.vars.insert(slot, var);
         self
     }
 
-    pub fn lookup_fn_decl(&self, ident: &'a str) -> Option<&FunctionDeclaration<'a>> {
-        self.fn_decls.lookup((self.current_scope, ident))
+    pub fn lookup_fn_decl(&self, ident: impl AsIdentifier<'a>) -> Option<&FunctionDeclaration<'a>> {
+        self.find(&self.fn_decls, ident)
     }
 
-    pub fn insert_fn_decl(mut self, ident: &'a str, d: FunctionDeclaration<'a>) -> Self {
-        self.fn_decls = self.fn_decls.insert((self.current_scope, ident), d);
+    pub fn insert_fn_decl(self, ident: &'a str, d: FunctionDeclaration<'a>) -> Self {
+        self.bind_fn_decl(ident, d)
+    }
+
+    pub fn bind_fn_decl(mut self, ident: &'a str, d: FunctionDeclaration<'a>) -> Self {
+        let slot = (self.decl_scope(), self.declared_name(ident));
+        self.fn_decls = self.fn_decls.insert(slot, d);
         self
     }
 
-    pub fn lookup_fn_impl(&self, ident: &'a str) -> Option<&FunctionImplementation<'a>> {
-        self.fn_impls.lookup((self.current_scope, ident))
+    pub fn lookup_fn_impl(&self, ident: impl AsIdentifier<'a>) -> Option<&FunctionImplementation<'a>> {
+        self.find(&self.fn_impls, ident)
     }
 
-    pub fn insert_fn_impl(mut self, ident: &'a str, d: FunctionImplementation<'a>) -> Self {
-        self.fn_impls = self.fn_impls.insert((self.current_scope, ident), d);
+    pub fn insert_fn_impl(self, ident: &'a str, mut d: FunctionImplementation<'a>) -> Self {
+        if d.module.is_none() {
+            d.module = self.frame.module;
+        }
+        d.scope = self.decl_scope();
+        self.bind_fn_impl(ident, d)
+    }
+
+    pub fn bind_fn_impl(mut self, ident: &'a str, d: FunctionImplementation<'a>) -> Self {
+        let slot = (self.decl_scope(), self.declared_name(ident));
+        self.fn_impls = self.fn_impls.insert(slot, d);
         self
     }
 
-    pub fn lookup_native_fn(&self, ident: &'a str) -> Option<NativeFnImpl> {
-        self.native_fns.lookup((self.current_scope, ident)).copied()
+    pub fn lookup_native_fn(&self, ident: impl AsIdentifier<'a>) -> Option<NativeFnImpl> {
+        self.find(&self.native_fns, ident).copied()
     }
 
     pub fn insert_native_fn(mut self, ident: &'a str, f: NativeFnImpl) -> Self {
-        self.native_fns = self.native_fns.insert((self.current_scope, ident), f);
+        let slot = (self.decl_scope(), self.declared_name(ident));
+        self.native_fns = self.native_fns.insert(slot, f);
         self
     }
 
-    pub fn lookup_trait_decl(&self, ident: &'a str) -> Option<&TraitDecl<'a>> {
-        self.skill_decls.lookup_type((self.current_scope, ident))
+    pub fn lookup_trait_decl(&self, ident: impl AsIdentifier<'a>) -> Option<&TraitDecl<'a>> {
+        self.find(&self.skill_decls, ident)
     }
 
-    pub fn lookup_skill_of_method(&self, method: &'a str) -> Option<&'a str> {
-        self.skill_of_method
-            .lookup((self.current_scope, method))
-            .copied()
+    pub fn lookup_skill_of_method(&self, method: &'a str) -> Option<Identifier<'a>> {
+        self.find(&self.skill_of_method, method).copied()
     }
 
-    pub fn insert_trait_decl(mut self, ident: &'a str, d: TraitDecl<'a>) -> Self {
+    pub fn insert_trait_decl(self, ident: &'a str, mut d: TraitDecl<'a>) -> Self {
+        d.module = self.declared_name(ident).module;
+        self.bind_skill(ident, d)
+    }
+
+    pub fn bind_skill(mut self, ident: &'a str, d: TraitDecl<'a>) -> Self {
+        let scope = self.decl_scope();
+        let skill = d.canonical();
         for (method, ..) in &d.decls {
-            self.skill_of_method = self
-                .skill_of_method
-                .insert((self.current_scope, method.node), ident);
+            let key = self.declared_name(method.node);
+            self.skill_of_method = self.skill_of_method.insert((scope, key), skill);
         }
-        self.skill_decls = self.skill_decls.insert_type((self.current_scope, ident), d);
+        let key = self.declared_name(ident);
+        self.skill_decls = self.skill_decls.insert((scope, key), d);
         self
     }
 
     pub fn lookup_method_impl(
         &self,
-        ident @ (s, m, _): (&'a str, &'a str, Type<'a>),
+        ident @ (s, m, _): (Identifier<'a>, &'a str, Type<'a>),
     ) -> Option<&MethodImpl<'a>> {
         self.skill_methods
             .lookup_type((self.current_scope, ident))
@@ -783,55 +1140,70 @@ impl<'a> GlobalSymbolTable<'a> {
 
     pub fn insert_method_impl(
         mut self,
-        ident: (&'a str, &'a str, Type<'a>),
+        ident: (Identifier<'a>, &'a str, Type<'a>),
         d: MethodImpl<'a>,
     ) -> Self {
-        self.skill_methods = self
-            .skill_methods
-            .insert_type((self.current_scope, ident), d);
+        let scope = self.decl_scope();
+        self.skill_methods = self.skill_methods.insert_type((scope, ident), d);
         self
     }
 
-    pub fn lookup_impl_bounds(
-        &self,
-        key: (&'a str, Type<'a>),
-    ) -> Option<&Vec<Option<&'a str>>> {
+    pub fn lookup_impl_bounds(&self, key: (Identifier<'a>, Type<'a>)) -> Option<&Vec<Option<&'a str>>> {
         self.impl_bounds.lookup_type((self.current_scope, key))
     }
 
     pub fn insert_impl_bounds(
         mut self,
-        key: (&'a str, Type<'a>),
+        key: (Identifier<'a>, Type<'a>),
         bounds: Vec<Option<&'a str>>,
     ) -> Self {
-        self.impl_bounds = self.impl_bounds.insert_type((self.current_scope, key), bounds);
+        let scope = self.decl_scope();
+        self.impl_bounds = self.impl_bounds.insert_type((scope, key), bounds);
         self
     }
 
-    pub fn lookup_struct_decl(&self, ident: &'a str) -> Option<&StructDeclaration<'a>> {
-        self.struct_decls.lookup((self.current_scope, ident))
+    pub fn lookup_struct_decl(&self, ident: impl AsIdentifier<'a>) -> Option<&StructDeclaration<'a>> {
+        self.find(&self.struct_decls, ident)
     }
 
-    pub fn insert_struct_decl(mut self, ident: &'a str, d: StructDeclaration<'a>) -> Self {
-        self.struct_decls = self.struct_decls.insert((self.current_scope, ident), d);
+    pub fn insert_struct_decl(self, ident: &'a str, mut d: StructDeclaration<'a>) -> Self {
+        d.module = self.declared_name(ident).module;
+        self.bind_struct_decl(ident, d)
+    }
+
+    pub fn bind_struct_decl(mut self, ident: &'a str, d: StructDeclaration<'a>) -> Self {
+        let slot = (self.decl_scope(), self.declared_name(ident));
+        self.struct_decls = self.struct_decls.insert(slot, d);
         self
     }
 
-    pub fn lookup_type_decl(&self, ident: &'a str) -> Option<&TypeAlias<'a>> {
-        self.type_decls.lookup((self.current_scope, ident))
+    pub fn lookup_type_decl(&self, ident: impl AsIdentifier<'a>) -> Option<&TypeAlias<'a>> {
+        self.find(&self.type_decls, ident)
     }
 
-    pub fn insert_type_decl(mut self, ident: &'a str, d: TypeAlias<'a>) -> Self {
-        self.type_decls = self.type_decls.insert((self.current_scope, ident), d);
+    pub fn insert_type_decl(self, ident: &'a str, mut d: TypeAlias<'a>) -> Self {
+        d.module = self.declared_name(ident).module;
+        self.bind_type_decl(ident, d)
+    }
+
+    pub fn bind_type_decl(mut self, ident: &'a str, d: TypeAlias<'a>) -> Self {
+        let slot = (self.decl_scope(), self.declared_name(ident));
+        self.type_decls = self.type_decls.insert(slot, d);
         self
     }
 
-    pub fn lookup_enum_decl(&self, ident: &'a str) -> Option<&EnumDeclaration<'a>> {
-        self.enum_decls.lookup((self.current_scope, ident))
+    pub fn lookup_enum_decl(&self, ident: impl AsIdentifier<'a>) -> Option<&EnumDeclaration<'a>> {
+        self.find(&self.enum_decls, ident)
     }
 
-    pub fn insert_enum_decl(mut self, ident: &'a str, d: EnumDeclaration<'a>) -> Self {
-        self.enum_decls = self.enum_decls.insert((self.current_scope, ident), d);
+    pub fn insert_enum_decl(self, ident: &'a str, mut d: EnumDeclaration<'a>) -> Self {
+        d.module = self.declared_name(ident).module;
+        self.bind_enum_decl(ident, d)
+    }
+
+    pub fn bind_enum_decl(mut self, ident: &'a str, d: EnumDeclaration<'a>) -> Self {
+        let slot = (self.decl_scope(), self.declared_name(ident));
+        self.enum_decls = self.enum_decls.insert(slot, d);
         self
     }
 

@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.." || { echo "Failed  to cd to .."; exit 1; }
 declare -A results
 declare -a order
 fail=0
-for f in ../assets/{basic-examples,valid-examples,traits-and-generics}/*.b2; do
+for f in ../assets/{basic-examples,valid-examples,traits-and-generics,imports/modules,imports/programs,imports/failing}/*.b2; do
   order+=("$f")
   if  out=$(tree-sitter parse -q "$f" 2>&1); then
     results["$f"]="PASSED"

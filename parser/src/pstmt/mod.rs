@@ -73,6 +73,12 @@ pub enum PStmt<'a> {
         ident: Spanned<&'a str>,
         arguments: Vec<Spanned<PExpr<'a>>>,
     },
+    MethodInvocation {
+        ident: Spanned<&'a str>,
+        arguments: Vec<Spanned<PExpr<'a>>>,
+        receiver: Spanned<PExpr<'a>>,
+        skill: Option<Spanned<&'a str>>,
+    },
     Break,
     Continue,
     Return {
@@ -98,12 +104,45 @@ pub enum PStmt<'a> {
 }
 
 #[derive(Debug, PartialEq, Clone)]
-pub struct Import<'a> {
-    identifier: Spanned<&'a str>,
+pub enum ImportKind {
+    Variable,
+    Function,
+    Type,
+    Skill,
+    Module,
 }
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum ImportItem<'a> {
+    Item {
+        kind: ImportKind,
+        name: Spanned<&'a str>,
+        rename: Option<Spanned<&'a str>>,
+    },
+    Nested(Import<'a>),
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum Import<'a> {
+    Total {
+        module: Spanned<&'a str>,
+        rename: Option<Spanned<&'a str>>,
+    },
+    Partial {
+        module: Spanned<&'a str>,
+        items: Vec<ImportItem<'a>>,
+    },
+}
+
 impl<'a> Import<'a> {
     pub fn module(&self) -> &str {
-        self.identifier.node
+        match self {
+            Self::Total { module, .. } | Self::Partial { module, .. } => module.node,
+        }
+    }
+
+    pub fn path(&self) -> String {
+        format!("{}.b2", self.module().replace(".", "/"))
     }
 }
 

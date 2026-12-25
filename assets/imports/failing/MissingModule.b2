@@ -1,0 +1,3 @@
+BEGIN MODULE MissingModule
+IMPORT MODULE NoSuchModule;
+MODULE MissingModule END

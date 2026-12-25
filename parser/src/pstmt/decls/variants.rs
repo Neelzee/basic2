@@ -5,6 +5,7 @@ use crate::{
 };
 use common::{
     AsB2Type,
+    identifier::Identifier,
     spanned::Spanned,
     types::{MonoType, PolyType, Type},
 };
@@ -77,24 +78,39 @@ impl<'a> AsB2Type<'a> for FunctionDeclaration<'a> {
 #[derive(Debug, PartialEq, Clone)]
 pub struct StructDeclaration<'a> {
     pub identifier: Spanned<&'a str>,
+    pub module: Option<&'a str>,
     pub generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
     pub fields: HashMap<Spanned<&'a str>, Spanned<Type<'a>>>,
 }
 
+impl<'a> StructDeclaration<'a> {
+    pub fn canonical(&self) -> Identifier<'a> {
+        Identifier::of(self.module, self.identifier.node)
+    }
+}
+
 impl<'a> AsB2Type<'a> for StructDeclaration<'a> {
     fn as_b2_type(&self) -> Type<'a> {
-        Type::Mono(MonoType::StructType(self.identifier.clone()))
+        Type::Mono(MonoType::StructType(Spanned::new(
+            self.identifier.span.clone(),
+            self.canonical(),
+        )))
     }
 }
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct TypeAlias<'a> {
     pub identifier: Spanned<&'a str>,
+    pub module: Option<&'a str>,
     pub generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
     pub b2_type: Spanned<Type<'a>>,
 }
 
 impl<'a> TypeAlias<'a> {
+    pub fn canonical(&self) -> Identifier<'a> {
+        Identifier::of(self.module, self.identifier.node)
+    }
+
     pub fn new(
         identifier: Spanned<&'a str>,
         generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
@@ -102,6 +118,7 @@ impl<'a> TypeAlias<'a> {
     ) -> Self {
         Self {
             identifier,
+            module: None,
             generics,
             b2_type,
         }
@@ -117,11 +134,16 @@ impl<'a> AsB2Type<'a> for TypeAlias<'a> {
 #[derive(Debug, PartialEq, Clone)]
 pub struct EnumDeclaration<'a> {
     pub identifier: Spanned<&'a str>,
+    pub module: Option<&'a str>,
     pub generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
     pub enumerations: Vec<(Spanned<&'a str>, Vec<Spanned<Type<'a>>>)>,
 }
 
 impl<'a> EnumDeclaration<'a> {
+    pub fn canonical(&self) -> Identifier<'a> {
+        Identifier::of(self.module, self.identifier.node)
+    }
+
     pub fn new(
         identifier: Spanned<&'a str>,
         generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
@@ -129,6 +151,7 @@ impl<'a> EnumDeclaration<'a> {
     ) -> Self {
         Self {
             identifier,
+            module: None,
             generics,
             enumerations,
         }
@@ -138,6 +161,7 @@ impl<'a> EnumDeclaration<'a> {
 #[derive(Debug, PartialEq, Clone)]
 pub struct TraitDecl<'a> {
     pub identifier: Spanned<&'a str>,
+    pub module: Option<&'a str>,
     pub generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
     pub prerequisites: Vec<Spanned<&'a str>>,
     pub decls: Vec<FunDeclComps<'a>>,
@@ -145,6 +169,10 @@ pub struct TraitDecl<'a> {
 }
 
 impl<'a> TraitDecl<'a> {
+    pub fn canonical(&self) -> Identifier<'a> {
+        Identifier::of(self.module, self.identifier.node)
+    }
+
     pub fn new(
         identifier: Spanned<&'a str>,
         generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
@@ -154,6 +182,7 @@ impl<'a> TraitDecl<'a> {
     ) -> Self {
         Self {
             identifier,
+            module: None,
             generics,
             prerequisites,
             decls,

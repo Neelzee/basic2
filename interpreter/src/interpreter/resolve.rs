@@ -1,5 +1,6 @@
 use crate::interpreter::{gst::GlobalSymbolTable, gstate::IE};
 use common::{
+    identifier::{Identifier, Reference},
     spanned::Spanned,
     types::{GenericArg, MonoType, PolyType, Type},
 };
@@ -20,8 +21,8 @@ type Generics<'a> = [(Spanned<&'a str>, Vec<Spanned<&'a str>>)];
 #[derive(Clone, Copy)]
 enum Own<'a> {
     Nothing,
-    Struct(&'a str),
-    Enum(&'a str),
+    Struct(&'a str, Identifier<'a>),
+    Enum(&'a str, Identifier<'a>),
     Skill(&'a str),
 }
 
@@ -59,16 +60,21 @@ fn lookup_name<'a>(
     own: Own<'a>,
     id: &Spanned<&'a str>,
 ) -> Option<Type<'a>> {
+    let canonical = |name: Identifier<'a>| Spanned::new(id.span.clone(), name);
     match own {
-        Own::Struct(name) if name == id.node => return Some(Type::r#struct(id.clone())),
-        Own::Enum(name) if name == id.node => return Some(Type::enum_type(id.clone())),
+        Own::Struct(name, canon) if name == id.node => {
+            return Some(Type::r#struct(canonical(canon)));
+        }
+        Own::Enum(name, canon) if name == id.node => {
+            return Some(Type::enum_type(canonical(canon)));
+        }
         _ => {}
     }
-    if gst.lookup_struct_decl(id.node).is_some() {
-        return Some(Type::r#struct(id.clone()));
+    if let Some(decl) = gst.lookup_struct_decl(id.node) {
+        return Some(Type::r#struct(canonical(decl.canonical())));
     }
-    if gst.lookup_enum_decl(id.node).is_some() {
-        return Some(Type::enum_type(id.clone()));
+    if let Some(decl) = gst.lookup_enum_decl(id.node) {
+        return Some(Type::enum_type(canonical(decl.canonical())));
     }
     gst.lookup_type_decl(id.node)
         .map(|alias| alias.b2_type.node.clone())
@@ -80,18 +86,25 @@ fn resolve_type<'a>(
     ty: Type<'a>,
 ) -> Result<Type<'a>, IE<'a>> {
     match ty {
-        Type::Mono(
-            MonoType::TypeVar(ref id) | MonoType::TypeVarGen { ident: ref id, .. },
-        ) if names_a_skill(gst, mode.own, id) => Ok(ty),
+        Type::Mono(MonoType::TypeVar(ref id)) if names_a_skill(gst, mode.own, id) => Ok(ty),
+        Type::Mono(MonoType::TypeVarGen { ident: ref id, .. })
+            if names_a_skill(gst, mode.own, &id.bare()) =>
+        {
+            Ok(ty)
+        }
         Type::Mono(MonoType::TypeVar(id)) => match lookup_name(gst, mode.own, &id) {
             Some(resolved) => Ok(resolved),
             None if mode.unknown_is_generic => Ok(Type::generic(id)),
             None => Err(IE::UnknownType(id)),
         },
         Type::Mono(MonoType::TypeVarGen { ident, generics }) => {
-            if lookup_name(gst, mode.own, &ident).is_none() {
-                return Err(IE::UnknownType(ident));
-            }
+            let ident = match lookup_name(gst, mode.own, &ident.bare()) {
+                None => return Err(IE::UnknownType(ident.bare())),
+                Some(Type::Mono(MonoType::StructType(canonical) | MonoType::EnumType(canonical))) => {
+                    Spanned::new(canonical.span, Reference::Resolved(canonical.node))
+                }
+                Some(_) => ident,
+            };
             let generics = generics
                 .into_iter()
                 .map(|arg| {
@@ -190,7 +203,10 @@ fn resolve_struct<'a>(
     decl: StructDeclaration<'a>,
 ) -> Result<StructDeclaration<'a>, IE<'a>> {
     check_generics(gst, &decl.generics)?;
-    let mode = Mode::owning(Own::Struct(decl.identifier.node));
+    let mode = Mode::owning(Own::Struct(
+        decl.identifier.node,
+        gst.declared_name(decl.identifier.node),
+    ));
     let fields = decl
         .fields
         .into_iter()
@@ -204,7 +220,10 @@ fn resolve_enum<'a>(
     decl: EnumDeclaration<'a>,
 ) -> Result<EnumDeclaration<'a>, IE<'a>> {
     check_generics(gst, &decl.generics)?;
-    let mode = Mode::owning(Own::Enum(decl.identifier.node));
+    let mode = Mode::owning(Own::Enum(
+        decl.identifier.node,
+        gst.declared_name(decl.identifier.node),
+    ));
     let enumerations = decl
         .enumerations
         .into_iter()

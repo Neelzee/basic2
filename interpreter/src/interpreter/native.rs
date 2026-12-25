@@ -6,6 +6,7 @@ use crate::interpreter::{
     interpret,
 };
 use common::ToB2;
+use common::identifier::{Identifier, Reference};
 use common::consts::skills::{
     EQ_METHOD_SKILL_KW, EQ_SKILL_KW, PRINT_METHOD_SKILL_KW, PRINT_SKILL_KW,
 };
@@ -70,7 +71,7 @@ pub fn enum_equality<'a>(
                 for (a, b) in lv.iter().zip(rv) {
                     let a = eval_expr(gst, a.clone())?;
                     let b = eval_expr(gst, b.clone())?;
-                    let same = call_method(gst, EQ_SKILL_KW, EQ_METHOD_SKILL_KW, vec![a, b])?;
+                    let same = call_method(gst, Identifier::local(EQ_SKILL_KW), EQ_METHOD_SKILL_KW, vec![a, b])?;
                     if !matches!(same.node, PExpr::Literal(Primitive::Bool(true))) {
                         all = false;
                         break;
@@ -111,7 +112,7 @@ pub fn enum_show<'a>(
     let mut shown = Vec::with_capacity(values.len());
     for payload in values {
         let payload = eval_expr(gst, payload.clone())?;
-        match call_method(gst, PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, vec![payload])?.node {
+        match call_method(gst, Identifier::local(PRINT_SKILL_KW), PRINT_METHOD_SKILL_KW, vec![payload])?.node {
             PExpr::Literal(Primitive::Str(s)) => shown.push(s),
             other => shown.push(other.to_b2()),
         }
@@ -132,7 +133,7 @@ fn show_value<'a>(
     value: Spanned<PExpr<'a>>,
 ) -> Result<String, IE<'a>> {
     let value = eval_expr(gst, value)?;
-    Ok(match call_method(gst, PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, vec![value])?.node {
+    Ok(match call_method(gst, Identifier::local(PRINT_SKILL_KW), PRINT_METHOD_SKILL_KW, vec![value])?.node {
         PExpr::Literal(Primitive::Str(s)) => s,
         other => other.to_b2(),
     })
@@ -172,7 +173,7 @@ pub fn tuple_show<'a>(
 
 fn hopefully<'a>(variant: &'static str, values: Vec<Spanned<PExpr<'a>>>) -> Spanned<PExpr<'a>> {
     Spanned::empty(PExpr::Enum {
-        ident: Spanned::empty("Hopefully"),
+        ident: Spanned::empty(Reference::written("Hopefully")),
         instance: Spanned::empty(variant),
         values,
     })

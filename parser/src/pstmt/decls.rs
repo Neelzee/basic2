@@ -101,6 +101,7 @@ impl<'a> Decl<'a> {
     ) -> Self {
         Self::StructDecl(StructDeclaration {
             identifier,
+            module: None,
             generics,
             fields,
         })
@@ -113,6 +114,7 @@ impl<'a> Decl<'a> {
     ) -> Self {
         Self::TypeDecl(TypeAlias {
             identifier,
+            module: None,
             generics,
             b2_type,
         })

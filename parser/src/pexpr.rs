@@ -2,7 +2,9 @@ use crate::{
     common::{B2Op, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp},
     utils::{
         B2PError, B2PResult, Input,
-        helper_parsers::{parse_identifier, parse_poly_list_with, spanned},
+        helper_parsers::{
+            parse_identifier, parse_poly_list_with, parse_qualified_identifier, spanned,
+        },
     },
 };
 use anyhow::Result;
@@ -21,7 +23,7 @@ use common::{
             ENUM_INDEXING_KW,
             fns::{
                 FUNCTION_PARAMETERS_DELIMITER_KW, FUNCTION_PARAMETERS_END_KW,
-                FUNCTION_PARAMETERS_START_KW,
+                FUNCTION_PARAMETERS_START_KW, FUNCTION_RECEIVER_KW, FUNCTION_RECEIVER_SKILL_KW,
             },
             structs::{
                 STRUCT_END_KW, STRUCT_FIELD_ACCESS_KW, STRUCT_FIELD_ASSIGNMENT_KW,
@@ -34,13 +36,14 @@ use common::{
             TUPLE_START_KW,
         },
     },
+    identifier::Reference,
     spanned::Spanned,
 };
 use nom::{
     Parser,
     branch::{alt, permutation},
     bytes::complete::tag,
-    character::complete::{multispace0, space0},
+    character::complete::{multispace0, multispace1, space0},
     combinator::opt,
     error::{ErrorKind, FromExternalError, context},
     multi::{many0, separated_list0},
@@ -62,9 +65,15 @@ pub enum PExpr<'a> {
         ident: Spanned<&'a str>,
         arguments: Vec<Spanned<Self>>,
     },
+    MethodCall {
+        ident: Spanned<&'a str>,
+        arguments: Vec<Spanned<Self>>,
+        receiver: Box<Spanned<Self>>,
+        skill: Option<Spanned<&'a str>>,
+    },
     Op(Box<B2Op<'a>>),
     Struct {
-        ident: Spanned<&'a str>,
+        ident: Spanned<Reference<'a>>,
         field_implementations: HashMap<Spanned<&'a str>, Spanned<Self>>,
     },
     StructFieldAccessing {
@@ -72,7 +81,7 @@ pub enum PExpr<'a> {
         field: Spanned<&'a str>,
     },
     Enum {
-        ident: Spanned<&'a str>,
+        ident: Spanned<Reference<'a>>,
         instance: Spanned<&'a str>,
         values: Vec<Spanned<Self>>,
     },
@@ -84,6 +93,7 @@ impl<'a> PExpr<'a> {
             Self::parse_precedence,
             Self::parse_enum,
             Self::parse_literal,
+            Self::parse_method_call,
             Self::parse_function_call,
             Self::parse_group,
             Self::parse_tuple,
@@ -98,8 +108,9 @@ impl<'a> PExpr<'a> {
         let expr_parser = alt((
             PExpr::parse_struct_field_accessing,
             PExpr::parse_enum,
-            PExpr::parse_literal,
+            PExpr::parse_method_call,
             PExpr::parse_function_call,
+            PExpr::parse_literal,
             PExpr::parse_group,
             PExpr::parse_tuple,
             PExpr::parse_list,
@@ -185,7 +196,7 @@ impl<'a> PExpr<'a> {
     }
 
     pub fn parse_variable(input: Input<'a>) -> B2PResult<'a, Self> {
-        match parse_identifier.parse(input)? {
+        match parse_qualified_identifier.parse(input)? {
             // TODO: Figure out a better way to not allow keywords as identifiers
             (_, ident)
                 if matches!(
@@ -213,11 +224,56 @@ impl<'a> PExpr<'a> {
         Ok((rem, Self::Group(Box::new(expr))))
     }
 
+    pub fn parse_receiver(input: Input<'a>) -> B2PResult<'a, Self> {
+        context(
+            "method-receiver",
+            alt((
+                Self::parse_struct_field_accessing,
+                Self::parse_enum,
+                Self::parse_function_call,
+                Self::parse_literal,
+                Self::parse_group,
+                Self::parse_tuple,
+                Self::parse_list,
+                Self::parse_struct,
+                Self::parse_variable,
+            )),
+        )
+        .parse(input)
+    }
+
+    pub fn parse_method_call(input: Input<'a>) -> B2PResult<'a, Self> {
+        context(
+            "method-call",
+            (
+                Self::parse_function_call,
+                preceded(
+                    (multispace1, tag(FUNCTION_RECEIVER_KW), multispace1),
+                    spanned(Self::parse_receiver),
+                ),
+                opt(preceded(
+                    (multispace1, tag(FUNCTION_RECEIVER_SKILL_KW), multispace1),
+                    spanned(parse_qualified_identifier),
+                )),
+            ),
+        )
+        .map(|(call, receiver, skill)| match call {
+            Self::FunctionCall { ident, arguments } => Self::MethodCall {
+                ident,
+                arguments,
+                receiver: Box::new(receiver),
+                skill,
+            },
+            _ => unreachable!("parse_function_call should only return functioncall"),
+        })
+        .parse(input)
+    }
+
     pub fn parse_function_call(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "parse-function-call",
             (
-                spanned(parse_identifier),
+                spanned(parse_qualified_identifier),
                 context(
                     "function-arguments",
                     alt((
@@ -246,7 +302,7 @@ impl<'a> PExpr<'a> {
 
     pub fn parse_struct(input: Input<'a>) -> B2PResult<'a, Self> {
         let (i, ident) =
-            preceded(tag(STRUCT_KW), preceded(space0, spanned(parse_identifier))).parse(input)?;
+            preceded(tag(STRUCT_KW), preceded(space0, spanned(parse_qualified_identifier))).parse(input)?;
         let (rem, field_implementations) = terminated(
             preceded(
                 multispace0,
@@ -261,7 +317,7 @@ impl<'a> PExpr<'a> {
         Ok((
             rem,
             Self::Struct {
-                ident,
+                ident: Spanned::new(ident.span, Reference::written(ident.node)),
                 field_implementations: field_implementations.into_iter().collect(),
             },
         ))
@@ -271,7 +327,7 @@ impl<'a> PExpr<'a> {
         context(
             "struct-field-accessing",
             (
-                spanned(parse_identifier),
+                spanned(parse_qualified_identifier),
                 tag(STRUCT_FIELD_ACCESS_KW),
                 spanned(parse_identifier),
             ),
@@ -310,7 +366,7 @@ impl<'a> PExpr<'a> {
         context(
             "enum",
             (
-                spanned(parse_identifier),
+                spanned(parse_qualified_identifier),
                 tag(ENUM_INDEXING_KW),
                 spanned(parse_identifier),
                 opt(parse_poly_list_with(
@@ -323,7 +379,7 @@ impl<'a> PExpr<'a> {
             ),
         )
         .map(|(identifier, _, instance, values)| Self::Enum {
-            ident: identifier,
+            ident: Spanned::new(identifier.span, Reference::written(identifier.node)),
             instance,
             values,
         })
@@ -371,6 +427,27 @@ impl<'a> ToB2 for PExpr<'a> {
                     .collect::<Vec<_>>()
                     .join(FUNCTION_CALL_DELIMITER_KW),
                 FUNCTION_CALL_END_KW
+            ),
+            PExpr::MethodCall {
+                ident,
+                arguments,
+                receiver,
+                skill,
+            } => format!(
+                "{}{}{}{} {FUNCTION_RECEIVER_KW} {}{}",
+                ident,
+                FUNCTION_CALL_START_KW,
+                arguments
+                    .iter()
+                    .map(|a| a.to_b2())
+                    .collect::<Vec<_>>()
+                    .join(FUNCTION_CALL_DELIMITER_KW),
+                FUNCTION_CALL_END_KW,
+                receiver.to_b2(),
+                skill
+                    .as_ref()
+                    .map(|s| format!(" {FUNCTION_RECEIVER_SKILL_KW} {s}"))
+                    .unwrap_or_default()
             ),
             PExpr::Op(op) => op.to_b2(),
             PExpr::Struct {

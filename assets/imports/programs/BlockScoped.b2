@@ -1,0 +1,10 @@
+BEGIN MODULE BlockScoped
+DO
+  IMPORT MODULE Geometry;
+  INVOKE PRINT(Geometry<-bump(1));
+END
+DO
+  IMPORT MODULE Geometry REBRAND AS Again;
+  INVOKE PRINT(Again<-bump(2));
+END
+MODULE BlockScoped END

@@ -48,11 +48,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -123,6 +131,14 @@
           "named": true
         },
         {
+          "type": "import_partial",
+          "named": true
+        },
+        {
+          "type": "import_total",
+          "named": true
+        },
+        {
           "type": "invoke_fn",
           "named": true
         },
@@ -148,10 +164,6 @@
         },
         {
           "type": "type_alias",
-          "named": true
-        },
-        {
-          "type": "use_stmt",
           "named": true
         },
         {
@@ -242,11 +254,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -322,6 +342,10 @@
         "types": [
           {
             "type": "ident",
+            "named": true
+          },
+          {
+            "type": "qualified_ident",
             "named": true
           }
         ]
@@ -427,11 +451,19 @@
             "named": true
           },
           {
+            "type": "method_call",
+            "named": true
+          },
+          {
             "type": "nil",
             "named": true
           },
           {
             "type": "postfix_expr",
+            "named": true
+          },
+          {
+            "type": "qualified_ident",
             "named": true
           },
           {
@@ -462,6 +494,10 @@
         "types": [
           {
             "type": "ident",
+            "named": true
+          },
+          {
+            "type": "qualified_ident",
             "named": true
           }
         ]
@@ -588,6 +624,14 @@
           "named": true
         },
         {
+          "type": "import_partial",
+          "named": true
+        },
+        {
+          "type": "import_total",
+          "named": true
+        },
+        {
           "type": "invoke_fn",
           "named": true
         },
@@ -613,10 +657,6 @@
         },
         {
           "type": "type_alias",
-          "named": true
-        },
-        {
-          "type": "use_stmt",
           "named": true
         },
         {
@@ -726,6 +766,14 @@
           "named": true
         },
         {
+          "type": "import_partial",
+          "named": true
+        },
+        {
+          "type": "import_total",
+          "named": true
+        },
+        {
           "type": "index_expr",
           "named": true
         },
@@ -742,11 +790,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -791,10 +847,6 @@
         },
         {
           "type": "unary_expr",
-          "named": true
-        },
-        {
-          "type": "use_stmt",
           "named": true
         },
         {
@@ -906,11 +958,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -985,11 +1045,19 @@
             "named": true
           },
           {
+            "type": "method_call",
+            "named": true
+          },
+          {
             "type": "nil",
             "named": true
           },
           {
             "type": "postfix_expr",
+            "named": true
+          },
+          {
+            "type": "qualified_ident",
             "named": true
           },
           {
@@ -1055,6 +1123,14 @@
             "named": true
           },
           {
+            "type": "import_partial",
+            "named": true
+          },
+          {
+            "type": "import_total",
+            "named": true
+          },
+          {
             "type": "invoke_fn",
             "named": true
           },
@@ -1083,10 +1159,6 @@
             "named": true
           },
           {
-            "type": "use_stmt",
-            "named": true
-          },
-          {
             "type": "var_decl",
             "named": true
           },
@@ -1100,6 +1172,137 @@
           },
           {
             "type": "while_stmt",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "import_disguise",
+    "named": true,
+    "fields": {
+      "kind": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "import_kind",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      },
+      "rename": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "import_kind",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "import_partial",
+    "named": true,
+    "fields": {
+      "module": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "import_disguise",
+          "named": true
+        },
+        {
+          "type": "import_partial",
+          "named": true
+        },
+        {
+          "type": "import_take",
+          "named": true
+        },
+        {
+          "type": "import_total",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "import_take",
+    "named": true,
+    "fields": {
+      "kind": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "import_kind",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "import_total",
+    "named": true,
+    "fields": {
+      "module": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      },
+      "rename": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "ident",
             "named": true
           }
         ]
@@ -1155,11 +1358,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -1195,6 +1406,10 @@
       "types": [
         {
           "type": "fn_call",
+          "named": true
+        },
+        {
+          "type": "method_call",
           "named": true
         }
       ]
@@ -1249,11 +1464,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -1346,6 +1569,98 @@
     }
   },
   {
+    "type": "method_call",
+    "named": true,
+    "fields": {
+      "receiver": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "bool",
+            "named": true
+          },
+          {
+            "type": "enum",
+            "named": true
+          },
+          {
+            "type": "float",
+            "named": true
+          },
+          {
+            "type": "fn_call",
+            "named": true
+          },
+          {
+            "type": "group",
+            "named": true
+          },
+          {
+            "type": "ident",
+            "named": true
+          },
+          {
+            "type": "int",
+            "named": true
+          },
+          {
+            "type": "list_lit",
+            "named": true
+          },
+          {
+            "type": "nil",
+            "named": true
+          },
+          {
+            "type": "qualified_ident",
+            "named": true
+          },
+          {
+            "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct",
+            "named": true
+          },
+          {
+            "type": "struct_index",
+            "named": true
+          },
+          {
+            "type": "tuple",
+            "named": true
+          }
+        ]
+      },
+      "skill": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          },
+          {
+            "type": "qualified_ident",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "fn_call",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "nil",
     "named": true,
     "fields": {}
@@ -1399,11 +1714,19 @@
             "named": true
           },
           {
+            "type": "method_call",
+            "named": true
+          },
+          {
             "type": "nil",
             "named": true
           },
           {
             "type": "postfix_expr",
+            "named": true
+          },
+          {
+            "type": "qualified_ident",
             "named": true
           },
           {
@@ -1489,11 +1812,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -1514,6 +1845,21 @@
         },
         {
           "type": "unary_expr",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "qualified_ident",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "ident",
           "named": true
         }
       ]
@@ -1568,11 +1914,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -1654,6 +2008,14 @@
           "named": true
         },
         {
+          "type": "import_partial",
+          "named": true
+        },
+        {
+          "type": "import_total",
+          "named": true
+        },
+        {
           "type": "invoke_fn",
           "named": true
         },
@@ -1690,10 +2052,6 @@
           "named": true
         },
         {
-          "type": "use_stmt",
-          "named": true
-        },
-        {
           "type": "var_decl",
           "named": true
         },
@@ -1726,7 +2084,7 @@
           }
         ]
       },
-      "restriction": {
+      "prerequisite": {
         "multiple": true,
         "required": false,
         "types": [
@@ -1782,6 +2140,14 @@
           "named": true
         },
         {
+          "type": "import_partial",
+          "named": true
+        },
+        {
+          "type": "import_total",
+          "named": true
+        },
+        {
           "type": "invoke_fn",
           "named": true
         },
@@ -1807,10 +2173,6 @@
         },
         {
           "type": "type_alias",
-          "named": true
-        },
-        {
-          "type": "use_stmt",
           "named": true
         },
         {
@@ -1889,6 +2251,14 @@
           "named": true
         },
         {
+          "type": "import_partial",
+          "named": true
+        },
+        {
+          "type": "import_total",
+          "named": true
+        },
+        {
           "type": "invoke_fn",
           "named": true
         },
@@ -1914,10 +2284,6 @@
         },
         {
           "type": "type_alias",
-          "named": true
-        },
-        {
-          "type": "use_stmt",
           "named": true
         },
         {
@@ -1975,6 +2341,10 @@
           {
             "type": "ident",
             "named": true
+          },
+          {
+            "type": "qualified_ident",
+            "named": true
           }
         ]
       },
@@ -2023,11 +2393,19 @@
             "named": true
           },
           {
+            "type": "method_call",
+            "named": true
+          },
+          {
             "type": "nil",
             "named": true
           },
           {
             "type": "postfix_expr",
+            "named": true
+          },
+          {
+            "type": "qualified_ident",
             "named": true
           },
           {
@@ -2168,11 +2546,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -2247,11 +2633,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -2482,11 +2876,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -2510,22 +2912,6 @@
           "named": true
         }
       ]
-    }
-  },
-  {
-    "type": "use_stmt",
-    "named": true,
-    "fields": {
-      "module": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "ident",
-            "named": true
-          }
-        ]
-      }
     }
   },
   {
@@ -2625,11 +3011,19 @@
             "named": true
           },
           {
+            "type": "method_call",
+            "named": true
+          },
+          {
             "type": "nil",
             "named": true
           },
           {
             "type": "postfix_expr",
+            "named": true
+          },
+          {
+            "type": "qualified_ident",
             "named": true
           },
           {
@@ -2719,11 +3113,19 @@
             "named": true
           },
           {
+            "type": "method_call",
+            "named": true
+          },
+          {
             "type": "nil",
             "named": true
           },
           {
             "type": "postfix_expr",
+            "named": true
+          },
+          {
+            "type": "qualified_ident",
             "named": true
           },
           {
@@ -2823,6 +3225,14 @@
           "named": true
         },
         {
+          "type": "import_partial",
+          "named": true
+        },
+        {
+          "type": "import_total",
+          "named": true
+        },
+        {
           "type": "index_expr",
           "named": true
         },
@@ -2843,11 +3253,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -2900,10 +3318,6 @@
         },
         {
           "type": "unary_expr",
-          "named": true
-        },
-        {
-          "type": "use_stmt",
           "named": true
         },
         {
@@ -2974,11 +3388,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -3081,6 +3503,14 @@
           "named": true
         },
         {
+          "type": "import_partial",
+          "named": true
+        },
+        {
+          "type": "import_total",
+          "named": true
+        },
+        {
           "type": "index_expr",
           "named": true
         },
@@ -3097,11 +3527,19 @@
           "named": true
         },
         {
+          "type": "method_call",
+          "named": true
+        },
+        {
           "type": "nil",
           "named": true
         },
         {
           "type": "postfix_expr",
+          "named": true
+        },
+        {
+          "type": "qualified_ident",
           "named": true
         },
         {
@@ -3146,10 +3584,6 @@
         },
         {
           "type": "unary_expr",
-          "named": true
-        },
-        {
-          "type": "use_stmt",
           "named": true
         },
         {
@@ -3256,6 +3690,10 @@
     "named": false
   },
   {
+    "type": "<-",
+    "named": false
+  },
+  {
     "type": "<=",
     "named": false
   },
@@ -3292,6 +3730,10 @@
     "named": false
   },
   {
+    "type": "AS",
+    "named": false
+  },
+  {
     "type": "BEGIN",
     "named": false
   },
@@ -3313,6 +3755,10 @@
   },
   {
     "type": "DECL",
+    "named": false
+  },
+  {
+    "type": "DISGUISE",
     "named": false
   },
   {
@@ -3352,11 +3798,19 @@
     "named": false
   },
   {
+    "type": "FUNCTION",
+    "named": false
+  },
+  {
     "type": "IF",
     "named": false
   },
   {
     "type": "IMPL",
+    "named": false
+  },
+  {
+    "type": "IMPORT",
     "named": false
   },
   {
@@ -3404,7 +3858,15 @@
     "named": false
   },
   {
+    "type": "ON",
+    "named": false
+  },
+  {
     "type": "OR",
+    "named": false
+  },
+  {
+    "type": "REBRAND",
     "named": false
   },
   {
@@ -3424,7 +3886,15 @@
     "named": false
   },
   {
+    "type": "TAKE",
+    "named": false
+  },
+  {
     "type": "THEN",
+    "named": false
+  },
+  {
+    "type": "TO",
     "named": false
   },
   {
@@ -3432,7 +3902,11 @@
     "named": false
   },
   {
-    "type": "USE",
+    "type": "TYPE",
+    "named": false
+  },
+  {
+    "type": "VARIABLE",
     "named": false
   },
   {

@@ -4,6 +4,7 @@ use crate::interpreter::{
     unify::{Bindings, unify},
 };
 use common::{
+    identifier::{Identifier, Reference},
     spanned::Spanned,
     types::{GenericArg, MonoType, PolyType, Type},
 };
@@ -68,7 +69,7 @@ fn bind_generics<'a>(
 
 fn op_result_type<'a>(
     gst: &GlobalSymbolTable<'a>,
-    skill: &'a str,
+    skill: Identifier<'a>,
     method: &str,
     operand: Type<'a>,
 ) -> Type<'a> {
@@ -94,7 +95,7 @@ pub fn subst_self<'a>(t: &Type<'a>, with: &Type<'a>) -> Type<'a> {
 
 pub fn dispatch_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a> {
     match infer_type(gst, value) {
-        Type::Mono(MonoType::EnumVariant(ident, _)) => Type::enum_type(ident),
+        Type::Mono(MonoType::EnumVariant(ident, _)) => Type::enum_type(ident.identifier()),
         other => other.dispatch_key(),
     }
 }
@@ -114,7 +115,7 @@ pub fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a
                 .map(|x| spanned_type(gst, x))
                 .unwrap_or_else(|| Spanned::empty(Type::wildcard())),
         ),
-        PExpr::Variable(var) => match gst.lookup_var(var) {
+        PExpr::Variable(var) => match gst.lookup_var(*var) {
             Some(var) => var
                 .variable_type
                 .as_ref()
@@ -124,6 +125,17 @@ pub fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a
         },
         PExpr::Group(inner) => infer_type(gst, inner),
         PExpr::FunctionCall { ident, arguments } => call_result_type(gst, ident.node, arguments),
+        PExpr::MethodCall {
+            ident,
+            arguments,
+            receiver,
+            ..
+        } => {
+            let all: Vec<_> = std::iter::once(receiver.as_ref().clone())
+                .chain(arguments.iter().cloned())
+                .collect();
+            call_result_type(gst, ident.node, &all)
+        }
         PExpr::Op(b2_op) => {
             // The operand the skill dispatches on: the left side of a binary
             // operation, the only operand otherwise.
@@ -132,9 +144,12 @@ pub fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a
                 B2OpInner::Binary(l, _, _) => l,
             };
             let (skill, method) = b2_op.skill();
-            op_result_type(gst, skill, method, infer_type(gst, operand))
+            op_result_type(gst, Identifier::local(skill), method, infer_type(gst, operand))
         }
-        PExpr::Struct { ident, .. } => Type::r#struct(ident.clone()),
+        PExpr::Struct { ident, .. } => Type::r#struct(Spanned::new(
+            ident.span.clone(),
+            gst.type_name(ident.node),
+        )),
         PExpr::StructFieldAccessing { ident, field } => gst
             .lookup_struct_decl(ident.node)
             .and_then(|d| d.fields.get(field))
@@ -142,7 +157,13 @@ pub fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a
             .unwrap_or_default(),
         PExpr::Enum {
             ident, instance, ..
-        } => Type::r#enum(ident.clone(), instance.clone()),
+        } => Type::r#enum(
+            Spanned::new(
+                ident.span.clone(),
+                Reference::Resolved(gst.type_name(ident.node)),
+            ),
+            instance.clone(),
+        ),
     }
 }
 
@@ -159,7 +180,7 @@ fn generalize<'a>(ty: Type<'a>) -> Type<'a> {
         Box::new(Spanned::new(span, generalize(node)))
     };
     match ty {
-        Type::Mono(MonoType::EnumVariant(ident, _)) => Type::enum_type(ident),
+        Type::Mono(MonoType::EnumVariant(ident, _)) => Type::enum_type(ident.identifier()),
         Type::Poly(PolyType::List(inner)) => Type::Poly(PolyType::List(spanned(inner))),
         Type::Poly(PolyType::Tuple { fst, snd }) => Type::Poly(PolyType::Tuple {
             fst: spanned(fst),
@@ -171,15 +192,19 @@ fn generalize<'a>(ty: Type<'a>) -> Type<'a> {
 
 fn applied_enum_type<'a>(
     gst: &GlobalSymbolTable<'a>,
-    ident: &Spanned<&'a str>,
+    ident: &Spanned<Reference<'a>>,
     instance: &Spanned<&'a str>,
     values: &[Spanned<PExpr<'a>>],
 ) -> Type<'a> {
+    let name = Spanned::new(
+        ident.span.clone(),
+        Reference::Resolved(gst.type_name(ident.node)),
+    );
     let Some(decl) = gst.lookup_enum_decl(ident.node) else {
-        return Type::r#enum(ident.clone(), instance.clone());
+        return Type::r#enum(name, instance.clone());
     };
     if decl.generics.is_empty() {
-        return Type::r#enum(ident.clone(), instance.clone());
+        return Type::r#enum(name, instance.clone());
     }
     let payloads = decl
         .enumerations
@@ -209,7 +234,7 @@ fn applied_enum_type<'a>(
         })
         .collect();
     Type::Mono(MonoType::TypeVarGen {
-        ident: ident.clone(),
+        ident: name,
         generics,
     })
 }
@@ -223,7 +248,7 @@ pub fn infer_applied_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) ->
                 .unwrap_or_else(|| Spanned::empty(Type::wildcard())),
         ),
         PExpr::Group(inner) => infer_applied_type(gst, inner),
-        PExpr::Variable(var) => match gst.lookup_var(var) {
+        PExpr::Variable(var) => match gst.lookup_var(*var) {
             Some(var) => var
                 .variable_type
                 .as_ref()

@@ -1,0 +1,4 @@
+BEGIN MODULE CycleB
+IMPORT MODULE CycleA;
+LET b = "b";
+MODULE CycleB END

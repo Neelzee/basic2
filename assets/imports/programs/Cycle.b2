@@ -1,0 +1,5 @@
+BEGIN MODULE Cycle
+IMPORT MODULE CycleA;
+INVOKE PRINT(CycleA<-a);
+INVOKE PRINT(CycleA<-CycleB<-b);
+MODULE Cycle END

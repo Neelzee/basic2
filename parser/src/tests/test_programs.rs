@@ -42,6 +42,57 @@ fn test_can_parse_basic_examples(
 }
 
 #[rstest]
+fn test_can_parse_import_modules(
+    #[base_dir = "../assets/imports/modules/"]
+    #[mode = str]
+    #[files("*.b2")]
+    content: &str,
+) {
+    let input = Input::new(content);
+    let result = PModule::parse_program(input);
+
+    assert!(
+        result.is_ok(),
+        "{}",
+        convert_error(input, result.unwrap_err())
+    );
+}
+
+#[rstest]
+fn test_can_parse_import_programs(
+    #[base_dir = "../assets/imports/programs/"]
+    #[mode = str]
+    #[files("*.b2")]
+    content: &str,
+) {
+    let input = Input::new(content);
+    let result = PModule::parse_program(input);
+
+    assert!(
+        result.is_ok(),
+        "{}",
+        convert_error(input, result.unwrap_err())
+    );
+}
+
+#[rstest]
+fn test_can_parse_import_failing(
+    #[base_dir = "../assets/imports/failing/"]
+    #[mode = str]
+    #[files("*.b2")]
+    content: &str,
+) {
+    let input = Input::new(content);
+    let result = PModule::parse_program(input);
+
+    assert!(
+        result.is_ok(),
+        "{}",
+        convert_error(input, result.unwrap_err())
+    );
+}
+
+#[rstest]
 fn test_can_parse_valid_examples(
     #[base_dir = "../assets/valid-examples/"]
     #[mode = str]

@@ -1,0 +1,11 @@
+BEGIN MODULE NestedImport
+IMPORT MODULE Shapes WITH
+  TAKE FUNCTION perimeter;
+  IMPORT MODULE Geometry WITH
+    TAKE FUNCTION norm;
+  END
+  TAKE VARIABLE corner;
+END
+INVOKE PRINT(perimeter(1));
+INVOKE PRINT(norm(corner));
+MODULE NestedImport END

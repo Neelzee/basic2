@@ -50,6 +50,7 @@ pub fn typecheck_statement<'a>(
         PStmt::While { condition, body } => todo!(),
         PStmt::Block { body } => todo!(),
         PStmt::FunctionInvocation { ident, arguments } => todo!(),
+        PStmt::MethodInvocation { .. } => todo!(),
         PStmt::Break => todo!(),
         PStmt::Continue => todo!(),
         PStmt::Return { value } => todo!(),
@@ -92,6 +93,7 @@ pub fn infer_type<'a>(expr: &'a PExpr<'a>, st: &'a SymbolTable<'a>) -> Option<B2
         PExpr::FunctionCall { ident: ident, .. } => {
             st.lookup_fn(ident).map(|f| f.get_return()).cloned()
         }
+        PExpr::MethodCall { .. } => None,
         PExpr::Op(op) => match op.inner() {
             B2OpInner::Prefix(_, e) => infer_type(e, st),
             B2OpInner::Postfix(e, o) => match o {

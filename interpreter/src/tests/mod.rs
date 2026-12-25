@@ -14,3 +14,7 @@ mod generics;
 mod calls;
 mod reassign;
 mod impl_bounds;
+mod imports;
+mod import_assets;
+mod methods;
+mod scoping;

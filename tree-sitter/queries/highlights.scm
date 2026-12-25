@@ -10,14 +10,14 @@
 (nil) @constant.builtin
 
 [
-  "BEGIN" "MODULE" "END" "LET" "USE" "ALIAS" "IF" "THEN" "FI" "WHILE" "DO" "FOR"
+  "BEGIN" "MODULE" "END" "LET" "IMPORT" "ALIAS" "IF" "THEN" "FI" "WHILE" "DO" "FOR"
   "WHEN" "IS" "FOLLOWS" "BREAK" "CONTINUE" "RETURN" "DECL" "IMPL" "DOES"
   "INVOKE" "STRUCTURE" "WHERE" "WITH" "SKILL" "KNOWS" "ENUMS" 
-  "BY" "INSTINCT" "NATIVE"
+  "BY" "INSTINCT" "NATIVE" "REBRAND" "AS" "TAKE" "DISGUISE" "TO" "ON"
 ] @keyword
 
 [
-  "+" "-" "*" "/" "^" "!" "OR" "AND" "==" "!=" "<" ">" "<=" ">=" "="
+  "+" "-" "*" "/" "^" "!" "OR" "AND" "==" "!=" "<" ">" "<=" ">=" "=" "<-"
   "+=" "-=" "*=" "/=" "><" "++" "--" "=>" "..." "::" "MODULO"
 ] @operator
 
@@ -32,11 +32,17 @@
 (struct struct: (ident) @type)
 
 (skill_stmt name: (ident) @type.interface)
-(skill_stmt restriction: (ident) @type.interface)
+(skill_stmt prerequisite: (ident) @type.interface)
 (skill_impl_stmt skill: (ident) @type.interface)
 (generic_param skill: (ident) @type.interface)
 
-(use_stmt module: (ident) @module)
+(import_total module: (ident) @module)
+(import_total rename: (ident) @module)
+(import_partial module: (ident) @module)
+(import_take name: (ident) @variable)
+(import_disguise name: (ident) @variable)
+(import_disguise rename: (ident) @variable)
+(import_kind) @type.builtin
 
 (fn_decl function: (ident) @function)
 (fn_impl function: (ident) @function)

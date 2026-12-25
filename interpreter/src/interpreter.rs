@@ -1,19 +1,24 @@
 use crate::{
-    common::utils::{dispatch_type, infer_applied_type, infer_type, nil, subst_self}, interpreter::{
-        gst::{GlobalSymbolTable, MethodImpl, lookup_native_method}, gstate::{Completion, IE, IR}, interpret_when::interpret_when,
+    common::utils::{dispatch_type, infer_applied_type, infer_type, nil, subst_self},
+    interpreter::{
+        gst::{Frame, GlobalSymbolTable, MethodImpl, lookup_native_method},
+        gstate::{Completion, IE, IR},
+        interpret_when::interpret_when,
     },
 };
 use common::{
     ToB2,
     consts::skills::{INDEX_METHOD_SKILL_KW, INDEX_SKILL_KW},
+    identifier::{Identifier, Path, Reference},
     spanned::Spanned,
     types::{GenericArg, MonoType, Type},
 };
 use parser::{
     common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp},
     pexpr::PExpr,
+    pmod::PModule,
     pstmt::{
-        Import, PStmt,
+        Import, ImportItem, ImportKind, PStmt,
         decls::{
             Decl::{self, FnDecl},
             variants::{
@@ -28,7 +33,10 @@ use parser::{
     ptypes::TypeParser,
     utils::{Input, convert_error, error_offset},
 };
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    fs::{File, read_to_string},
+};
 
 pub enum InterpreterError<'a> {
     Foo(&'a str),
@@ -39,8 +47,8 @@ pub mod gstate;
 pub mod interpret_when;
 pub mod native;
 pub mod resolve;
-pub mod unify;
 pub mod skills;
+pub mod unify;
 
 pub fn run_block<'a>(
     mut gst: GlobalSymbolTable<'a>,
@@ -63,7 +71,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
     match stmt {
         PStmt::Decl(dcl) => interpret_decl(gst, dcl).map(|_| nil()),
         PStmt::Impl(ipl) => interpret_impl(gst, ipl).map(|_| nil()),
-        PStmt::Import(import) => import_module(gst, import).map(|_| nil()),
+        PStmt::Import(import) => import_module(gst, import),
         PStmt::VariableReassignment {
             ident: identifier,
             reassignment: None,
@@ -116,7 +124,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
             let indexee_type = infer_type(&gst, &indexee);
             let index_type = infer_type(&gst, &index);
             let r#type = Type::tuple(Spanned::empty(indexee_type), Spanned::empty(index_type));
-            match gst.lookup_method_impl((INDEX_SKILL_KW, INDEX_METHOD_SKILL_KW, r#type.clone())) {
+            match gst.lookup_method_impl((Identifier::local(INDEX_SKILL_KW), INDEX_METHOD_SKILL_KW, r#type.clone())) {
                 Some(MethodImpl::Source(fun)) => {
                     match invoke_function(&gst, fun, vec![indexee, index]) {
                         Ok(new_value) => todo!(),
@@ -149,6 +157,18 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
             IR::Ok { gst, val: nil() }.scope(|(gst, _)| interpret_while(gst, condition, body))
         }
         PStmt::Block { body } => IR::Ok { gst, val: nil() }.scope(|(gst, _)| run_block(gst, body)),
+        PStmt::MethodInvocation {
+            ident,
+            arguments,
+            receiver,
+            skill,
+        } => match call_method_on(&gst, ident, arguments, receiver, skill) {
+            Ok(val) => IR::Ok {
+                gst,
+                val: Completion::Normal(val),
+            },
+            Err(e) => IR::Err(e),
+        },
         PStmt::FunctionInvocation { ident, arguments } => {
             match call_function(&gst, ident, arguments) {
                 Ok(val) => IR::Ok {
@@ -235,7 +255,7 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
                                 VariableDeclarationAssignment {
                                     identifier: ident,
                                     variable_type: Some(Spanned::empty(Type::r#struct(
-                                        struct_ident.clone(),
+                                        Spanned::new(struct_ident.span.clone(), decl.canonical()),
                                     ))),
                                     value: Spanned {
                                         span: struct_span.clone(),
@@ -460,7 +480,7 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
                         }
                         None => {
                             return IR::Err(IE::StructAccessingOnNonExistingField {
-                                ident: identifier,
+                                ident: identifier.bare(),
                                 field: field_key,
                             });
                         }
@@ -517,6 +537,8 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
             identifier,
             parameters,
             body,
+            module,
+            scope,
         }) => match gst.lookup_fn_decl(identifier.node) {
             Some(decl) => {
                 let args = decl.parameters.len();
@@ -532,6 +554,8 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
                             identifier,
                             parameters,
                             body,
+                            module,
+                            scope,
                         },
                     ),
                     val: (),
@@ -549,7 +573,7 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
                     });
                 }
             };
-            let skill = til.skill_identifier.node;
+            let skill = decl.canonical();
             let declared = til.type_identifier.node.clone();
             let ty = bare_type(&gst, &declared);
             for prerequisite in &decl.prerequisites {
@@ -601,7 +625,11 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
                         }
                     }
                 } else {
-                    MethodImpl::Source(f)
+                    MethodImpl::Source(FunctionImplementation {
+                        module: f.module.or(g.current_module()),
+                        scope: g.decl_scope(),
+                        ..f
+                    })
                 };
                 implemented.push(method);
                 g = g.insert_method_impl(key, imp);
@@ -618,6 +646,8 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
                         identifier: identifier.clone(),
                         parameters: parameters.clone(),
                         body: body.clone(),
+                        module: skill.module,
+                        scope: g.decl_scope(),
                     };
                     g = g.insert_method_impl(
                         (skill, d.0.node, ty.clone()),
@@ -636,11 +666,11 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
     }
 }
 
-pub fn impl_bounds_hold<'a>(gst: &GlobalSymbolTable<'a>, skill: &'a str, ty: &Type<'a>) -> bool {
+pub fn impl_bounds_hold<'a>(gst: &GlobalSymbolTable<'a>, skill: Identifier<'a>, ty: &Type<'a>) -> bool {
     let Type::Mono(MonoType::TypeVarGen { ident, generics }) = ty else {
         return true;
     };
-    let key = Type::enum_type(ident.clone());
+    let key = Type::enum_type(ident.identifier());
     let Some(bounds) = gst.lookup_impl_bounds((skill, key)) else {
         return true;
     };
@@ -654,16 +684,21 @@ pub fn impl_bounds_hold<'a>(gst: &GlobalSymbolTable<'a>, skill: &'a str, ty: &Ty
 }
 
 pub fn knows_skill<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>, skill: &'a str) -> bool {
-    type_knows_skill(gst, &unify::skill_key(ty), skill) && impl_bounds_hold(gst, skill, ty)
+    match gst.lookup_trait_decl(skill) {
+        Some(decl) => {
+            type_knows_skill(gst, &unify::skill_key(ty), skill) && impl_bounds_hold(gst, decl.canonical(), ty)
+        }
+        None => false,
+    }
 }
 
 /// A type knows a skill when it has an implementation of every method of it
 fn type_knows_skill<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>, skill: &'a str) -> bool {
     match gst.lookup_trait_decl(skill) {
-        Some(decl) => decl
-            .decls
-            .iter()
-            .all(|d| gst.lookup_method_impl((skill, d.0.node, ty.clone())).is_some()),
+        Some(decl) => decl.decls.iter().all(|d| {
+            gst.lookup_method_impl((decl.canonical(), d.0.node, ty.clone()))
+                .is_some()
+        }),
         None => false,
     }
 }
@@ -672,8 +707,8 @@ fn bare_type<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>) -> Type<'a> {
     match ty {
         Type::Mono(MonoType::TypeVarGen { ident, .. }) => {
             match gst.lookup_struct_decl(ident.node) {
-                Some(_) => Type::r#struct(ident.clone()),
-                None => Type::enum_type(ident.clone()),
+                Some(_) => Type::r#struct(ident.identifier()),
+                None => Type::enum_type(ident.identifier()),
             }
         }
         other => other.clone().dispatch_key(),
@@ -683,12 +718,14 @@ fn bare_type<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>) -> Type<'a> {
 fn check_instinct_payloads<'a>(
     gst: &GlobalSymbolTable<'a>,
     declared: &Type<'a>,
-    skill: &'a str,
+    skill: Identifier<'a>,
     method: &'a str,
 ) -> Result<(), IE<'a>> {
     let (ident, bounds) = match declared {
-        Type::Mono(MonoType::EnumType(ident)) => (ident, [].as_slice()),
-        Type::Mono(MonoType::TypeVarGen { ident, generics }) => (ident, generics.as_slice()),
+        Type::Mono(MonoType::EnumType(ident)) => (ident.clone(), [].as_slice()),
+        Type::Mono(MonoType::TypeVarGen { ident, generics }) => {
+            (ident.identifier(), generics.as_slice())
+        }
         _ => return Ok(()),
     };
     let Some(decl) = gst.lookup_enum_decl(ident.node) else {
@@ -701,7 +738,7 @@ fn check_instinct_payloads<'a>(
                 continue;
             }
             if let Type::Mono(MonoType::TypeVarGen { ident: inner, .. }) = &payload.node {
-                if inner.node == ident.node {
+                if inner.node.identifier() == ident.node {
                     continue;
                 }
             }
@@ -714,7 +751,8 @@ fn check_instinct_payloads<'a>(
                         bounds
                             .get(position)
                             .and_then(|arg| arg.bound.as_ref())
-                            .is_some_and(|bound| bound.node == skill)
+                            .is_some_and(|bound| gst.canonical(Path::new(bound.node)) == skill
+                                || gst.lookup_trait_decl(bound.node).map(TraitDecl::canonical) == Some(skill))
                     }),
                 _ => None,
             }
@@ -724,9 +762,9 @@ fn check_instinct_payloads<'a>(
             });
             if !covered {
                 return Err(IE::InstinctPayloadMissingSkill {
-                    r#enum: ident.clone(),
+                    r#enum: Spanned::new(ident.span.clone(), ident.node.ident),
                     payload: payload.clone(),
-                    skill: Spanned::empty(skill),
+                    skill: Spanned::empty(skill.ident),
                     method: Spanned::empty(method),
                 });
             }
@@ -735,8 +773,196 @@ fn check_instinct_payloads<'a>(
     Ok(())
 }
 
-pub fn import_module<'a>(gst: GlobalSymbolTable<'a>, import: Import<'a>) -> IR<'a, ()> {
-    todo!("Implement imports of modules in the interpreter")
+pub fn import_module<'a>(gst: GlobalSymbolTable<'a>, import: Import<'a>) -> IR<'a, Completion<'a>> {
+    match run_import(gst, import) {
+        Ok(gst) => IR::Ok { gst, val: nil() },
+        Err(err) => IR::Err(err),
+    }
+}
+
+fn run_import<'a>(
+    gst: GlobalSymbolTable<'a>,
+    import: Import<'a>,
+) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
+    match import {
+        Import::Total { module, rename } => {
+            let gst = load_module(gst, &module)?;
+            let alias = rename.map(|r| r.node).unwrap_or(module.node);
+            Ok(gst.bind_alias(alias, module.node))
+        }
+        Import::Partial { module, items } => {
+            let gst = load_module(gst, &module)?;
+            apply_import_items(gst, &module, items)
+        }
+    }
+}
+
+fn load_module<'a>(
+    gst: GlobalSymbolTable<'a>,
+    module: &Spanned<&'a str>,
+) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
+    let name = module.node;
+    if gst.is_loaded(name) {
+        return Ok(gst);
+    }
+    let path = gst.module_root().join(format!("{name}.b2"));
+    let contents: &'a str = match read_to_string(&path) {
+        Ok(contents) => Box::leak(contents.into_boxed_str()),
+        Err(err) => {
+            return Err(IE::IOError {
+                path: path.display().to_string(),
+                error: format!("{err:?}"),
+            });
+        }
+    };
+    let input = Input::new(contents);
+    let statements = match PModule::parse_program(input) {
+        Ok((rest, parsed)) if rest.trim().is_empty() => parsed.statements(),
+        Ok((rest, _)) => {
+            return Err(IE::ParseError {
+                module: name.to_string(),
+                error: format!("Failed to parse module: {rest}"),
+            });
+        }
+        Err(err) => {
+            return Err(IE::ParseError {
+                module: name.to_string(),
+                error: convert_error(input, err),
+            });
+        }
+    };
+    let saved = gst.frame();
+    let scope = gst.current_scope();
+    let mut gst = gst.mark_loaded(name).with_frame(Frame {
+        module: Some(name),
+        load_top: Some(scope),
+        floor: scope + 1,
+        reach: 0,
+    });
+    for statement in statements {
+        gst = match interpret(gst, statement) {
+            IR::Ok { gst, .. } => gst,
+            IR::Err(error) => {
+                return Err(IE::Import {
+                    module: module.clone(),
+                    error: Box::new(error),
+                });
+            }
+        };
+    }
+    Ok(gst.with_frame(saved))
+}
+
+fn missing_import<'a>(
+    module: &Spanned<&'a str>,
+    kind: &ImportKind,
+    name: &Spanned<&'a str>,
+) -> IE<'a> {
+    IE::ImportMissingItem {
+        module: module.clone(),
+        kind: format!("{kind:?}").to_uppercase(),
+        name: name.clone(),
+    }
+}
+
+fn apply_import_items<'a>(
+    gst: GlobalSymbolTable<'a>,
+    module: &Spanned<&'a str>,
+    items: Vec<ImportItem<'a>>,
+) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
+    items.into_iter().try_fold(gst, |gst, item| match item {
+        ImportItem::Item { kind, name, rename } => take_import_item(gst, module, kind, name, rename),
+        ImportItem::Nested(Import::Total {
+            module: inner,
+            rename,
+        }) => {
+            let target = nested_module(&gst, module, &inner)?;
+            let alias = rename.map(|r| r.node).unwrap_or(inner.node);
+            Ok(gst.bind_alias(alias, target))
+        }
+        ImportItem::Nested(Import::Partial {
+            module: inner,
+            items,
+        }) => {
+            let target = nested_module(&gst, module, &inner)?;
+            apply_import_items(gst, &Spanned::new(inner.span, target), items)
+        }
+    })
+}
+
+fn nested_module<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    outer: &Spanned<&'a str>,
+    inner: &Spanned<&'a str>,
+) -> Result<&'a str, IE<'a>> {
+    gst.module_alias(outer.node, inner.node)
+        .ok_or_else(|| missing_import(outer, &ImportKind::Module, inner))
+}
+
+fn take_import_item<'a>(
+    gst: GlobalSymbolTable<'a>,
+    module: &Spanned<&'a str>,
+    kind: ImportKind,
+    name: Spanned<&'a str>,
+    rename: Option<Spanned<&'a str>>,
+) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
+    let local = rename.as_ref().map(|r| r.node).unwrap_or(name.node);
+    let from = module.node;
+    let missing = || missing_import(module, &kind, &name);
+    match kind {
+        ImportKind::Variable => {
+            let var = gst.export_var(from, name.node).cloned().ok_or_else(missing)?;
+            Ok(gst.insert_var_ass(local, var))
+        }
+        ImportKind::Function => {
+            let mut decl = gst
+                .export_fn_decl(from, name.node)
+                .cloned()
+                .ok_or_else(missing)?;
+            let imp = gst.export_fn_impl(from, name.node).cloned();
+            let native = gst.export_native_fn(from, name.node);
+            decl.identifier = Spanned::new(decl.identifier.span.clone(), local);
+            let mut gst = gst.bind_fn_decl(local, decl);
+            if let Some(mut imp) = imp {
+                imp.identifier = Spanned::new(imp.identifier.span.clone(), local);
+                gst = gst.bind_fn_impl(local, imp);
+            }
+            if let Some(native) = native {
+                gst = gst.insert_native_fn(local, native);
+            }
+            Ok(gst)
+        }
+        ImportKind::Type => {
+            let structure = gst.export_struct_decl(from, name.node).cloned();
+            let enumeration = gst.export_enum_decl(from, name.node).cloned();
+            let alias = gst.export_type_decl(from, name.node).cloned();
+            if structure.is_none() && enumeration.is_none() && alias.is_none() {
+                return Err(missing());
+            }
+            let mut gst = gst;
+            if let Some(decl) = structure {
+                gst = gst.bind_struct_decl(local, decl);
+            }
+            if let Some(decl) = enumeration {
+                gst = gst.bind_enum_decl(local, decl);
+            }
+            if let Some(decl) = alias {
+                gst = gst.bind_type_decl(local, decl);
+            }
+            Ok(gst)
+        }
+        ImportKind::Skill => {
+            let decl = gst
+                .export_skill(from, name.node)
+                .cloned()
+                .ok_or_else(missing)?;
+            Ok(gst.bind_skill(local, decl))
+        }
+        ImportKind::Module => {
+            let target = gst.module_alias(from, name.node).ok_or_else(missing)?;
+            Ok(gst.bind_alias(local, target))
+        }
+    }
 }
 
 pub fn unpack_expr<'a>(
@@ -768,6 +994,12 @@ pub fn unpack_expr<'a>(
             ident: identifier,
             arguments,
         } => unpack_expr(gst, call_function(&gst, identifier, arguments)?),
+        PExpr::MethodCall {
+            ident,
+            arguments,
+            receiver,
+            skill,
+        } => unpack_expr(gst, call_method_on(gst, ident, arguments, *receiver, skill)?),
         PExpr::Op(b2_op) => Ok(vec![eval_operation(&gst, Spanned::new(span, *b2_op))?]),
         PExpr::Struct {
             field_implementations: _xs,
@@ -802,7 +1034,7 @@ pub fn unpack_expr<'a>(
                                     ),
                                 },
                                 false => Err(IE::StructAccessingOnNonExistingField {
-                                    ident: ident.clone(),
+                                    ident: identifier,
                                     field,
                                 }),
                             },
@@ -847,9 +1079,28 @@ pub fn call_function<'a>(
     }
 }
 
+pub fn call_method_on<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    ident: Spanned<&'a str>,
+    arguments: Vec<Spanned<PExpr<'a>>>,
+    receiver: Spanned<PExpr<'a>>,
+    skill: Option<Spanned<&'a str>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    let arguments = std::iter::once(receiver).chain(arguments).collect();
+    match skill {
+        Some(skill) => {
+            let Some(decl) = gst.lookup_trait_decl(skill.node) else {
+                return Err(IE::TraitErrUnknownSkill(skill));
+            };
+            call_skill_method(gst, decl.canonical(), ident, arguments)
+        }
+        None => call_function(gst, ident, arguments),
+    }
+}
+
 pub fn call_method<'a>(
     gst: &GlobalSymbolTable<'a>,
-    skill: &'a str,
+    skill: Identifier<'a>,
     method: &'a str,
     arguments: Vec<Spanned<PExpr<'a>>>,
 ) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
@@ -864,20 +1115,20 @@ pub fn call_method<'a>(
     match gst.lookup_method_impl((skill, method, r#type.clone())) {
         Some(_) if !impl_bounds_hold(gst, skill, &applied) => Err(IE::TraitErrMissingDeclaration {
             r#type: Spanned::new(first.span.clone(), applied),
-            skill: Spanned::empty(skill),
+            skill: Spanned::empty(skill.ident),
         }),
         Some(MethodImpl::Source(fun)) => invoke_function(gst, fun, arguments),
         Some(MethodImpl::Native(fun)) => fun(gst, arguments),
         None => Err(IE::TraitErrMissingDeclaration {
             r#type: Spanned::new(first.span.clone(), r#type),
-            skill: Spanned::empty(skill),
+            skill: Spanned::empty(skill.ident),
         }),
     }
 }
 
 fn call_skill_method<'a>(
     gst: &GlobalSymbolTable<'a>,
-    skill: &'a str,
+    skill: Identifier<'a>,
     method: Spanned<&'a str>,
     arguments: Vec<Spanned<PExpr<'a>>>,
 ) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
@@ -896,13 +1147,13 @@ fn call_skill_method<'a>(
     match gst.lookup_method_impl((skill, method.node, r#type.clone())) {
         Some(_) if !impl_bounds_hold(gst, skill, &applied) => Err(IE::TraitErrMissingDeclaration {
             r#type: Spanned::new(first.span.clone(), applied),
-            skill: Spanned::new(method.span, skill),
+            skill: Spanned::new(method.span, skill.ident),
         }),
         Some(MethodImpl::Source(fun)) => invoke_function(gst, fun, arguments),
         Some(MethodImpl::Native(fun)) => fun(gst, arguments),
         None => Err(IE::TraitErrMissingDeclaration {
             r#type: Spanned::new(first.span.clone(), r#type),
-            skill: Spanned::new(method.span, skill),
+            skill: Spanned::new(method.span, skill.ident),
         }),
     }
 }
@@ -924,7 +1175,17 @@ pub fn invoke_function<'a>(
     }
 
     let mut function_gst = gst.clone().scope();
-    let declared = gst.lookup_fn_decl(identifier.node);
+    let callee_scope = function_gst.current_scope();
+    function_gst = function_gst.with_frame(Frame {
+        module: fun.module,
+        load_top: None,
+        floor: callee_scope,
+        reach: fun.scope,
+    });
+    let declared = function_gst
+        .lookup_fn_decl(identifier.node)
+        .or_else(|| gst.lookup_fn_decl(identifier.node))
+        .cloned();
     let mut bindings = unify::Bindings::new();
 
     for (i, (arg, (par_id, opt_par))) in arguments
@@ -940,7 +1201,7 @@ pub fn invoke_function<'a>(
             }
             (Some(arg), _) | (_, Some(arg)) => {
                 let value = eval_expr(gst, arg)?;
-                if let Some(decl) = declared {
+                if let Some(decl) = &declared {
                     check_argument(gst, &identifier, decl, i, &value, &mut bindings)?;
                 }
                 function_gst = function_gst.insert_var_ass(
@@ -988,53 +1249,54 @@ pub fn eval_operation<'a>(
         B2OpInner::Postfix(expr, _) | B2OpInner::Prefix(UniOp::Neg, expr) => vec![eval(expr)?],
         B2OpInner::Binary(l, _, r) => vec![eval(l)?, eval(r)?],
     };
-    call_method(gst, skill, method, arguments)
+    call_method(gst, Identifier::local(skill), method, arguments)
 }
 
 fn validate_enum_construction<'a>(
     gst: &GlobalSymbolTable<'a>,
-    ident: &Spanned<&'a str>,
+    ident: &Spanned<Reference<'a>>,
     instance: &Spanned<&'a str>,
     values: Vec<Spanned<PExpr<'a>>>,
 ) -> Result<Vec<Spanned<PExpr<'a>>>, IE<'a>> {
     let decl = gst
         .lookup_enum_decl(ident.node)
-        .ok_or_else(|| IE::UnknownEnum(ident.clone()))?;
+        .ok_or_else(|| IE::UnknownEnum(ident.bare()))?;
     let (_, payloads) = decl
         .enumerations
         .iter()
         .find(|(name, _)| name.node == instance.node)
         .ok_or_else(|| IE::UnknownEnumVariant {
-            r#enum: ident.clone(),
+            r#enum: ident.bare(),
             variant: instance.clone(),
         })?;
     if payloads.len() != values.len() {
         return Err(IE::EnumVariantArity {
-            r#enum: ident.clone(),
+            r#enum: ident.bare(),
             variant: instance.clone(),
             expected: payloads.len(),
             got: values.len(),
         });
     }
     let own_type = match decl.generics.is_empty() {
-        true => Type::enum_type(ident.clone()),
+        true => Type::enum_type(Spanned::new(ident.span.clone(), decl.canonical())),
         false => Type::Mono(MonoType::TypeVarGen {
-            ident: ident.clone(),
+            ident: Spanned::new(ident.span.clone(), Reference::Resolved(decl.canonical())),
             generics: decl
                 .generics
                 .iter()
                 .map(|(name, _)| {
-                    GenericArg::new(Spanned::new(name.span.clone(), Type::generic(name.clone())), None)
+                    GenericArg::new(
+                        Spanned::new(name.span.clone(), Type::generic(name.clone())),
+                        None,
+                    )
                 })
                 .collect(),
         }),
     };
     let mut bindings = unify::Bindings::new();
     for (value, payload) in values.iter().zip(payloads.iter()) {
-        let expected_type = &Spanned::new(
-            payload.span.clone(),
-            subst_self(&payload.node, &own_type),
-        );
+        let expected_type =
+            &Spanned::new(payload.span.clone(), subst_self(&payload.node, &own_type));
         let inferred_type = infer_applied_type(gst, &value.node);
         if let Err(mismatch) = unify::unify(
             gst,
@@ -1043,9 +1305,9 @@ fn validate_enum_construction<'a>(
             &inferred_type,
             &mut bindings,
         ) {
-            return Err(mismatch_error(ident, value.span.clone(), mismatch, || {
+            return Err(mismatch_error(&ident.bare(), value.span.clone(), mismatch, || {
                 IE::EnumTypeMissmatch {
-                    r#enum: ident.clone(),
+                    r#enum: ident.bare(),
                     inferred_type: Spanned::new(value.span.clone(), inferred_type),
                     expected_type: expected_type.clone(),
                 }
@@ -1109,7 +1371,11 @@ fn check_argument<'a>(
     })
 }
 
-pub fn compare_type<'a>(gst: &GlobalSymbolTable<'a>, expected: &Type<'a>, actual: &Type<'a>) -> bool {
+pub fn compare_type<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    expected: &Type<'a>,
+    actual: &Type<'a>,
+) -> bool {
     unify::unify(gst, &[], expected, actual, &mut unify::Bindings::new()).is_ok()
 }
 
@@ -1135,6 +1401,12 @@ pub fn eval_expr<'a>(
             ident: identifier,
             arguments,
         } => call_function(gst, identifier, arguments),
+        PExpr::MethodCall {
+            ident,
+            arguments,
+            receiver,
+            skill,
+        } => call_method_on(gst, ident, arguments, *receiver, skill),
         PExpr::Op(op) => eval_operation(gst, Spanned::new(span, *op)),
         PExpr::StructFieldAccessing {
             ident: identifier,
@@ -1168,29 +1440,40 @@ pub fn eval_expr<'a>(
                 Box::new(eval_expr(gst, *snd)?),
             ),
         )),
-        PExpr::List(elements) => Ok(Spanned::new(
-            span,
-            PExpr::List(eval_all(gst, elements)?),
-        )),
+        PExpr::List(elements) => Ok(Spanned::new(span, PExpr::List(eval_all(gst, elements)?))),
         PExpr::Enum {
             ident,
             instance,
             values,
-        } => Ok(Spanned::new(
-            span,
-            PExpr::Enum {
-                values: validate_enum_construction(gst, &ident, &instance, eval_all(gst, values)?)?,
-                ident,
-                instance,
-            },
-        )),
+        } => {
+            let ident = match gst.lookup_enum_decl(ident.node) {
+                Some(decl) => Spanned::new(ident.span, Reference::Resolved(decl.canonical())),
+                None => ident,
+            };
+            Ok(Spanned::new(
+                span,
+                PExpr::Enum {
+                    values: validate_enum_construction(
+                        gst,
+                        &ident,
+                        &instance,
+                        eval_all(gst, values)?,
+                    )?,
+                    ident,
+                    instance,
+                },
+            ))
+        }
         PExpr::Struct {
             ident,
             field_implementations,
         } => Ok(Spanned::new(
             span,
             PExpr::Struct {
-                ident,
+                ident: match gst.lookup_struct_decl(ident.node) {
+                    Some(decl) => Spanned::new(ident.span, Reference::Resolved(decl.canonical())),
+                    None => ident,
+                },
                 field_implementations: field_implementations
                     .into_iter()
                     .map(|(field, value)| Ok((field, eval_expr(gst, value)?)))
@@ -1242,8 +1525,8 @@ pub fn reassign<'a>(
         };
         if let Some(expected) = expected {
             let actual = infer_applied_type(&gst, &dcl.value.node);
-            let fits = unify::unify(&gst, &[], &expected, &actual, &mut unify::Bindings::new())
-                .is_ok();
+            let fits =
+                unify::unify(&gst, &[], &expected, &actual, &mut unify::Bindings::new()).is_ok();
             if !fits {
                 return Err(IE::VariableTypeMismatch {
                     variable: dcl.identifier.clone(),

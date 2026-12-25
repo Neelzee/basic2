@@ -1,4 +1,7 @@
-use crate::spanned::Spanned;
+use crate::{
+    identifier::{Identifier, Reference},
+    spanned::Spanned,
+};
 
 mod impls;
 mod parser;
@@ -21,9 +24,9 @@ pub enum MonoType<'a> {
     /// Can be a Type alias, a generic, and a struct
     TypeVar(Spanned<&'a str>),
     Generic(Spanned<&'a str>),
-    EnumType(Spanned<&'a str>),
+    EnumType(Spanned<Identifier<'a>>),
     TypeVarGen {
-        ident: Spanned<&'a str>,
+        ident: Spanned<Reference<'a>>,
         generics: Vec<GenericArg<'a>>,
     },
     /// # Example
@@ -38,8 +41,8 @@ pub enum MonoType<'a> {
     /// IMPL ConstOne()
     ///   RETURN Num.One;
     /// ```
-    EnumVariant(Spanned<&'a str>, Spanned<&'a str>),
-    StructType(Spanned<&'a str>),
+    EnumVariant(Spanned<Reference<'a>>, Spanned<&'a str>),
+    StructType(Spanned<Identifier<'a>>),
     SentinelType,
     Wildcard,
 }

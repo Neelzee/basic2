@@ -1,0 +1,23 @@
+BEGIN MODULE Geometry
+LET unit = 1;
+
+STRUCTURE Point WHERE
+  DECL x : INT;
+  DECL y : INT;
+END
+
+LET origin = STRUCTURE Point WITH
+  IMPL x = 0;
+  IMPL y = 0;
+END;
+
+DECL bump(INT) : INT;
+IMPL bump(n) DOES
+  RETURN n + unit;
+END
+
+DECL norm(Point) : INT;
+IMPL norm(p) DOES
+  RETURN bump(p::x) + bump(p::y);
+END
+MODULE Geometry END

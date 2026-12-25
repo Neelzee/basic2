@@ -1,6 +1,8 @@
 use crate::utils::{
     B2PError, B2PResult, Input,
-    helper_parsers::{parse_identifier, parse_poly_list_with, spanned},
+    helper_parsers::{
+        parse_identifier, parse_poly_list_with, parse_qualified_identifier, spanned,
+    },
 };
 use common::{
     consts::{
@@ -17,6 +19,7 @@ use common::{
             SELF_TYPE_KW, STR_TYPE_KW, TUPLE_DELIMITER_KW, TUPLE_END_KW, TUPLE_START_KW,
         },
     },
+    identifier::Reference,
     spanned::{Span, Spanned},
     types::{GenericArg, MonoType, PolyType, Type},
 };
@@ -103,7 +106,7 @@ impl<'a> TypeParser {
     }
 
     pub fn parse_type_var(input: Input<'a>) -> B2PResult<'a, Type<'a>> {
-        context("type-var", spanned(parse_identifier))
+        context("type-var", spanned(parse_qualified_identifier))
             .map(|s| Type::Mono(MonoType::TypeVar(s)))
             .parse(input)
     }
@@ -112,7 +115,7 @@ impl<'a> TypeParser {
         context(
             "type-var-with-generics",
             (
-                spanned(parse_identifier),
+                spanned(parse_qualified_identifier),
                 context(
                     "generics",
                     delimited(
@@ -139,7 +142,7 @@ impl<'a> TypeParser {
         )
         .map(|(ident, gens)| {
             Type::Mono(MonoType::TypeVarGen {
-                ident: ident,
+                ident: Spanned::new(ident.span, Reference::written(ident.node)),
                 generics: gens,
             })
         })
@@ -222,7 +225,7 @@ impl<'a> TypeParser {
                 spanned(parse_identifier),
             ),
         )
-        .map(|(e, v)| Type::Mono(MonoType::EnumVariant(e, v)))
+        .map(|(e, v)| Type::Mono(MonoType::EnumVariant(Spanned::new(e.span, Reference::written(e.node)), v)))
         .parse(input)
     }
 }

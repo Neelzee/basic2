@@ -1,0 +1,6 @@
+BEGIN MODULE OutsideItsBlock
+DO
+  IMPORT MODULE Geometry;
+END
+INVOKE PRINT(Geometry<-unit);
+MODULE OutsideItsBlock END

@@ -1,0 +1,10 @@
+BEGIN MODULE Greeter
+SKILL Loud WHERE
+  DECL shout(IT) : STR;
+END
+
+DECL hello(STR) : STR;
+IMPL hello(name) DOES
+  RETURN "Hello, " + name;
+END
+MODULE Greeter END

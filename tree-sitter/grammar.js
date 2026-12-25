@@ -19,7 +19,7 @@ export default grammar({
 
   word: $ => $.ident,
 
-  conflicts: $ => [[$._expr, $.enum_type], [$.nil, $.type], [$.enum, $.enum_type], [$.generic_param, $.enum_type]],
+  conflicts: $ => [[$.enum, $.enum_type], [$._expr, $.enum_type], [$.struct_decl, $._name], [$.nil, $.type]],
 
   rules: {
     source_file: $ => choice(
@@ -48,14 +48,62 @@ export default grammar({
       $.type_alias,
       $.skill_stmt,
       $.skill_impl_stmt,
-      $.use_stmt,
+      $.import_total,
+      $.import_partial,
       $.continue_stmt,
       $.break_stmt,
       $.return_stmt,
       $.by_instinct,
     ),
 
-    use_stmt: $ => seq(KW.IMPORT_MODULE_KW, field("module", $.ident), KW.END_STMT_KW),
+    import_total: $ =>
+      seq(
+        KW.IMPORT_MODULE_KW,
+        KW.IMPORT_MODULE_SND_KW,
+        field("module", $.ident),
+        optional(seq(KW.IMPORT_RENAME_KW, KW.IMPORT_RENAME_SND_KW, field("rename", $.ident))),
+        KW.END_STMT_KW,
+      ),
+
+    import_partial: $ =>
+      seq(
+        KW.IMPORT_MODULE_KW,
+        KW.IMPORT_MODULE_SND_KW,
+        field("module", $.ident),
+        KW.IMPORT_BLOCK_START_KW,
+        repeat($._import_item),
+        KW.IMPORT_BLOCK_END_KW,
+      ),
+
+    _import_item: $ =>
+      choice($.import_take, $.import_disguise, $.import_total, $.import_partial),
+
+    import_take: $ =>
+      seq(
+        KW.IMPORT_TAKE_KW,
+        field("kind", $.import_kind),
+        field("name", $.ident),
+        KW.END_STMT_KW,
+      ),
+
+    import_disguise: $ =>
+      seq(
+        KW.IMPORT_DISGUISE_KW,
+        field("kind", $.import_kind),
+        field("name", $.ident),
+        KW.IMPORT_DISGUISE_TO_KW,
+        field("rename", $.ident),
+        KW.END_STMT_KW,
+      ),
+
+    import_kind: _ =>
+      choice(
+        KW.IMPORT_KIND_VARIABLE_KW,
+        KW.IMPORT_KIND_FUNCTION_KW,
+        KW.IMPORT_KIND_TYPE_KW,
+        KW.IMPORT_KIND_SKILL_KW,
+        KW.IMPORT_KIND_MODULE_KW,
+      ),
 
     continue_stmt: _ => seq(KW.CONTINUE_STMT_KW, KW.END_STMT_KW),
     break_stmt: _ => seq(KW.BREAK_STMT_KW, KW.END_STMT_KW),
@@ -91,7 +139,7 @@ export default grammar({
       ),
 
     invoke_fn: $ =>
-      seq(KW.FUNCTION_INVOCATION_START_KW, $.fn_call, KW.END_STMT_KW),
+      seq(KW.FUNCTION_INVOCATION_START_KW, choice($.method_call, $.fn_call), KW.END_STMT_KW),
 
     block_stmt: $ =>
       seq(KW.BLOCK_STATEMENT_START_KW, repeat($._statement), KW.BLOCK_STATEMENT_END_KW),
@@ -283,9 +331,10 @@ export default grammar({
         $.bool,
         $.string,
         $.nil,
-        $.ident,
+        $._name,
         $.binop,
         $.unary_expr,
+        $.method_call,
         $.postfix_expr,
         $.index_expr,
         $.group,
@@ -297,9 +346,38 @@ export default grammar({
         $.fn_call,
       ),
 
+    _receiver: $ =>
+      choice(
+        $.int,
+        $.float,
+        $.bool,
+        $.string,
+        $.nil,
+        $._name,
+        $.group,
+        $.list_lit,
+        $.enum,
+        $.tuple,
+        $.struct_index,
+        $.struct,
+        $.fn_call,
+      ),
+
+    qualified_ident: $ => prec.left(seq($.ident, repeat1(seq(KW.MODULE_PATH_KW, $.ident)))),
+
+    _name: $ => choice($.qualified_ident, $.ident),
+
+    method_call: $ =>
+      seq(
+        $.fn_call,
+        KW.FUNCTION_RECEIVER_KW,
+        field("receiver", $._receiver),
+        optional(seq(KW.FUNCTION_RECEIVER_SKILL_KW, field("skill", $._name))),
+      ),
+
     fn_call: $ =>
       seq(
-        field("function", $.ident),
+        field("function", $._name),
         KW.FUNCTION_PARAMETERS_START_KW,
         field("args", sep0($._expr, KW.FUNCTION_PARAMETERS_DELIMITER_KW)),
         KW.FUNCTION_PARAMETERS_END_KW,
@@ -308,7 +386,7 @@ export default grammar({
     struct: $ =>
       seq(
         KW.STRUCT_KW,
-        field("struct", $.ident),
+        field("struct", $._name),
         optional($.type_args),
         KW.STRUCT_START_KW,
         repeat(seq(
@@ -327,7 +405,7 @@ export default grammar({
 
     enum: $ =>
       seq(
-        $.ident,
+        $._name,
         KW.ENUM_INDEXING_KW,
         $.ident,
         optional(seq("(", sep1($._expr, ","), ")")),
@@ -389,7 +467,7 @@ export default grammar({
 
     enum_type: $ =>
       seq(
-        field("enum", $.ident),
+        field("enum", $._name),
         optional(seq(KW.ENUM_INDEXING_KW, field("enum_instance", $.ident))),
         optional($.type_args),
       ),

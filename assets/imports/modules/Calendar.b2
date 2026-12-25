@@ -1,0 +1,18 @@
+BEGIN MODULE Calendar
+ENUMS Days
+  Monday;
+  Tuesday;
+END
+
+DECL tomorrow(Days) : Days;
+IMPL tomorrow(day) DOES
+  WHEN day THEN
+    Days.Monday FOLLOWS
+      RETURN Days.Tuesday;
+    END
+    Days.Tuesday FOLLOWS
+      RETURN Days.Monday;
+    END
+  END
+END
+MODULE Calendar END
