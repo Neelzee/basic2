@@ -41,6 +41,7 @@ pub enum MonoType<'a> {
     EnumVariant(Spanned<&'a str>, Spanned<&'a str>),
     StructType(Spanned<&'a str>),
     SentinelType,
+    Wildcard,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

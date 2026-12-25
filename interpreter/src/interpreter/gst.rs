@@ -610,6 +610,7 @@ pub struct GlobalSymbolTable<'a> {
     fn_impls: SymbolTable<'a, FunctionImplementation<'a>>,
     native_fns: SymbolTable<'a, NativeFnImpl>,
     skill_methods: SymbolTable<'a, MethodImpl<'a>, (&'a str, &'a str, Type<'a>)>,
+    impl_bounds: SymbolTable<'a, Vec<Option<&'a str>>, (&'a str, Type<'a>)>,
     skill_decls: SymbolTable<'a, TraitDecl<'a>>,
     skill_of_method: SymbolTable<'a, &'a str>,
     struct_decls: SymbolTable<'a, StructDeclaration<'a>>,
@@ -633,6 +634,7 @@ impl<'a> GlobalSymbolTable<'a> {
             type_decls: SymbolTable::new(),
             enum_decls: SymbolTable::new(),
             skill_methods: SymbolTable::new(),
+            impl_bounds: SymbolTable::new(),
             printer: Printer::stdout(),
             reader: Reader::stdin(),
         }
@@ -672,6 +674,7 @@ impl<'a> GlobalSymbolTable<'a> {
             type_decls: self.type_decls.drop_scope(self.current_scope),
             enum_decls: self.enum_decls.drop_scope(self.current_scope),
             skill_methods: self.skill_methods.drop_scope(self.current_scope),
+            impl_bounds: self.impl_bounds.drop_scope(self.current_scope),
             printer: self.printer,
             reader: self.reader,
         }
@@ -786,6 +789,22 @@ impl<'a> GlobalSymbolTable<'a> {
         self.skill_methods = self
             .skill_methods
             .insert_type((self.current_scope, ident), d);
+        self
+    }
+
+    pub fn lookup_impl_bounds(
+        &self,
+        key: (&'a str, Type<'a>),
+    ) -> Option<&Vec<Option<&'a str>>> {
+        self.impl_bounds.lookup_type((self.current_scope, key))
+    }
+
+    pub fn insert_impl_bounds(
+        mut self,
+        key: (&'a str, Type<'a>),
+        bounds: Vec<Option<&'a str>>,
+    ) -> Self {
+        self.impl_bounds = self.impl_bounds.insert_type((self.current_scope, key), bounds);
         self
     }
 

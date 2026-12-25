@@ -1,25 +1,38 @@
 BEGIN MODULE IsPrime
 INVOKE PRINT("Input a number to check for if its a prime:");
-LET rawInp: STR = INPUT("> ");
-LET n = PARSE_INT(rawInp);
-LET prime: [BOOL] = [];
-FOR (LET i = 0; i <= (n + 1); i = i + 1;) THEN
-  prime = APPEND(TRUE, prime);
-END
-LET p = 2;
-WHILE ((p * p) <= n) DO
-  IF (prime[p]) THEN
-    LET i = p * p;
-    WHILE (i <= (n + 1)) DO
-      prime[i] = FALSE;
-      i = i + p;
+LET rawInp: Hopefully[STR] = INPUT("> ");
+WHEN rawInp THEN
+  Hopefully.Gotcha(s) FOLLOWS
+    WHEN PARSE_INT(s) THEN
+      Hopefully.Gotcha(n) FOLLOWS
+        LET prime: [BOOL] = [];
+        FOR (LET i = 0; i <= (n + 1); i = i + 1;) THEN
+          prime = APPEND(TRUE, prime);
+        END
+        LET p = 2;
+        WHILE ((p * p) <= n) DO
+          IF (prime[p]) THEN
+            LET i = p * p;
+            WHILE (i <= (n + 1)) DO
+              prime[i] = FALSE;
+              i = i + p;
+            END
+            p = p + 1;
+          FI
+        END
+        FOR (LET i = 2; i <= (n + 1); i = i + 1;) THEN
+          IF (prime[i]) THEN
+            INVOKE PRINT(i);
+          FI
+        END
+      END
+      _ FOLLOWS
+        INVOKE PRINT(s + " is not an integer");
+      END
     END
-    p = p + 1;
-  FI
-END
-FOR (LET i = 2; i <= (n + 1); i = i + 1;) THEN
-  IF (prime[i]) THEN
-    INVOKE PRINT(i);
-  FI
+  END
+  _ FOLLOWS
+    INVOKE PRINT("Something went wrong catching input");
+  END
 END
 MODULE IsPrime END

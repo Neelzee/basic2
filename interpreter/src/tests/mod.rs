@@ -11,3 +11,6 @@ mod len;
 mod types;
 mod assets;
 mod generics;
+mod calls;
+mod reassign;
+mod impl_bounds;

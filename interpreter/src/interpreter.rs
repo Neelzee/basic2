@@ -1,5 +1,5 @@
 use crate::{
-    common::utils::{dispatch_type, infer_type, nil}, interpreter::{
+    common::utils::{dispatch_type, infer_applied_type, infer_type, nil, subst_self}, interpreter::{
         gst::{GlobalSymbolTable, MethodImpl, lookup_native_method}, gstate::{Completion, IE, IR}, interpret_when::interpret_when,
     },
 };
@@ -7,7 +7,7 @@ use common::{
     ToB2,
     consts::skills::{INDEX_METHOD_SKILL_KW, INDEX_SKILL_KW},
     spanned::Spanned,
-    types::{MonoType, Type},
+    types::{GenericArg, MonoType, Type},
 };
 use parser::{
     common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp},
@@ -206,7 +206,27 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
                 ..
             }) => match gst.lookup_struct_decl(struct_ident.node) {
                 Some(decl) => {
-                    if decl.fields.contains_key(&field) {
+                    if let Some(field_type) = decl.fields.get(&field) {
+                        let new_value = match eval_expr(&gst, new_value) {
+                            Ok(value) => value,
+                            Err(e) => return IR::Err(e),
+                        };
+                        let actual = infer_applied_type(&gst, &new_value.node);
+                        let fits = unify::unify(
+                            &gst,
+                            &decl.generics,
+                            &field_type.node,
+                            &actual,
+                            &mut unify::Bindings::new(),
+                        )
+                        .is_ok();
+                        if !fits {
+                            return IR::Err(IE::VariableTypeMismatch {
+                                variable: field,
+                                expected_type: field_type.node.clone(),
+                                actual: Spanned::new(new_value.span.clone(), actual),
+                            });
+                        }
                         let mut field_implementations = field_implementations.clone();
                         field_implementations.insert(field, new_value);
                         IR::Ok {
@@ -542,6 +562,15 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
                 }
             }
             let mut g = gst;
+            if let Type::Mono(MonoType::TypeVarGen { generics, .. }) = &declared {
+                let bounds: Vec<Option<&str>> = generics
+                    .iter()
+                    .map(|arg| arg.bound.as_ref().map(|bound| bound.node))
+                    .collect();
+                if bounds.iter().any(Option::is_some) {
+                    g = g.insert_impl_bounds((skill, ty.clone()), bounds);
+                }
+            }
             let mut implemented: Vec<&str> = vec![];
             for stmt in til.body {
                 let PStmt::Impl(Impl::FnImpl(f)) = stmt else {
@@ -605,6 +634,27 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
             IR::Ok { gst: g, val: () }
         }
     }
+}
+
+pub fn impl_bounds_hold<'a>(gst: &GlobalSymbolTable<'a>, skill: &'a str, ty: &Type<'a>) -> bool {
+    let Type::Mono(MonoType::TypeVarGen { ident, generics }) = ty else {
+        return true;
+    };
+    let key = Type::enum_type(ident.clone());
+    let Some(bounds) = gst.lookup_impl_bounds((skill, key)) else {
+        return true;
+    };
+    generics.iter().zip(bounds).all(|(arg, bound)| match bound {
+        Some(bound) => {
+            matches!(arg.ty.node, Type::Mono(MonoType::Wildcard))
+                || knows_skill(gst, &arg.ty.node, bound)
+        }
+        None => true,
+    })
+}
+
+pub fn knows_skill<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>, skill: &'a str) -> bool {
+    type_knows_skill(gst, &unify::skill_key(ty), skill) && impl_bounds_hold(gst, skill, ty)
 }
 
 /// A type knows a skill when it has an implementation of every method of it
@@ -810,7 +860,12 @@ pub fn call_method<'a>(
         });
     };
     let r#type = dispatch_type(gst, &first.node);
+    let applied = infer_applied_type(gst, &first.node);
     match gst.lookup_method_impl((skill, method, r#type.clone())) {
+        Some(_) if !impl_bounds_hold(gst, skill, &applied) => Err(IE::TraitErrMissingDeclaration {
+            r#type: Spanned::new(first.span.clone(), applied),
+            skill: Spanned::empty(skill),
+        }),
         Some(MethodImpl::Source(fun)) => invoke_function(gst, fun, arguments),
         Some(MethodImpl::Native(fun)) => fun(gst, arguments),
         None => Err(IE::TraitErrMissingDeclaration {
@@ -837,7 +892,12 @@ fn call_skill_method<'a>(
         });
     };
     let r#type = dispatch_type(gst, &first.node);
+    let applied = infer_applied_type(gst, &first.node);
     match gst.lookup_method_impl((skill, method.node, r#type.clone())) {
+        Some(_) if !impl_bounds_hold(gst, skill, &applied) => Err(IE::TraitErrMissingDeclaration {
+            r#type: Spanned::new(first.span.clone(), applied),
+            skill: Spanned::new(method.span, skill),
+        }),
         Some(MethodImpl::Source(fun)) => invoke_function(gst, fun, arguments),
         Some(MethodImpl::Native(fun)) => fun(gst, arguments),
         None => Err(IE::TraitErrMissingDeclaration {
@@ -864,6 +924,8 @@ pub fn invoke_function<'a>(
     }
 
     let mut function_gst = gst.clone().scope();
+    let declared = gst.lookup_fn_decl(identifier.node);
+    let mut bindings = unify::Bindings::new();
 
     for (i, (arg, (par_id, opt_par))) in arguments
         .into_iter()
@@ -878,6 +940,9 @@ pub fn invoke_function<'a>(
             }
             (Some(arg), _) | (_, Some(arg)) => {
                 let value = eval_expr(gst, arg)?;
+                if let Some(decl) = declared {
+                    check_argument(gst, &identifier, decl, i, &value, &mut bindings)?;
+                }
                 function_gst = function_gst.insert_var_ass(
                     par_id.node,
                     VariableDeclarationAssignment {
@@ -951,10 +1016,26 @@ fn validate_enum_construction<'a>(
             got: values.len(),
         });
     }
+    let own_type = match decl.generics.is_empty() {
+        true => Type::enum_type(ident.clone()),
+        false => Type::Mono(MonoType::TypeVarGen {
+            ident: ident.clone(),
+            generics: decl
+                .generics
+                .iter()
+                .map(|(name, _)| {
+                    GenericArg::new(Spanned::new(name.span.clone(), Type::generic(name.clone())), None)
+                })
+                .collect(),
+        }),
+    };
     let mut bindings = unify::Bindings::new();
-    for (value, expected_type) in values.iter().zip(payloads.iter()) {
-        let span = value.span.clone();
-        let inferred_type = infer_type(&gst, value);
+    for (value, payload) in values.iter().zip(payloads.iter()) {
+        let expected_type = &Spanned::new(
+            payload.span.clone(),
+            subst_self(&payload.node, &own_type),
+        );
+        let inferred_type = infer_applied_type(gst, &value.node);
         if let Err(mismatch) = unify::unify(
             gst,
             &decl.generics,
@@ -962,36 +1043,70 @@ fn validate_enum_construction<'a>(
             &inferred_type,
             &mut bindings,
         ) {
-            return Err(match mismatch {
-                unify::Mismatch::Types => IE::EnumTypeMissmatch {
+            return Err(mismatch_error(ident, value.span.clone(), mismatch, || {
+                IE::EnumTypeMissmatch {
                     r#enum: ident.clone(),
-                    inferred_type: Spanned::new(span, inferred_type),
+                    inferred_type: Spanned::new(value.span.clone(), inferred_type),
                     expected_type: expected_type.clone(),
-                },
-                unify::Mismatch::BoundNotMet {
-                    generic,
-                    skill,
-                    actual,
-                } => IE::GenericBoundNotMet {
-                    r#enum: ident.clone(),
-                    generic,
-                    skill,
-                    actual: Spanned::new(span, actual),
-                },
-                unify::Mismatch::Conflict {
-                    generic,
-                    bound_to,
-                    actual,
-                } => IE::GenericConflict {
-                    r#enum: ident.clone(),
-                    generic,
-                    bound_to,
-                    actual: Spanned::new(span, actual),
-                },
-            });
+                }
+            }));
         }
     }
     Ok(values)
+}
+
+fn mismatch_error<'a>(
+    owner: &Spanned<&'a str>,
+    span: common::spanned::Span,
+    mismatch: unify::Mismatch<'a>,
+    on_types: impl FnOnce() -> IE<'a>,
+) -> IE<'a> {
+    match mismatch {
+        unify::Mismatch::Types => on_types(),
+        unify::Mismatch::BoundNotMet {
+            generic,
+            skill,
+            actual,
+        } => IE::GenericBoundNotMet {
+            owner: owner.clone(),
+            generic,
+            skill,
+            actual: Spanned::new(span, actual),
+        },
+        unify::Mismatch::Conflict {
+            generic,
+            bound_to,
+            actual,
+        } => IE::GenericConflict {
+            owner: owner.clone(),
+            generic,
+            bound_to,
+            actual: Spanned::new(span, actual),
+        },
+    }
+}
+
+fn check_argument<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    function: &Spanned<&'a str>,
+    decl: &FunctionDeclaration<'a>,
+    index: usize,
+    value: &Spanned<PExpr<'a>>,
+    bindings: &mut unify::Bindings<'a>,
+) -> Result<(), IE<'a>> {
+    let Some(expected) = decl.parameters.get(index) else {
+        return Ok(());
+    };
+    let actual = infer_applied_type(gst, &value.node);
+    unify::unify(gst, &decl.generics, &expected.node, &actual, bindings).map_err(|mismatch| {
+        mismatch_error(function, value.span.clone(), mismatch, || {
+            IE::ArgumentTypeMismatch {
+                function: function.clone(),
+                expected_type: expected.node.clone(),
+                actual: Spanned::new(value.span.clone(), actual.clone()),
+            }
+        })
+    })
 }
 
 pub fn compare_type<'a>(gst: &GlobalSymbolTable<'a>, expected: &Type<'a>, actual: &Type<'a>) -> bool {
@@ -1092,6 +1207,24 @@ pub fn assign<'a>(
     mut dcl: VariableDeclarationAssignment<'a>,
 ) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
     dcl.value = eval_expr(&gst, dcl.value)?;
+    if let Some(expected) = &dcl.variable_type {
+        let actual = infer_applied_type(&gst, &dcl.value.node);
+        let fits = unify::unify(
+            &gst,
+            &[],
+            &expected.node,
+            &actual,
+            &mut unify::Bindings::new(),
+        )
+        .is_ok();
+        if !fits {
+            return Err(IE::VariableTypeMismatch {
+                variable: dcl.identifier.clone(),
+                expected_type: expected.node.clone(),
+                actual: Spanned::new(dcl.value.span.clone(), actual),
+            });
+        }
+    }
     Ok(gst.insert_var_ass(ident, dcl))
 }
 
@@ -1101,6 +1234,26 @@ pub fn reassign<'a>(
     mut dcl: VariableDeclarationAssignment<'a>,
 ) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
     dcl.value = eval_expr(&gst, dcl.value)?;
+    if let Some(existing) = gst.lookup_var(ident).cloned() {
+        let expected = match (&existing.variable_type, &existing.value.node) {
+            (Some(annotated), _) => Some(annotated.node.clone()),
+            (None, PExpr::Nil) => None,
+            (None, current) => Some(infer_applied_type(&gst, current)),
+        };
+        if let Some(expected) = expected {
+            let actual = infer_applied_type(&gst, &dcl.value.node);
+            let fits = unify::unify(&gst, &[], &expected, &actual, &mut unify::Bindings::new())
+                .is_ok();
+            if !fits {
+                return Err(IE::VariableTypeMismatch {
+                    variable: dcl.identifier.clone(),
+                    expected_type: expected,
+                    actual: Spanned::new(dcl.value.span.clone(), actual),
+                });
+            }
+        }
+        dcl.variable_type = existing.variable_type;
+    }
     Ok(gst.reassign_var(ident, dcl))
 }
 

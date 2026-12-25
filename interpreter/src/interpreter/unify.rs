@@ -1,7 +1,7 @@
-use crate::interpreter::{gst::GlobalSymbolTable, type_knows_skill};
+use crate::interpreter::{gst::GlobalSymbolTable, knows_skill};
 use common::{
     spanned::Spanned,
-    types::{MonoType, PolyType, Type},
+    types::{GenericArg, MonoType, PolyType, Type},
 };
 use std::collections::HashMap;
 
@@ -23,15 +23,73 @@ pub enum Mismatch<'a> {
     },
 }
 
-fn skill_key<'a>(ty: &Type<'a>) -> Type<'a> {
+pub fn skill_key<'a>(ty: &Type<'a>) -> Type<'a> {
     match ty {
-        Type::Mono(MonoType::EnumVariant(ident, _)) => Type::enum_type(ident.clone()),
+        Type::Mono(MonoType::EnumVariant(ident, _) | MonoType::TypeVarGen { ident, .. }) => {
+            Type::enum_type(ident.clone())
+        }
         other => other.clone().dispatch_key(),
     }
 }
 
 fn is_wildcard(ty: &Type) -> bool {
-    matches!(ty, Type::Mono(MonoType::SentinelType))
+    matches!(ty, Type::Mono(MonoType::Wildcard))
+}
+
+fn merge<'a>(gst: &GlobalSymbolTable<'a>, a: &Type<'a>, b: &Type<'a>) -> Option<Type<'a>> {
+    if is_wildcard(a) {
+        return Some(b.clone());
+    }
+    if is_wildcard(b) {
+        return Some(a.clone());
+    }
+    match (a, b) {
+        (Type::Poly(PolyType::List(x)), Type::Poly(PolyType::List(y))) => {
+            Some(Type::list(merge_spanned(gst, x, y)?))
+        }
+        (
+            Type::Poly(PolyType::Tuple { fst: af, snd: asd }),
+            Type::Poly(PolyType::Tuple { fst: bf, snd: bsd }),
+        ) => Some(Type::tuple(
+            merge_spanned(gst, af, bf)?,
+            merge_spanned(gst, asd, bsd)?,
+        )),
+        (
+            Type::Poly(PolyType::FnType { input: ai, output: ao }),
+            Type::Poly(PolyType::FnType { input: bi, output: bo }),
+        ) => Some(Type::fun(
+            merge_spanned(gst, ai, bi)?,
+            merge_spanned(gst, ao, bo)?,
+        )),
+        (
+            Type::Mono(MonoType::TypeVarGen { ident: ai, generics: aa }),
+            Type::Mono(MonoType::TypeVarGen { ident: bi, generics: ba }),
+        ) if ai.node == bi.node && aa.len() == ba.len() => {
+            let generics = aa
+                .iter()
+                .zip(ba)
+                .map(|(x, y)| {
+                    let ty = merge_spanned(gst, &x.ty, &y.ty)?;
+                    Some(GenericArg::new(ty, x.bound.clone()))
+                })
+                .collect::<Option<_>>()?;
+            Some(Type::Mono(MonoType::TypeVarGen {
+                ident: ai.clone(),
+                generics,
+            }))
+        }
+        _ => unify(gst, &[], a, b, &mut Bindings::new())
+            .ok()
+            .map(|_| a.clone()),
+    }
+}
+
+fn merge_spanned<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    a: &Spanned<Type<'a>>,
+    b: &Spanned<Type<'a>>,
+) -> Option<Spanned<Type<'a>>> {
+    Some(Spanned::new(a.span.clone(), merge(gst, &a.node, &b.node)?))
 }
 
 fn bind<'a>(
@@ -45,17 +103,20 @@ fn bind<'a>(
         return Ok(());
     };
     if let Some(bound_to) = bindings.get(name.node).cloned() {
-        return unify(gst, &[], &bound_to, actual, &mut Bindings::new()).map_err(|_| {
-            Mismatch::Conflict {
+        return match merge(gst, &bound_to, actual) {
+            Some(merged) => {
+                bindings.insert(name.node, merged);
+                Ok(())
+            }
+            None => Err(Mismatch::Conflict {
                 generic: name.clone(),
                 bound_to,
                 actual: actual.clone(),
-            }
-        });
+            }),
+        };
     }
-    let key = skill_key(actual);
     for skill in bounds {
-        if !type_knows_skill(gst, &key, skill.node) {
+        if !knows_skill(gst, actual, skill.node) {
             return Err(Mismatch::BoundNotMet {
                 generic: name.clone(),
                 skill: skill.clone(),
@@ -85,8 +146,8 @@ pub fn unify<'a>(
             Type::Mono(MonoType::EnumVariant(kind, _)),
         ) if expected.node == kind.node => Ok(()),
         (
-            Type::Mono(MonoType::EnumVariant(expected, _)),
-            Type::Mono(MonoType::EnumVariant(kind, _)),
+            Type::Mono(MonoType::EnumVariant(expected, _) | MonoType::EnumType(expected)),
+            Type::Mono(MonoType::EnumVariant(kind, _) | MonoType::TypeVarGen { ident: kind, .. }),
         ) if expected.node == kind.node => Ok(()),
         (
             Type::Mono(MonoType::StructType(expected) | MonoType::TypeVarGen { ident: expected, .. }),

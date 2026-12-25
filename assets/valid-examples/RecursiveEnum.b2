@@ -18,7 +18,10 @@ IMPL eval(x) DOES
 END
 
 LET X = Exprs.Add(
-  Exprs.Add(2, 2),
+  Exprs.Add(
+    Exprs.Int(1),
+    Exprs.Int(1)
+  ),
   Exprs.Add(
     Exprs.Add(
       Exprs.Int(1),

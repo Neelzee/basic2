@@ -23,6 +23,10 @@ impl<'a> Type<'a> {
         Self::Mono(MonoType::SentinelType)
     }
 
+    pub const fn wildcard() -> Self {
+        Self::Mono(MonoType::Wildcard)
+    }
+
     pub const fn nil() -> Self {
         Self::Mono(MonoType::Nil)
     }
@@ -185,7 +189,7 @@ impl<'a> ToB2 for MonoType<'a> {
             ),
             MonoType::EnumVariant(id, var) => format!("{id}{ENUM_INDEXING_KW}{var}"),
             MonoType::StructType(ident) => ident.to_string(),
-            MonoType::SentinelType => unreachable!("Sentinel type"),
+            MonoType::SentinelType | MonoType::Wildcard => "_".to_string(),
         }
     }
 }

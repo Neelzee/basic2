@@ -63,14 +63,24 @@ pub enum IE<'a> {
     UnknownEnum(Spanned<&'a str>),
     UnknownType(Spanned<&'a str>),
     GenericShadowsType(Spanned<&'a str>),
+    ArgumentTypeMismatch {
+        function: Spanned<&'a str>,
+        expected_type: Type<'a>,
+        actual: Spanned<Type<'a>>,
+    },
+    VariableTypeMismatch {
+        variable: Spanned<&'a str>,
+        expected_type: Type<'a>,
+        actual: Spanned<Type<'a>>,
+    },
     GenericBoundNotMet {
-        r#enum: Spanned<&'a str>,
+        owner: Spanned<&'a str>,
         generic: Spanned<&'a str>,
         skill: Spanned<&'a str>,
         actual: Spanned<Type<'a>>,
     },
     GenericConflict {
-        r#enum: Spanned<&'a str>,
+        owner: Spanned<&'a str>,
         generic: Spanned<&'a str>,
         bound_to: Type<'a>,
         actual: Spanned<Type<'a>>,
@@ -196,6 +206,8 @@ impl IE<'_> {
             },
             Self::EnumTypeMissmatch { inferred_type: actual, .. }
             | Self::GenericBoundNotMet { actual, .. }
+            | Self::ArgumentTypeMismatch { actual, .. }
+            | Self::VariableTypeMismatch { actual, .. }
             | Self::GenericConflict { actual, .. } => (actual.span.start, actual.span.end),
         }
     }
@@ -264,18 +276,34 @@ impl IE<'_> {
                 "No ENUMS called {} (at {}, {})",
                 ident.node, ident.span.start, ident.span.end
             ),
-            IE::GenericBoundNotMet { r#enum, generic, skill, actual } => format!(
-                "ENUMS {}: {} must know SKILL {}, but TYPE {} does not (at {}, {})",
-                r#enum.node,
+            IE::ArgumentTypeMismatch { function, expected_type, actual } => format!(
+                "{} expects {}, got {} (at {}, {})",
+                function.node,
+                expected_type.to_b2(),
+                actual.node.to_b2(),
+                actual.span.start,
+                actual.span.end
+            ),
+            IE::VariableTypeMismatch { variable, expected_type, actual } => format!(
+                "{} is declared as {}, but got {} (at {}, {})",
+                variable.node,
+                expected_type.to_b2(),
+                actual.node.to_b2(),
+                actual.span.start,
+                actual.span.end
+            ),
+            IE::GenericBoundNotMet { owner, generic, skill, actual } => format!(
+                "{}: {} must know SKILL {}, but TYPE {} does not (at {}, {})",
+                owner.node,
                 generic.node,
                 skill.node,
                 actual.node.to_b2(),
                 actual.span.start,
                 actual.span.end
             ),
-            IE::GenericConflict { r#enum, generic, bound_to, actual } => format!(
-                "ENUMS {}: {} is already {}, but got {} (at {}, {})",
-                r#enum.node,
+            IE::GenericConflict { owner, generic, bound_to, actual } => format!(
+                "{}: {} is already {}, but got {} (at {}, {})",
+                owner.node,
                 generic.node,
                 bound_to.to_b2(),
                 actual.node.to_b2(),
