@@ -50,6 +50,7 @@ export default grammar({
       $.skill_impl_stmt,
       $.import_total,
       $.import_partial,
+      $.export_stmt,
       $.continue_stmt,
       $.break_stmt,
       $.return_stmt,
@@ -93,6 +94,22 @@ export default grammar({
         field("name", $.ident),
         KW.IMPORT_DISGUISE_TO_KW,
         field("rename", $.ident),
+        KW.END_STMT_KW,
+      ),
+
+    export_stmt: $ =>
+      seq(
+        KW.EXPORT_KW,
+        KW.IMPORT_BLOCK_START_KW,
+        repeat($.export_give),
+        KW.IMPORT_BLOCK_END_KW,
+      ),
+
+    export_give: $ =>
+      seq(
+        KW.EXPORT_GIVE_KW,
+        field("kind", $.import_kind),
+        field("name", $.ident),
         KW.END_STMT_KW,
       ),
 

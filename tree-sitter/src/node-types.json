@@ -115,6 +115,10 @@
           "named": true
         },
         {
+          "type": "export_stmt",
+          "named": true
+        },
+        {
           "type": "fn_decl",
           "named": true
         },
@@ -373,6 +377,47 @@
     }
   },
   {
+    "type": "export_give",
+    "named": true,
+    "fields": {
+      "kind": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "import_kind",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "export_stmt",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "export_give",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "field_pattern",
     "named": true,
     "fields": {
@@ -608,6 +653,10 @@
           "named": true
         },
         {
+          "type": "export_stmt",
+          "named": true
+        },
+        {
           "type": "fn_decl",
           "named": true
         },
@@ -731,6 +780,10 @@
         },
         {
           "type": "enum_decl_stmt",
+          "named": true
+        },
+        {
+          "type": "export_stmt",
           "named": true
         },
         {
@@ -1104,6 +1157,10 @@
           },
           {
             "type": "enum_decl_stmt",
+            "named": true
+          },
+          {
+            "type": "export_stmt",
             "named": true
           },
           {
@@ -1992,6 +2049,10 @@
           "named": true
         },
         {
+          "type": "export_stmt",
+          "named": true
+        },
+        {
           "type": "fn_decl",
           "named": true
         },
@@ -2120,6 +2181,10 @@
           "named": true
         },
         {
+          "type": "export_stmt",
+          "named": true
+        },
+        {
           "type": "fn_decl",
           "named": true
         },
@@ -2232,6 +2297,10 @@
         },
         {
           "type": "enum_decl_stmt",
+          "named": true
+        },
+        {
+          "type": "export_stmt",
           "named": true
         },
         {
@@ -3193,6 +3262,10 @@
           "named": true
         },
         {
+          "type": "export_stmt",
+          "named": true
+        },
+        {
           "type": "float",
           "named": true
         },
@@ -3468,6 +3541,10 @@
         },
         {
           "type": "enum_decl_stmt",
+          "named": true
+        },
+        {
+          "type": "export_stmt",
           "named": true
         },
         {
@@ -3778,6 +3855,10 @@
     "named": false
   },
   {
+    "type": "EXPORT",
+    "named": false
+  },
+  {
     "type": "FALSE",
     "named": false
   },
@@ -3799,6 +3880,10 @@
   },
   {
     "type": "FUNCTION",
+    "named": false
+  },
+  {
+    "type": "GIVE",
     "named": false
   },
   {

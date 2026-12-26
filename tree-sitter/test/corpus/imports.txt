@@ -249,3 +249,46 @@ MODULE T END
 ---
 
 
+
+================
+Export block
+================
+
+BEGIN MODULE T
+EXPORT WITH
+  GIVE FUNCTION area;
+  GIVE TYPE Person;
+  GIVE MODULE Geometry;
+END
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (export_stmt
+    (export_give
+      (import_kind)
+      (ident))
+    (export_give
+      (import_kind)
+      (ident))
+    (export_give
+      (import_kind)
+      (ident)))
+  (ident))
+
+================
+Empty export block
+================
+
+BEGIN MODULE T
+EXPORT WITH END
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (export_stmt)
+  (ident))
