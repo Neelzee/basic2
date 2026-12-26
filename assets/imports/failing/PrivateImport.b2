@@ -1,0 +1,5 @@
+BEGIN MODULE PrivateImport
+IMPORT MODULE Facade WITH
+  TAKE VARIABLE unit;
+END
+MODULE PrivateImport END

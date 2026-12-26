@@ -10,4 +10,11 @@ DECL perimeter(INT) : INT;
 IMPL perimeter(side) DOES
   RETURN Geometry<-bump(side) * 4;
 END
+
+EXPORT WITH
+  GIVE VARIABLE corner;
+  GIVE FUNCTION perimeter;
+  GIVE MODULE Geometry;
+END
+
 MODULE Shapes END

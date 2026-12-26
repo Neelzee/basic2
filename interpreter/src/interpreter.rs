@@ -72,6 +72,10 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
         PStmt::Decl(dcl) => interpret_decl(gst, dcl).map(|_| nil()),
         PStmt::Impl(ipl) => interpret_impl(gst, ipl).map(|_| nil()),
         PStmt::Import(import) => import_module(gst, import),
+        PStmt::Export(export) => match gst.queue_exports(export.items) {
+            Ok(gst) => IR::Ok { gst, val: nil() },
+            Err(err) => IR::Err(err),
+        },
         PStmt::VariableReassignment {
             ident: identifier,
             reassignment: None,
@@ -862,6 +866,10 @@ fn load_module<'a>(
             }
         };
     }
+    let gst = gst.commit_exports(name).map_err(|error| IE::Import {
+        module: module.clone(),
+        error: Box::new(error),
+    })?;
     Ok(gst.with_frame(saved))
 }
 

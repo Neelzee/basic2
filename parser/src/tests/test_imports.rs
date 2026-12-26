@@ -1,5 +1,5 @@
 use crate::{
-    pstmt::{Import, ImportItem, ImportKind, PStmt},
+    pstmt::{Export, ExportItem, Import, ImportItem, ImportKind, PStmt},
     utils::{Input, convert_error},
 };
 use common::spanned::Spanned;
@@ -211,4 +211,48 @@ fn invalid_imports_do_not_parse_fully(#[case] src: &str) {
             "parsed {stmt:?}"
         ),
     }
+}
+
+fn given(kind: ImportKind, name: &'static str) -> ExportItem<'static> {
+    ExportItem {
+        kind,
+        name: id(name),
+    }
+}
+
+#[test]
+fn export_block() {
+    assert_eq!(
+        parse(
+            "EXPORT WITH\n  GIVE FUNCTION area;\n  GIVE TYPE Person;\n  GIVE MODULE Geometry;\nEND"
+        ),
+        PStmt::Export(Export {
+            items: vec![
+                given(ImportKind::Function, "area"),
+                given(ImportKind::Type, "Person"),
+                given(ImportKind::Module, "Geometry"),
+            ],
+        })
+    );
+}
+
+#[test]
+fn empty_export_block() {
+    assert_eq!(
+        parse("EXPORT WITH\nEND"),
+        PStmt::Export(Export { items: vec![] })
+    );
+}
+
+#[test]
+fn export_requires_the_with_block() {
+    assert!(PStmt::parse_statement(Input::new("EXPORT FUNCTION area;")).is_err());
+}
+
+#[test]
+fn a_variable_named_like_the_export_keyword_is_still_a_variable() {
+    assert!(matches!(
+        parse("EXPORTED = 3;"),
+        PStmt::VariableReassignment { .. }
+    ));
 }

@@ -35,6 +35,7 @@ pub fn typecheck_statement<'a>(
         PStmt::Decl(decl) => todo!(),
         PStmt::Impl(_) => todo!(),
         PStmt::Import(import) => todo!(),
+        PStmt::Export(export) => todo!(),
         PStmt::VariableReassignment {
             ident,
             reassignment,

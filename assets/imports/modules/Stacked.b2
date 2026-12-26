@@ -1,0 +1,13 @@
+BEGIN MODULE Stacked
+EXPORT WITH
+  GIVE VARIABLE late;
+END
+
+LET early = 1;
+LET late = 2;
+
+EXPORT WITH
+  GIVE VARIABLE early;
+  GIVE VARIABLE late;
+END
+MODULE Stacked END

@@ -20,4 +20,12 @@ DECL norm(Point) : INT;
 IMPL norm(p) DOES
   RETURN bump(p::x) + bump(p::y);
 END
+EXPORT WITH
+  GIVE VARIABLE unit;
+  GIVE TYPE Point;
+  GIVE VARIABLE origin;
+  GIVE FUNCTION bump;
+  GIVE FUNCTION norm;
+END
+
 MODULE Geometry END

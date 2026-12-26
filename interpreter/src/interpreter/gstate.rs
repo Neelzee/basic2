@@ -13,6 +13,11 @@ pub enum IE<'a> {
         kind: String,
         name: Spanned<&'a str>,
     },
+    ExportMissingItem {
+        kind: String,
+        name: Spanned<&'a str>,
+    },
+    ExportOutsideModule(Spanned<&'a str>),
     IOError {
         path: String,
         error: String,
@@ -227,6 +232,8 @@ impl IE<'_> {
             },
             Self::Import { module, .. } => (module.span.start, module.span.end),
             Self::ImportMissingItem { name, .. } => (name.span.start, name.span.end),
+            Self::ExportMissingItem { name, .. } => (name.span.start, name.span.end),
+            Self::ExportOutsideModule(name) => (name.span.start, name.span.end),
             Self::EnumTypeMissmatch {
                 inferred_type: actual,
                 ..
@@ -501,6 +508,15 @@ impl IE<'_> {
             Self::IOError { path, error } => format!("Got IO error from: {}: {}", path, error),
             Self::ImportMissingItem { module, kind, name } => {
                 format!("Module {} has no {} named {}", module, kind, name)
+            }
+            Self::ExportMissingItem { kind, name } => {
+                format!(
+                    "Cannot export {} {}: it is not declared in this module",
+                    kind, name
+                )
+            }
+            Self::ExportOutsideModule(_) => {
+                "EXPORT is only allowed at the top level of a module".to_string()
             }
             Self::Import { module, error } => format!(
                 "Got error from module {}, while intepreting it: {}",

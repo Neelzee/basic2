@@ -1,0 +1,6 @@
+BEGIN MODULE ExportOutsideModule
+LET a = 1;
+EXPORT WITH
+  GIVE VARIABLE a;
+END
+MODULE ExportOutsideModule END

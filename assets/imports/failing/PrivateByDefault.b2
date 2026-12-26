@@ -1,0 +1,5 @@
+BEGIN MODULE PrivateByDefault
+IMPORT MODULE Facade WITH
+  TAKE VARIABLE secret;
+END
+MODULE PrivateByDefault END

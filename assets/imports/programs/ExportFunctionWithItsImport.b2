@@ -1,0 +1,8 @@
+BEGIN MODULE ExportFunctionWithItsImport
+IMPORT MODULE Implementer WITH
+  TAKE FUNCTION twice;
+  TAKE FUNCTION bump;
+END
+INVOKE PRINT(twice(1));
+INVOKE PRINT(bump(1));
+MODULE ExportFunctionWithItsImport END

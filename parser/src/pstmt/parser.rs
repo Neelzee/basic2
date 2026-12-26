@@ -2,7 +2,7 @@ use crate::{
     common::binop::BinOp,
     pexpr::PExpr,
     pstmt::{
-        FunDeclComps, FunImplComps, Import, ImportItem, ImportKind, PStmt,
+        Export, ExportItem, FunDeclComps, FunImplComps, Import, ImportItem, ImportKind, PStmt,
         decls::{
             Decl,
             variants::{FunctionDeclaration, VariableDeclarationAssignment},
@@ -23,9 +23,9 @@ use common::{
         pexprs::{LIST_UNPACKING_KW, UNPACK_KW},
         pstms::{
             ASSIGNMENT_KW, BLOCK_STATEMENT_END_KW, BLOCK_STATEMENT_START_KW, BREAK_STMT_KW,
-            CONTINUE_STMT_KW, END_STMT_KW, ENUM_END_KW, ENUM_START_KW, FOR_BODY_START_KW,
-            FOR_CONDITION_END_KW, FOR_CONDITION_START_KW, FOR_END_KW, FOR_START_KW,
-            IF_STATEMENT_BODY_START_KW, IF_STATEMENT_END_KW, IF_STATEMENT_START_KW,
+            CONTINUE_STMT_KW, END_STMT_KW, ENUM_END_KW, ENUM_START_KW, EXPORT_GIVE_KW, EXPORT_KW,
+            FOR_BODY_START_KW, FOR_CONDITION_END_KW, FOR_CONDITION_START_KW, FOR_END_KW,
+            FOR_START_KW, IF_STATEMENT_BODY_START_KW, IF_STATEMENT_END_KW, IF_STATEMENT_START_KW,
             IMPORT_BLOCK_END_KW, IMPORT_BLOCK_START_KW, IMPORT_DISGUISE_KW, IMPORT_DISGUISE_TO_KW,
             IMPORT_KIND_FUNCTION_KW, IMPORT_KIND_MODULE_KW, IMPORT_KIND_SKILL_KW,
             IMPORT_KIND_TYPE_KW, IMPORT_KIND_VARIABLE_KW, IMPORT_MODULE_KW, IMPORT_MODULE_SND_KW,
@@ -99,6 +99,7 @@ impl<'a> PStmt<'a> {
                 Self::parse_break,
                 Self::parse_return,
                 Self::parse_import_module,
+                Self::parse_export_statement,
                 Self::parse_for_statement,
                 Self::parse_enum_declaration,
                 Self::parse_skill_decl,
@@ -775,6 +776,46 @@ impl<'a> PStmt<'a> {
             name,
             rename: Some(rename),
         })
+        .parse(input)
+    }
+
+    pub fn parse_export_statement(input: Input<'a>) -> B2PResult<'a, Self> {
+        context("export-statement", Self::parse_export)
+            .map(Self::Export)
+            .parse(input)
+    }
+
+    pub fn parse_export(input: Input<'a>) -> B2PResult<'a, Export<'a>> {
+        context(
+            "export",
+            delimited(
+                (
+                    tag(EXPORT_KW),
+                    multispace1,
+                    tag(IMPORT_BLOCK_START_KW),
+                    multispace1,
+                ),
+                many0(terminated(Self::parse_export_item, multispace0)),
+                tag(IMPORT_BLOCK_END_KW),
+            ),
+        )
+        .map(|items| Export { items })
+        .parse(input)
+    }
+
+    pub fn parse_export_item(input: Input<'a>) -> B2PResult<'a, ExportItem<'a>> {
+        context(
+            "export-item",
+            delimited(
+                (tag(EXPORT_GIVE_KW), multispace1),
+                (
+                    Self::parse_import_kind,
+                    preceded(multispace1, spanned(parse_identifier)),
+                ),
+                tag(END_STMT_KW),
+            ),
+        )
+        .map(|(kind, name)| ExportItem { kind, name })
         .parse(input)
     }
 

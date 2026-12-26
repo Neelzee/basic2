@@ -1,0 +1,5 @@
+BEGIN MODULE ExportsNothingReal
+EXPORT WITH
+  GIVE VARIABLE ghost;
+END
+MODULE ExportsNothingReal END

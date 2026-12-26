@@ -1,4 +1,7 @@
 BEGIN MODULE Loaded
 INVOKE PRINT("loaded");
 LET count = 0;
+EXPORT WITH
+  GIVE VARIABLE count;
+END
 MODULE Loaded END

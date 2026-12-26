@@ -1,0 +1,3 @@
+BEGIN MODULE ExportMissing
+IMPORT MODULE ExportsNothingReal;
+MODULE ExportMissing END

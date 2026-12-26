@@ -15,4 +15,9 @@ IMPL tomorrow(day) DOES
     END
   END
 END
+EXPORT WITH
+  GIVE TYPE Days;
+  GIVE FUNCTION tomorrow;
+END
+
 MODULE Calendar END

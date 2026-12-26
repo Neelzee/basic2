@@ -7,4 +7,9 @@ DECL hello(STR) : STR;
 IMPL hello(name) DOES
   RETURN "Hello, " + name;
 END
+EXPORT WITH
+  GIVE SKILL Loud;
+  GIVE FUNCTION hello;
+END
+
 MODULE Greeter END

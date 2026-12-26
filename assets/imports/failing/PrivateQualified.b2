@@ -1,0 +1,4 @@
+BEGIN MODULE PrivateQualified
+IMPORT MODULE Facade;
+INVOKE PRINT(Facade<-secret);
+MODULE PrivateQualified END

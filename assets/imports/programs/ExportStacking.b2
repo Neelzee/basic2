@@ -1,0 +1,5 @@
+BEGIN MODULE ExportStacking
+IMPORT MODULE Stacked;
+INVOKE PRINT(Stacked<-early);
+INVOKE PRINT(Stacked<-late);
+MODULE ExportStacking END

@@ -47,6 +47,7 @@ pub enum PStmt<'a> {
     Decl(Decl<'a>),
     Impl(Impl<'a>),
     Import(Import<'a>),
+    Export(Export<'a>),
     VariableReassignment {
         ident: Spanned<&'a str>,
         reassignment: Option<Spanned<BinOp>>,
@@ -103,7 +104,7 @@ pub enum PStmt<'a> {
     ByInstinct,
 }
 
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, PartialEq, Eq, Hash, Clone, Copy)]
 pub enum ImportKind {
     Variable,
     Function,
@@ -120,6 +121,17 @@ pub enum ImportItem<'a> {
         rename: Option<Spanned<&'a str>>,
     },
     Nested(Import<'a>),
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct ExportItem<'a> {
+    pub kind: ImportKind,
+    pub name: Spanned<&'a str>,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct Export<'a> {
+    pub items: Vec<ExportItem<'a>>,
 }
 
 #[derive(Debug, PartialEq, Clone)]

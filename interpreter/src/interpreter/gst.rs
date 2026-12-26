@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path as FsPath, PathBuf},
     rc::Rc,
 };
@@ -25,6 +25,7 @@ use parser::{
     common::primitive::Primitive,
     pexpr::PExpr,
     pstmt::{
+        ExportItem, ImportKind,
         decls::variants::{
             EnumDeclaration, FunctionDeclaration, StructDeclaration, TraitDecl, TypeAlias,
             VariableDeclaration, VariableDeclarationAssignment,
@@ -742,6 +743,8 @@ pub struct Frame<'a> {
 #[derive(Debug, Clone, Default)]
 pub struct ModuleInfo<'a> {
     aliases: HashMap<&'a str, &'a str>,
+    exports: HashSet<(ImportKind, &'a str)>,
+    pending_exports: Vec<ExportItem<'a>>,
 }
 
 #[derive(Debug, Clone)]
@@ -874,18 +877,106 @@ impl<'a> GlobalSymbolTable<'a> {
     }
 
     pub fn module_alias(&self, module: &str, name: &str) -> Option<&'a str> {
+        if !self.is_exported(module, ImportKind::Module, name) {
+            return None;
+        }
+        self.own_alias(module, name)
+    }
+
+    fn own_alias(&self, module: &str, name: &str) -> Option<&'a str> {
         self.modules
             .get(module)
             .and_then(|info| info.aliases.get(name))
             .copied()
     }
 
+    pub fn is_exported(&self, module: &str, kind: ImportKind, name: &str) -> bool {
+        self.frame.module == Some(module)
+            || self
+                .modules
+                .get(module)
+                .is_some_and(|info| info.exports.iter().any(|(k, n)| *k == kind && *n == name))
+    }
+
+    fn is_exported_as_any(&self, module: &str, name: &str) -> bool {
+        self.frame.module == Some(module)
+            || self
+                .modules
+                .get(module)
+                .is_some_and(|info| info.exports.iter().any(|(_, n)| *n == name))
+    }
+
+    pub fn queue_exports(mut self, items: Vec<ExportItem<'a>>) -> Result<Self, IE<'a>> {
+        match (self.frame.module, self.at_module_top()) {
+            (Some(module), true) => {
+                self.modules
+                    .entry(module)
+                    .or_default()
+                    .pending_exports
+                    .extend(items);
+                Ok(self)
+            }
+            _ => Err(IE::ExportOutsideModule(
+                items
+                    .into_iter()
+                    .next()
+                    .map(|item| item.name)
+                    .unwrap_or_default(),
+            )),
+        }
+    }
+
+    pub fn commit_exports(mut self, module: &'a str) -> Result<Self, IE<'a>> {
+        let pending = self
+            .modules
+            .get_mut(module)
+            .map(|info| std::mem::take(&mut info.pending_exports))
+            .unwrap_or_default();
+        for item in pending {
+            if !self.declares(module, item.kind, item.name.node) {
+                return Err(IE::ExportMissingItem {
+                    kind: format!("{:?}", item.kind).to_uppercase(),
+                    name: item.name,
+                });
+            }
+            self.modules
+                .entry(module)
+                .or_default()
+                .exports
+                .insert((item.kind, item.name.node));
+        }
+        Ok(self)
+    }
+
+    fn declares(&self, module: &'a str, kind: ImportKind, name: &'a str) -> bool {
+        let id = Identifier::in_module(module, name);
+        match kind {
+            ImportKind::Variable => self.vars.lookup_exact(id).is_some(),
+            ImportKind::Function => {
+                self.fn_decls.lookup_exact(id).is_some()
+                    || self.fn_impls.lookup_exact(id).is_some()
+                    || self.native_fns.lookup_exact(id).is_some()
+            }
+            ImportKind::Type => {
+                self.struct_decls.lookup_exact(id).is_some()
+                    || self.enum_decls.lookup_exact(id).is_some()
+                    || self.type_decls.lookup_exact(id).is_some()
+            }
+            ImportKind::Skill => self.skill_decls.lookup_exact(id).is_some(),
+            ImportKind::Module => self.own_alias(module, name).is_some(),
+        }
+    }
+
     fn exported<'t, T>(
         &self,
         table: &'t Table<'a, T>,
+        kind: ImportKind,
         module: &'a str,
         name: &'a str,
     ) -> Option<&'t T> {
+        if !self.is_exported(module, kind, name) {
+            return None;
+        }
         table.lookup_exact(Identifier::in_module(module, name))
     }
 
@@ -894,7 +985,7 @@ impl<'a> GlobalSymbolTable<'a> {
         module: &'a str,
         name: &'a str,
     ) -> Option<&VariableDeclarationAssignment<'a>> {
-        self.exported(&self.vars, module, name)
+        self.exported(&self.vars, ImportKind::Variable, module, name)
     }
 
     pub fn export_fn_decl(
@@ -902,7 +993,7 @@ impl<'a> GlobalSymbolTable<'a> {
         module: &'a str,
         name: &'a str,
     ) -> Option<&FunctionDeclaration<'a>> {
-        self.exported(&self.fn_decls, module, name)
+        self.exported(&self.fn_decls, ImportKind::Function, module, name)
     }
 
     pub fn export_fn_impl(
@@ -910,11 +1001,12 @@ impl<'a> GlobalSymbolTable<'a> {
         module: &'a str,
         name: &'a str,
     ) -> Option<&FunctionImplementation<'a>> {
-        self.exported(&self.fn_impls, module, name)
+        self.exported(&self.fn_impls, ImportKind::Function, module, name)
     }
 
     pub fn export_native_fn(&self, module: &'a str, name: &'a str) -> Option<NativeFnImpl> {
-        self.exported(&self.native_fns, module, name).copied()
+        self.exported(&self.native_fns, ImportKind::Function, module, name)
+            .copied()
     }
 
     pub fn export_struct_decl(
@@ -922,19 +1014,19 @@ impl<'a> GlobalSymbolTable<'a> {
         module: &'a str,
         name: &'a str,
     ) -> Option<&StructDeclaration<'a>> {
-        self.exported(&self.struct_decls, module, name)
+        self.exported(&self.struct_decls, ImportKind::Type, module, name)
     }
 
     pub fn export_enum_decl(&self, module: &'a str, name: &'a str) -> Option<&EnumDeclaration<'a>> {
-        self.exported(&self.enum_decls, module, name)
+        self.exported(&self.enum_decls, ImportKind::Type, module, name)
     }
 
     pub fn export_type_decl(&self, module: &'a str, name: &'a str) -> Option<&TypeAlias<'a>> {
-        self.exported(&self.type_decls, module, name)
+        self.exported(&self.type_decls, ImportKind::Type, module, name)
     }
 
     pub fn export_skill(&self, module: &'a str, name: &'a str) -> Option<&TraitDecl<'a>> {
-        self.exported(&self.skill_decls, module, name)
+        self.exported(&self.skill_decls, ImportKind::Skill, module, name)
     }
 
     pub fn canonical(&self, path: Path<'a>) -> Identifier<'a> {
@@ -955,7 +1047,10 @@ impl<'a> GlobalSymbolTable<'a> {
                 None => return Identifier::local(text),
             }
         }
-        Identifier::in_module(module, rest)
+        match self.is_exported_as_any(module, rest) {
+            true => Identifier::in_module(module, rest),
+            false => Identifier::local(text),
+        }
     }
 
     pub fn type_name(&self, ident: impl AsIdentifier<'a>) -> Identifier<'a> {
