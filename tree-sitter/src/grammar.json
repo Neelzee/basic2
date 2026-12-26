@@ -136,6 +136,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "import_greedy"
+        },
+        {
+          "type": "SYMBOL",
           "name": "export_stmt"
         },
         {
@@ -210,6 +214,35 @@
         }
       ]
     },
+    "import_greedy": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "IMPORT"
+        },
+        {
+          "type": "STRING",
+          "value": "MODULE"
+        },
+        {
+          "type": "FIELD",
+          "name": "module",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_name"
+          }
+        },
+        {
+          "type": "STRING",
+          "value": "GREEDILY"
+        },
+        {
+          "type": "STRING",
+          "value": ";"
+        }
+      ]
+    },
     "import_partial": {
       "type": "SEQ",
       "members": [
@@ -264,6 +297,10 @@
         {
           "type": "SYMBOL",
           "name": "import_partial"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "import_greedy"
         }
       ]
     },

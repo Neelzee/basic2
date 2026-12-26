@@ -135,6 +135,10 @@
           "named": true
         },
         {
+          "type": "import_greedy",
+          "named": true
+        },
+        {
           "type": "import_partial",
           "named": true
         },
@@ -677,6 +681,10 @@
           "named": true
         },
         {
+          "type": "import_greedy",
+          "named": true
+        },
+        {
           "type": "import_partial",
           "named": true
         },
@@ -820,6 +828,10 @@
         },
         {
           "type": "if_stmt",
+          "named": true
+        },
+        {
+          "type": "import_greedy",
           "named": true
         },
         {
@@ -1184,6 +1196,10 @@
             "named": true
           },
           {
+            "type": "import_greedy",
+            "named": true
+          },
+          {
             "type": "import_partial",
             "named": true
           },
@@ -1276,6 +1292,26 @@
     }
   },
   {
+    "type": "import_greedy",
+    "named": true,
+    "fields": {
+      "module": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "ident",
+            "named": true
+          },
+          {
+            "type": "qualified_ident",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "import_kind",
     "named": true,
     "fields": {}
@@ -1305,6 +1341,10 @@
       "types": [
         {
           "type": "import_disguise",
+          "named": true
+        },
+        {
+          "type": "import_greedy",
           "named": true
         },
         {
@@ -2081,6 +2121,10 @@
           "named": true
         },
         {
+          "type": "import_greedy",
+          "named": true
+        },
+        {
           "type": "import_partial",
           "named": true
         },
@@ -2217,6 +2261,10 @@
           "named": true
         },
         {
+          "type": "import_greedy",
+          "named": true
+        },
+        {
           "type": "import_partial",
           "named": true
         },
@@ -2329,6 +2377,10 @@
         },
         {
           "type": "if_stmt",
+          "named": true
+        },
+        {
+          "type": "import_greedy",
           "named": true
         },
         {
@@ -3310,6 +3362,10 @@
           "named": true
         },
         {
+          "type": "import_greedy",
+          "named": true
+        },
+        {
           "type": "import_partial",
           "named": true
         },
@@ -3589,6 +3645,10 @@
         },
         {
           "type": "if_stmt",
+          "named": true
+        },
+        {
+          "type": "import_greedy",
           "named": true
         },
         {
@@ -3896,6 +3956,10 @@
   },
   {
     "type": "GIVE",
+    "named": false
+  },
+  {
+    "type": "GREEDILY",
     "named": false
   },
   {

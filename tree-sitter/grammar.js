@@ -50,6 +50,7 @@ export default grammar({
       $.skill_impl_stmt,
       $.import_total,
       $.import_partial,
+      $.import_greedy,
       $.export_stmt,
       $.continue_stmt,
       $.break_stmt,
@@ -66,6 +67,15 @@ export default grammar({
         KW.END_STMT_KW,
       ),
 
+    import_greedy: $ =>
+      seq(
+        KW.IMPORT_MODULE_KW,
+        KW.IMPORT_MODULE_SND_KW,
+        field("module", $._name),
+        KW.IMPORT_GREEDY_KW,
+        KW.END_STMT_KW,
+      ),
+
     import_partial: $ =>
       seq(
         KW.IMPORT_MODULE_KW,
@@ -77,7 +87,13 @@ export default grammar({
       ),
 
     _import_item: $ =>
-      choice($.import_take, $.import_disguise, $.import_total, $.import_partial),
+      choice(
+        $.import_take,
+        $.import_disguise,
+        $.import_total,
+        $.import_partial,
+        $.import_greedy,
+      ),
 
     import_take: $ =>
       seq(

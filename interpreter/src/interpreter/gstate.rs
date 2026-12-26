@@ -66,20 +66,17 @@ pub enum IE<'a> {
         ident_count: usize,
         expr_count: usize,
     },
-    /// A type has to know the prerequisites of a skill before it can learn the skill
     MissingPrerequisite {
         r#type: Spanned<Type<'a>>,
         skill: Spanned<&'a str>,
         prerequisite: Spanned<&'a str>,
     },
-    /// `BY INSTINCT` on an enum needs every payload type to know the same skill method
     InstinctPayloadMissingSkill {
         r#enum: Spanned<&'a str>,
         payload: Spanned<Type<'a>>,
         skill: Spanned<&'a str>,
         method: Spanned<&'a str>,
     },
-    /// The condition after AND in a WHEN branch did not evaluate to a BOOL
     WhenGuardNotBool,
     FnErrMissingArgument(Spanned<&'a str>, usize, Spanned<&'a str>),
     UndefinedVariable(Spanned<&'a str>),

@@ -29,7 +29,7 @@ use common::{
             IMPORT_BLOCK_END_KW, IMPORT_BLOCK_START_KW, IMPORT_DISGUISE_KW, IMPORT_DISGUISE_TO_KW,
             IMPORT_KIND_FUNCTION_KW, IMPORT_KIND_MODULE_KW, IMPORT_KIND_SKILL_KW,
             IMPORT_KIND_TYPE_KW, IMPORT_KIND_VARIABLE_KW, IMPORT_MODULE_KW, IMPORT_MODULE_SND_KW,
-            IMPORT_RENAME_KW, IMPORT_RENAME_SND_KW, IMPORT_TAKE_KW, MODULE_PATH_KW, NATIVE_IMPL_KW,
+            IMPORT_GREEDY_KW, IMPORT_RENAME_KW, IMPORT_RENAME_SND_KW, IMPORT_TAKE_KW, MODULE_PATH_KW, NATIVE_IMPL_KW,
             RETURN_STMT_KW, TYPE_ALIAS_KW, VARIABLE_DECLARATION_KW, VARIABLE_REASIGNMENT_KW,
             VARIABLE_TYPE_START_KW, WHILE_STATEMENT_BODY_START_KW, WHILE_STATEMENT_END_KW,
             WHILE_STATEMENT_START_KW,
@@ -643,7 +643,11 @@ impl<'a> PStmt<'a> {
     pub fn parse_import(input: Input<'a>) -> B2PResult<'a, Import<'a>> {
         context(
             "import",
-            alt((Self::parse_import_partial, Self::parse_import_total)),
+            alt((
+                Self::parse_import_partial,
+                Self::parse_import_greedy,
+                Self::parse_import_total,
+            )),
         )
         .parse(input)
     }
@@ -682,6 +686,21 @@ impl<'a> PStmt<'a> {
             ),
         )
         .map(|(module, rename)| Import::Total { module, rename })
+        .parse(input)
+    }
+
+    pub fn parse_import_greedy(input: Input<'a>) -> B2PResult<'a, Import<'a>> {
+        context(
+            "import-module-greedy",
+            terminated(
+                (
+                    Self::parse_import_head,
+                    preceded(multispace1, tag(IMPORT_GREEDY_KW)),
+                ),
+                tag(END_STMT_KW),
+            ),
+        )
+        .map(|(module, _)| Import::Greedy { module })
         .parse(input)
     }
 

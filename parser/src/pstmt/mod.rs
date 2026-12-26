@@ -144,12 +144,17 @@ pub enum Import<'a> {
         module: Spanned<&'a str>,
         items: Vec<ImportItem<'a>>,
     },
+    Greedy {
+        module: Spanned<&'a str>,
+    },
 }
 
 impl<'a> Import<'a> {
     pub fn module(&self) -> &str {
         match self {
-            Self::Total { module, .. } | Self::Partial { module, .. } => module.node,
+            Self::Total { module, .. } | Self::Partial { module, .. } | Self::Greedy { module } => {
+                module.node
+            }
         }
     }
 

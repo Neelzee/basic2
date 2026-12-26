@@ -13,7 +13,7 @@
   "BEGIN" "MODULE" "END" "LET" "IMPORT" "ALIAS" "IF" "THEN" "FI" "WHILE" "DO" "FOR"
   "WHEN" "IS" "FOLLOWS" "BREAK" "CONTINUE" "RETURN" "DECL" "IMPL" "DOES"
   "INVOKE" "STRUCTURE" "WHERE" "WITH" "SKILL" "KNOWS" "ENUMS" 
-  "BY" "INSTINCT" "NATIVE" "REBRAND" "AS" "TAKE" "GIVE" "EXPORT" "DISGUISE" "TO" "ON"
+  "BY" "INSTINCT" "NATIVE" "GREEDILY" "REBRAND" "AS" "TAKE" "GIVE" "EXPORT" "DISGUISE" "TO" "ON"
 ] @keyword
 
 [
@@ -39,6 +39,7 @@
 (import_total module: (ident) @module)
 (import_total rename: (ident) @module)
 (import_partial module: (ident) @module)
+(import_greedy module: (ident) @module)
 (import_take name: (ident) @variable)
 (import_disguise name: (ident) @variable)
 (import_disguise rename: (ident) @variable)

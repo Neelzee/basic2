@@ -1,0 +1,4 @@
+BEGIN MODULE GreedyLeavesPrivate
+IMPORT MODULE Facade GREEDILY;
+INVOKE PRINT(secret);
+MODULE GreedyLeavesPrivate END

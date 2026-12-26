@@ -37,6 +37,7 @@ pub const TYPE_ALIAS_KW: &'static str = "ALIAS";
 
 pub const IMPORT_MODULE_KW: &'static str = "IMPORT";
 pub const IMPORT_MODULE_SND_KW: &'static str = "MODULE";
+pub const IMPORT_GREEDY_KW: &'static str = "GREEDILY";
 pub const IMPORT_RENAME_KW: &'static str = "REBRAND";
 pub const IMPORT_RENAME_SND_KW: &'static str = "AS";
 pub const IMPORT_PARENT_KW: &'static str = "PARENT";

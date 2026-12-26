@@ -378,3 +378,19 @@ MODULE T END
       (import_kind)
       (ident)))
   (ident))
+
+================
+Greedy import
+================
+
+BEGIN MODULE T
+IMPORT MODULE Foo GREEDILY;
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (import_greedy
+    (ident))
+  (ident))

@@ -6,7 +6,6 @@ use crate::interpreter::{
 use parser::{pmod::PModule, utils::Input};
 use std::{cell::RefCell, collections::VecDeque, rc::Rc};
 
-/// Runs a whole module and returns what it printed, or the error message
 pub(super) fn run(src: &'static str) -> Result<Vec<String>, String> {
     run_with_input(src, &[])
 }

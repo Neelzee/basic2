@@ -907,6 +907,16 @@ impl<'a> GlobalSymbolTable<'a> {
             .copied()
     }
 
+    pub fn exports_of(&self, module: &str) -> Vec<(ImportKind, &'a str)> {
+        let mut exports: Vec<(ImportKind, &'a str)> = self
+            .modules
+            .get(module)
+            .map(|info| info.exports.iter().copied().collect())
+            .unwrap_or_default();
+        exports.sort_by_key(|(_, name)| *name);
+        exports
+    }
+
     pub fn is_exported(&self, module: &str, kind: ImportKind, name: &str) -> bool {
         self.frame.module == Some(module)
             || self
@@ -1436,3 +1446,4 @@ impl<'a> GlobalSymbolTable<'a> {
         Ok(())
     }
 }
+

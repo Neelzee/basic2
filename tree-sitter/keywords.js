@@ -119,6 +119,7 @@ export const ASSIGNMENT_KW = "=";
 export const TYPE_ALIAS_KW = "ALIAS";
 export const IMPORT_MODULE_KW = "IMPORT";
 export const IMPORT_MODULE_SND_KW = "MODULE";
+export const IMPORT_GREEDY_KW = "GREEDILY";
 export const IMPORT_RENAME_KW = "REBRAND";
 export const IMPORT_RENAME_SND_KW = "AS";
 export const MODULE_PATH_KW = "<-";

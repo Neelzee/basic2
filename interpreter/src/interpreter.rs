@@ -711,7 +711,6 @@ pub fn knows_skill<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>, skill: &'a st
     }
 }
 
-/// A type knows a skill when it has an implementation of every method of it
 fn type_knows_skill<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>, skill: &'a str) -> bool {
     match gst.lookup_bound_decl(skill) {
         Some(decl) => decl.decls.iter().all(|d| {
@@ -818,7 +817,22 @@ fn run_import<'a>(
             let (gst, key) = load_module(gst, &module)?;
             apply_import_items(gst, &Spanned::new(module.span, key), items)
         }
+        Import::Greedy { module } => {
+            let (gst, key) = load_module(gst, &module)?;
+            take_everything(gst, &Spanned::new(module.span, key))
+        }
     }
+}
+
+fn take_everything<'a>(
+    gst: GlobalSymbolTable<'a>,
+    module: &Spanned<&'a str>,
+) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
+    gst.exports_of(module.node)
+        .into_iter()
+        .try_fold(gst, |gst, (kind, name)| {
+            take_import_item(gst, module, kind, Spanned::new(module.span.clone(), name), None)
+        })
 }
 
 fn last_segment(path: &str) -> &str {
@@ -969,6 +983,10 @@ fn apply_import_items<'a>(
         }) => {
             let target = nested_module(&gst, module, &inner)?;
             apply_import_items(gst, &Spanned::new(inner.span, target), items)
+        }
+        ImportItem::Nested(Import::Greedy { module: inner }) => {
+            let target = nested_module(&gst, module, &inner)?;
+            take_everything(gst, &Spanned::new(inner.span, target))
         }
     })
 }
@@ -1639,7 +1657,6 @@ pub struct EvalError {
     pub message: String,
 }
 
-/// 1-based (line, column) of a byte offset into `src`; column counts chars.
 pub fn line_col(src: &str, offset: usize) -> (usize, usize) {
     let offset = offset.min(src.len());
     let before = &src[..offset];

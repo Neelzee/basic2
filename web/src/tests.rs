@@ -78,6 +78,16 @@ fn run_program_with_input_feeds_stdin() {
 }
 
 #[test]
+fn a_greedy_import_brings_the_whole_prelude_into_scope() {
+    let mut r = Repl::new();
+    let res = r.eval("IMPORT MODULE PRELUDE GREEDILY;");
+    assert!(res.ok(), "{}", res.message());
+    let res = r.eval("INVOKE PRINT(5);");
+    assert!(res.ok(), "{}", res.message());
+    assert_eq!(res.stdout(), "5\n");
+}
+
+#[test]
 fn the_baked_prelude_resolves_nested_modules() {
     let mut r = Repl::new();
     let res = r.eval("IMPORT MODULE PRELUDE;");

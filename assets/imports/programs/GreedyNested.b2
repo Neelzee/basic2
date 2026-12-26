@@ -1,0 +1,8 @@
+BEGIN MODULE GreedyNested
+IMPORT MODULE Shapes WITH
+  IMPORT MODULE Geometry GREEDILY;
+  TAKE FUNCTION perimeter;
+END
+INVOKE PRINT(bump(unit));
+INVOKE PRINT(perimeter(1));
+MODULE GreedyNested END

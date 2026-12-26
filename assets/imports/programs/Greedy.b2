@@ -1,0 +1,5 @@
+BEGIN MODULE Greedy
+IMPORT MODULE Geometry GREEDILY;
+INVOKE PRINT(bump(unit));
+INVOKE PRINT(norm(origin));
+MODULE Greedy END

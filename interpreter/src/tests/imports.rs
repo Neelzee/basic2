@@ -762,3 +762,65 @@ fn an_exported_module_can_be_reached_by_path() {
     .unwrap();
     assert_eq!(shown, ["8"]);
 }
+
+#[test]
+fn greedy_import_takes_every_export_without_a_prefix() {
+    let _m = Fixture::exporting(
+        "ImpGreedy",
+        r#"LET a = "A";
+DECL twice(INT) : INT;
+IMPL twice(n) DOES
+  RETURN n * 2;
+END"#,
+        "VARIABLE a;FUNCTION twice",
+    );
+    let out = run(prog(
+        "IMPORT MODULE ImpGreedy GREEDILY;\nINVOKE PRINT(a);\nINVOKE PRINT(twice(4));",
+    ))
+    .unwrap();
+    assert_eq!(out, ["A", "8"]);
+}
+
+#[test]
+fn greedy_import_leaves_unexported_names_behind() {
+    let _m = Fixture::exporting(
+        "ImpGreedyPrivate",
+        r#"LET shown = 1;
+LET hidden = 2;"#,
+        "VARIABLE shown",
+    );
+    let result = run(prog(
+        "IMPORT MODULE ImpGreedyPrivate GREEDILY;\nINVOKE PRINT(hidden);",
+    ));
+    assert!(result.is_err(), "{result:?}");
+}
+
+#[test]
+fn greedy_import_does_not_bind_a_prefix() {
+    let _m = Fixture::exporting("ImpGreedyBare", r#"LET a = "A";"#, "VARIABLE a");
+    let result = run(prog(
+        "IMPORT MODULE ImpGreedyBare GREEDILY;\nINVOKE PRINT(ImpGreedyBare<-a);",
+    ));
+    assert!(result.is_err(), "{result:?}");
+}
+
+#[test]
+fn greedy_import_of_a_missing_module_fails() {
+    let result = run(prog("IMPORT MODULE ImpGreedyMissing GREEDILY;"));
+    assert!(result.is_err(), "{result:?}");
+}
+
+#[test]
+fn greedy_import_inside_a_partial_import_takes_the_inner_modules_exports() {
+    let _inner = Fixture::exporting("ImpGreedyIn", "LET v = 8;", "VARIABLE v");
+    let _outer = Fixture::exporting(
+        "ImpGreedyOut",
+        "IMPORT MODULE ImpGreedyIn;",
+        "MODULE ImpGreedyIn",
+    );
+    let out = run(prog(
+        "IMPORT MODULE ImpGreedyOut WITH\n  IMPORT MODULE ImpGreedyIn GREEDILY;\nEND\nINVOKE PRINT(v);",
+    ))
+    .unwrap();
+    assert_eq!(out, ["8"]);
+}

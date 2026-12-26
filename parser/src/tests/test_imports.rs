@@ -256,3 +256,37 @@ fn a_variable_named_like_the_export_keyword_is_still_a_variable() {
         PStmt::VariableReassignment { .. }
     ));
 }
+
+#[test]
+fn greedy_import() {
+    assert_eq!(
+        parse("IMPORT MODULE Foo GREEDILY;"),
+        PStmt::Import(Import::Greedy { module: id("Foo") })
+    );
+}
+
+#[test]
+fn greedy_import_of_a_qualified_module() {
+    assert_eq!(
+        parse("IMPORT MODULE Foo<-Bar GREEDILY;"),
+        PStmt::Import(Import::Greedy {
+            module: id("Foo<-Bar")
+        })
+    );
+}
+
+#[test]
+fn greedy_import_nested_in_a_partial_import() {
+    assert_eq!(
+        parse("IMPORT MODULE Foo WITH IMPORT MODULE Bar GREEDILY; END"),
+        PStmt::Import(Import::Partial {
+            module: id("Foo"),
+            items: vec![ImportItem::Nested(Import::Greedy { module: id("Bar") })],
+        })
+    );
+}
+
+#[test]
+fn greedy_import_needs_its_semicolon() {
+    assert!(PStmt::parse_statement(Input::new("IMPORT MODULE Foo GREEDILY")).is_err());
+}
