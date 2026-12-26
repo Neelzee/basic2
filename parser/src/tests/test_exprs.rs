@@ -16,6 +16,7 @@ use std::collections::HashMap;
 #[case::parses_negative_int("-123", PExpr::Literal(Primitive::Int(-123)))]
 #[case::parses_float_with_dot(".123", PExpr::Literal(Primitive::Float(0.123)))]
 #[case::parses_float_with_0("0.123", PExpr::Literal(Primitive::Float(0.123)))]
+#[case::parses_nil("NIL", PExpr::Nil)]
 #[case::parses_string(r##""string""##, PExpr::Literal(Primitive::Str("string".to_string())))]
 #[case::parses_empty_string(r##""""##, PExpr::Literal(Primitive::Str("".to_string())))]
 #[case::parses_group(

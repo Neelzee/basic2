@@ -30,7 +30,7 @@ use nom::{
     Parser,
     branch::{alt, permutation},
     bytes::complete::tag,
-    character::complete::multispace0,
+    character::complete::{multispace0, multispace1},
     combinator::opt,
     error::context,
     multi::separated_list0,
@@ -98,8 +98,8 @@ impl<'a> WhenMatch<'a> {
                 Self::parse_singleton,
                 Self::parse_variadic_list,
                 Self::parse_literal,
-                Self::parse_catch_all,
                 Self::parse_type,
+                Self::parse_catch_all,
                 Self::parse_struct,
                 Self::parse_tuple,
                 Self::parse_enum,
@@ -269,7 +269,7 @@ impl<'a> WhenMatch<'a> {
             terminated(
                 (
                     preceded(
-                        (multispace0, tag(WHEN_STATEMENT_TYPE_START_KW), multispace0),
+                        (multispace0, tag(WHEN_STATEMENT_TYPE_START_KW), multispace1),
                         spanned(TypeParser::parse_type),
                     ),
                     Self::parse_condition_and_stmt,

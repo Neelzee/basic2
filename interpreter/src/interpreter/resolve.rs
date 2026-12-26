@@ -109,7 +109,10 @@ fn resolve_type<'a>(
                 .into_iter()
                 .map(|arg| {
                     let GenericArg { ty, bound } = arg;
-                    Ok(GenericArg::new(resolve_spanned(gst, mode, ty)?, bound))
+                    Ok(GenericArg::new(
+                        resolve_spanned(gst, mode, ty)?,
+                        bound.map(|bound| resolve_bound(gst, bound)),
+                    ))
                 })
                 .collect::<Result<_, IE<'a>>>()?;
             Ok(Type::Mono(MonoType::TypeVarGen { ident, generics }))
@@ -156,6 +159,32 @@ fn resolve_all<'a>(
         .collect()
 }
 
+fn resolve_bound<'a>(gst: &GlobalSymbolTable<'a>, bound: Spanned<&'a str>) -> Spanned<&'a str> {
+    match gst.lookup_trait_decl(bound.node).map(TraitDecl::canonical) {
+        Some(skill) if skill.module.is_some() => {
+            let text: &'a str = Box::leak(skill.to_string().into_boxed_str());
+            Spanned::new(bound.span, text)
+        }
+        _ => bound,
+    }
+}
+
+fn resolve_generics<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    generics: Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)>,
+) -> Vec<(Spanned<&'a str>, Vec<Spanned<&'a str>>)> {
+    generics
+        .into_iter()
+        .map(|(name, bounds)| {
+            let bounds = bounds
+                .into_iter()
+                .map(|bound| resolve_bound(gst, bound))
+                .collect();
+            (name, bounds)
+        })
+        .collect()
+}
+
 fn check_generics<'a>(gst: &GlobalSymbolTable<'a>, generics: &Generics<'a>) -> Result<(), IE<'a>> {
     for (name, _) in generics {
         let taken = gst.lookup_struct_decl(name.node).is_some()
@@ -173,7 +202,9 @@ fn resolve_fn_decl<'a>(
     decl: FunctionDeclaration<'a>,
 ) -> Result<FunctionDeclaration<'a>, IE<'a>> {
     check_generics(gst, &decl.generics)?;
+    let generics = resolve_generics(gst, decl.generics.clone());
     Ok(FunctionDeclaration {
+        generics,
         parameters: resolve_all(gst, Mode::DECL, decl.parameters)?,
         return_type: decl
             .return_type
@@ -192,7 +223,7 @@ fn resolve_fun_decl_comps<'a>(
     check_generics(gst, &generics)?;
     Ok((
         identifier,
-        generics,
+        resolve_generics(gst, generics),
         resolve_all(gst, mode, parameters)?,
         return_type
             .map(|r| resolve_spanned(gst, mode, r))
@@ -214,7 +245,11 @@ fn resolve_struct<'a>(
         .into_iter()
         .map(|(field, ty)| Ok((field, resolve_spanned(gst, mode, ty)?)))
         .collect::<Result<_, IE<'a>>>()?;
-    Ok(StructDeclaration { fields, ..decl })
+    Ok(StructDeclaration {
+        fields,
+        generics: resolve_generics(gst, decl.generics.clone()),
+        ..decl
+    })
 }
 
 fn resolve_enum<'a>(
@@ -233,6 +268,7 @@ fn resolve_enum<'a>(
         .collect::<Result<_, IE<'a>>>()?;
     Ok(EnumDeclaration {
         enumerations,
+        generics: resolve_generics(gst, decl.generics.clone()),
         ..decl
     })
 }
@@ -244,6 +280,7 @@ fn resolve_alias<'a>(
     check_generics(gst, &decl.generics)?;
     Ok(TypeAlias {
         b2_type: resolve_spanned(gst, Mode::DECL, decl.b2_type)?,
+        generics: resolve_generics(gst, decl.generics.clone()),
         ..decl
     })
 }
@@ -259,7 +296,11 @@ fn resolve_trait<'a>(
         .into_iter()
         .map(|comps| resolve_fun_decl_comps(gst, mode, comps))
         .collect::<Result<_, _>>()?;
-    Ok(TraitDecl { decls, ..decl })
+    Ok(TraitDecl {
+        decls,
+        generics: resolve_generics(gst, decl.generics.clone()),
+        ..decl
+    })
 }
 
 fn resolve_variable<'a>(

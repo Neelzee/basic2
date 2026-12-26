@@ -13,6 +13,9 @@ pub enum IE<'a> {
         kind: String,
         name: Spanned<&'a str>,
     },
+    ImportUnreachable {
+        module: Spanned<&'a str>,
+    },
     ExportMissingItem {
         kind: String,
         name: Spanned<&'a str>,
@@ -232,6 +235,7 @@ impl IE<'_> {
             },
             Self::Import { module, .. } => (module.span.start, module.span.end),
             Self::ImportMissingItem { name, .. } => (name.span.start, name.span.end),
+            Self::ImportUnreachable { module } => (module.span.start, module.span.end),
             Self::ExportMissingItem { name, .. } => (name.span.start, name.span.end),
             Self::ExportOutsideModule(name) => (name.span.start, name.span.end),
             Self::EnumTypeMissmatch {
@@ -508,6 +512,9 @@ impl IE<'_> {
             Self::IOError { path, error } => format!("Got IO error from: {}: {}", path, error),
             Self::ImportMissingItem { module, kind, name } => {
                 format!("Module {} has no {} named {}", module, kind, name)
+            }
+            Self::ImportUnreachable { module } => {
+                format!("Module {} cannot be reached from here", module)
             }
             Self::ExportMissingItem { kind, name } => {
                 format!(

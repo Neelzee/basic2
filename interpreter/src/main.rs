@@ -1,15 +1,11 @@
 use std::io;
 
 use common::ToB2;
-use interpreter::{
-    Interpret, InterpretTerminal,
-    interpreter::{eval_line, gst::GlobalSymbolTable, gstate::IR, native::load_prelude},
-};
-use parser::{pexpr::PExpr, pstmt::PStmt, utils::Input};
+use interpreter::interpreter::{eval_line, gst::GlobalSymbolTable};
 
 pub fn main() {
     let stdin = io::stdin();
-    let mut gst = load_prelude(GlobalSymbolTable::new());
+    let mut gst = GlobalSymbolTable::new();
     loop {
         let mut buff = String::new();
         let _ = stdin.read_line(&mut buff);

@@ -172,7 +172,7 @@
           "name": "module",
           "content": {
             "type": "SYMBOL",
-            "name": "ident"
+            "name": "_name"
           }
         },
         {
@@ -226,7 +226,7 @@
           "name": "module",
           "content": {
             "type": "SYMBOL",
-            "name": "ident"
+            "name": "_name"
           }
         },
         {
@@ -381,7 +381,7 @@
           "name": "name",
           "content": {
             "type": "SYMBOL",
-            "name": "ident"
+            "name": "_name"
           }
         },
         {

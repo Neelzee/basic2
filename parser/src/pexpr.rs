@@ -210,6 +210,7 @@ impl<'a> PExpr<'a> {
                     "not valid identifier",
                 )))
             }
+            (rem, NIL_VAL_KW) => Ok((rem, Self::Nil)),
             (rem, ident) => Ok((rem, Self::Variable(ident))),
         }
     }

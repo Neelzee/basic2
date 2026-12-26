@@ -1155,3 +1155,39 @@ fn skill_impl_on_a_list_type_after_another_impl() {
         assert_eq!(module.statements().len(), 2);
     }
 }
+
+#[test]
+fn test_when_type_branch_is_not_a_catch_all() {
+    let input = Input::new("IS INT FOLLOWS\n  INVOKE PRINT(\"int\");\nEND");
+    let result = WhenMatch::parse(input);
+    assert!(
+        result.is_ok(),
+        "{}",
+        convert_error(input, result.unwrap_err())
+    );
+    assert!(matches!(result.unwrap().1.0, WhenMatch::Type { .. }));
+}
+
+#[test]
+fn test_when_nil_type_branch() {
+    let input = Input::new("IS NIL FOLLOWS\n  INVOKE PRINT(\"nil\");\nEND");
+    let result = WhenMatch::parse(input);
+    assert!(
+        result.is_ok(),
+        "{}",
+        convert_error(input, result.unwrap_err())
+    );
+    assert!(matches!(result.unwrap().1.0, WhenMatch::Type { .. }));
+}
+
+#[test]
+fn test_when_catch_all_starting_with_is_stays_a_catch_all() {
+    let input = Input::new("ISOLATED FOLLOWS\n  INVOKE PRINT(\"x\");\nEND");
+    let result = WhenMatch::parse(input);
+    assert!(
+        result.is_ok(),
+        "{}",
+        convert_error(input, result.unwrap_err())
+    );
+    assert!(matches!(result.unwrap().1.0, WhenMatch::CatchAll { .. }));
+}

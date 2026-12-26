@@ -4,11 +4,15 @@ use crate::{
         gst::{Frame, GlobalSymbolTable, MethodImpl, lookup_native_method},
         gstate::{Completion, IE, IR},
         interpret_when::interpret_when,
+        module_source::ModuleSource,
     },
 };
 use common::{
     ToB2,
-    consts::skills::{INDEX_METHOD_SKILL_KW, INDEX_SKILL_KW},
+    consts::{
+        pstms::{IMPORT_PARENT_KW, MODULE_PATH_KW},
+        skills::{INDEX_METHOD_SKILL_KW, INDEX_SKILL_KW},
+    },
     identifier::{Identifier, Path, Reference},
     spanned::Spanned,
     types::{GenericArg, MonoType, Type},
@@ -35,7 +39,8 @@ use parser::{
 };
 use std::{
     collections::HashMap,
-    fs::{File, read_to_string},
+    fs::File,
+    path::{Component, Path as FsPath, PathBuf},
 };
 
 pub enum InterpreterError<'a> {
@@ -45,6 +50,7 @@ pub enum InterpreterError<'a> {
 pub mod gst;
 pub mod gstate;
 pub mod interpret_when;
+pub mod module_source;
 pub mod native;
 pub mod resolve;
 pub mod skills;
@@ -696,7 +702,7 @@ pub fn impl_bounds_hold<'a>(
 }
 
 pub fn knows_skill<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>, skill: &'a str) -> bool {
-    match gst.lookup_trait_decl(skill) {
+    match gst.lookup_bound_decl(skill) {
         Some(decl) => {
             type_knows_skill(gst, &unify::skill_key(ty), skill)
                 && impl_bounds_hold(gst, decl.canonical(), ty)
@@ -707,7 +713,7 @@ pub fn knows_skill<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>, skill: &'a st
 
 /// A type knows a skill when it has an implementation of every method of it
 fn type_knows_skill<'a>(gst: &GlobalSymbolTable<'a>, ty: &Type<'a>, skill: &'a str) -> bool {
-    match gst.lookup_trait_decl(skill) {
+    match gst.lookup_bound_decl(skill) {
         Some(decl) => decl.decls.iter().all(|d| {
             gst.lookup_method_impl((decl.canonical(), d.0.node, ty.clone()))
                 .is_some()
@@ -766,7 +772,7 @@ fn check_instinct_payloads<'a>(
                             .and_then(|arg| arg.bound.as_ref())
                             .is_some_and(|bound| {
                                 gst.canonical(Path::new(bound.node)) == skill
-                                    || gst.lookup_trait_decl(bound.node).map(TraitDecl::canonical)
+                                    || gst.lookup_bound_decl(bound.node).map(TraitDecl::canonical)
                                         == Some(skill)
                             })
                     }),
@@ -802,27 +808,79 @@ fn run_import<'a>(
 ) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
     match import {
         Import::Total { module, rename } => {
-            let gst = load_module(gst, &module)?;
-            let alias = rename.map(|r| r.node).unwrap_or(module.node);
-            Ok(gst.bind_alias(alias, module.node))
+            let (gst, key) = load_module(gst, &module)?;
+            let alias = rename
+                .map(|r| r.node)
+                .unwrap_or_else(|| last_segment(module.node));
+            Ok(gst.bind_alias(alias, key))
         }
         Import::Partial { module, items } => {
-            let gst = load_module(gst, &module)?;
-            apply_import_items(gst, &module, items)
+            let (gst, key) = load_module(gst, &module)?;
+            apply_import_items(gst, &Spanned::new(module.span, key), items)
         }
     }
+}
+
+fn last_segment(path: &str) -> &str {
+    path.rsplit(MODULE_PATH_KW).next().unwrap_or(path)
+}
+
+fn owner_dir(source: &dyn ModuleSource, dir: &FsPath, root: &FsPath) -> Option<PathBuf> {
+    if dir == root {
+        return None;
+    }
+    let parent = dir.parent()?;
+    let name = dir.file_name()?.to_str()?;
+    source
+        .is_file(&parent.join(format!("{name}.b2")))
+        .then(|| parent.to_path_buf())
+}
+
+fn locate_module<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    module: &Spanned<&'a str>,
+) -> Result<(String, PathBuf), IE<'a>> {
+    let unreachable = || IE::ImportUnreachable {
+        module: module.clone(),
+    };
+    let home = gst.home_dir();
+    let root = gst.module_root();
+    let segments: Vec<&str> = module.node.split(MODULE_PATH_KW).collect();
+    let own = gst.current_module().map(last_segment);
+    let dir = match segments.as_slice() {
+        [head] if *head != IMPORT_PARENT_KW => home,
+        [IMPORT_PARENT_KW, _] => {
+            owner_dir(gst.module_source(), &home, root).ok_or_else(unreachable)?
+        }
+        [head, _] if *head != IMPORT_PARENT_KW && Some(*head) == own => home.join(head),
+        _ => return Err(unreachable()),
+    };
+    let file = dir.join(format!("{}.b2", last_segment(module.node)));
+    let key = file
+        .strip_prefix(root)
+        .unwrap_or(&file)
+        .with_extension("")
+        .components()
+        .filter_map(|component| match component {
+            Component::Normal(part) => part.to_str(),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join(MODULE_PATH_KW);
+    Ok((key, file))
 }
 
 fn load_module<'a>(
     gst: GlobalSymbolTable<'a>,
     module: &Spanned<&'a str>,
-) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
-    let name = module.node;
-    if gst.is_loaded(name) {
-        return Ok(gst);
+) -> Result<(GlobalSymbolTable<'a>, &'a str), IE<'a>> {
+    let (key, path) = locate_module(&gst, module)?;
+    if let Some(loaded) = gst.loaded_key(&key) {
+        return Ok((gst, loaded));
     }
-    let path = gst.module_root().join(format!("{name}.b2"));
-    let contents: &'a str = match read_to_string(&path) {
+    let name: &'a str = Box::leak(key.into_boxed_str());
+    let dir = path.parent().map(FsPath::to_path_buf).unwrap_or_default();
+    let contents: &'a str = match gst.module_source().read(&path) {
         Ok(contents) => Box::leak(contents.into_boxed_str()),
         Err(err) => {
             return Err(IE::IOError {
@@ -849,12 +907,15 @@ fn load_module<'a>(
     };
     let saved = gst.frame();
     let scope = gst.current_scope();
-    let mut gst = gst.mark_loaded(name).with_frame(Frame {
-        module: Some(name),
-        load_top: Some(scope),
-        floor: scope + 1,
-        reach: 0,
-    });
+    let mut gst = gst
+        .mark_loaded(name)
+        .with_module_dir(name, dir)
+        .with_frame(Frame {
+            module: Some(name),
+            load_top: Some(scope),
+            floor: scope + 1,
+            reach: 0,
+        });
     for statement in statements {
         gst = match interpret(gst, statement) {
             IR::Ok { gst, .. } => gst,
@@ -870,7 +931,7 @@ fn load_module<'a>(
         module: module.clone(),
         error: Box::new(error),
     })?;
-    Ok(gst.with_frame(saved))
+    Ok((gst.with_frame(saved), name))
 }
 
 fn missing_import<'a>(
@@ -1277,7 +1338,7 @@ pub fn eval_operation<'a>(
         B2OpInner::Postfix(expr, _) | B2OpInner::Prefix(UniOp::Neg, expr) => vec![eval(expr)?],
         B2OpInner::Binary(l, _, r) => vec![eval(l)?, eval(r)?],
     };
-    call_method(gst, Identifier::local(skill), method, arguments)
+    call_method(gst, gst.skill_named(skill), method, arguments)
 }
 
 fn validate_enum_construction<'a>(

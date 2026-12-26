@@ -60,6 +60,24 @@ impl<'a, T, K: Eq + std::hash::Hash + Copy> SymbolTable<'a, T, K> {
             .or_else(|| self.symbols.get(&0).and_then(|st| st.get(&ident)))
     }
 
+    pub fn any_visible(
+        &self,
+        scope: usize,
+        floor: usize,
+        reach: usize,
+        at_root: impl Fn(&K) -> bool,
+        wanted: impl Fn(&T) -> bool,
+    ) -> bool {
+        visible_scopes(scope, floor, reach)
+            .filter_map(|s| self.symbols.get(&s))
+            .any(|table| table.values().any(&wanted))
+            || self.symbols.get(&0).is_some_and(|table| {
+                table
+                    .iter()
+                    .any(|(key, value)| at_root(key) && wanted(value))
+            })
+    }
+
     pub fn lookup_exact(&self, ident: K) -> Option<&T> {
         self.symbols.get(&0).and_then(|st| st.get(&ident))
     }

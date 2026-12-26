@@ -1,7 +1,7 @@
 use super::when::run;
 use crate::{
     common::utils::infer_type,
-    interpreter::{gst::GlobalSymbolTable, gstate::IR, interpret, native::load_prelude},
+    interpreter::{gst::GlobalSymbolTable, gstate::IR, interpret},
 };
 use common::types::Type;
 use parser::{pexpr::PExpr, pmod::PModule, utils::Input};
@@ -13,7 +13,7 @@ fn prog(body: &str) -> &'static str {
 
 fn loaded(body: &str) -> GlobalSymbolTable<'static> {
     let (_, module) = PModule::parse_program(Input::new(prog(body))).unwrap();
-    let mut gst = load_prelude(GlobalSymbolTable::new());
+    let mut gst = super::support::with_prelude(GlobalSymbolTable::new());
     for stmt in module.statements() {
         gst = match interpret(gst, stmt) {
             IR::Ok { gst, .. } => gst,

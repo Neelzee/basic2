@@ -81,7 +81,7 @@ pub fn enum_equality<'a>(
                     let b = eval_expr(gst, b.clone())?;
                     let same = call_method(
                         gst,
-                        Identifier::local(EQ_SKILL_KW),
+                        gst.skill_named(EQ_SKILL_KW),
                         EQ_METHOD_SKILL_KW,
                         vec![a, b],
                     )?;
@@ -127,7 +127,7 @@ pub fn enum_show<'a>(
         let payload = eval_expr(gst, payload.clone())?;
         match call_method(
             gst,
-            Identifier::local(PRINT_SKILL_KW),
+            gst.skill_named(PRINT_SKILL_KW),
             PRINT_METHOD_SKILL_KW,
             vec![payload],
         )?
@@ -138,9 +138,14 @@ pub fn enum_show<'a>(
         }
     }
     let text = if shown.is_empty() {
-        format!("{}.{}", ident.node, instance.node)
+        format!("{}.{}", ident.node.identifier().ident, instance.node)
     } else {
-        format!("{}.{}({})", ident.node, instance.node, shown.join(", "))
+        format!(
+            "{}.{}({})",
+            ident.node.identifier().ident,
+            instance.node,
+            shown.join(", ")
+        )
     };
     Ok(Spanned::new(
         value.span.clone(),
@@ -156,7 +161,7 @@ fn show_value<'a>(
     Ok(
         match call_method(
             gst,
-            Identifier::local(PRINT_SKILL_KW),
+            gst.skill_named(PRINT_SKILL_KW),
             PRINT_METHOD_SKILL_KW,
             vec![value],
         )?
@@ -298,20 +303,4 @@ fn append_fn<'a>(
             got: args.len(),
         }),
     }
-}
-
-const PRELUDE: &str = include_str!("prelude.b2");
-
-pub fn load_prelude<'a>(mut gst: GlobalSymbolTable<'a>) -> GlobalSymbolTable<'a> {
-    let module = match PModule::parse_program(Input::new(PRELUDE)) {
-        Ok((_, module)) => module,
-        Err(e) => panic!("The prelude does not parse: {e:?}"),
-    };
-    for stmt in module.statements() {
-        gst = match interpret(gst, stmt) {
-            IR::Ok { gst, .. } => gst,
-            IR::Err(e) => panic!("The prelude does not run: {e:?}"),
-        };
-    }
-    gst
 }

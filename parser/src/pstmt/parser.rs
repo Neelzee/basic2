@@ -14,7 +14,7 @@ use crate::{
         B2PError, B2PResult, Input,
         helper_parsers::{
             parse_comments, parse_identifier, parse_parameters, parse_poly_list_with,
-            parse_statements, spanned,
+            parse_qualified_identifier, parse_statements, spanned,
         },
     },
 };
@@ -29,8 +29,8 @@ use common::{
             IMPORT_BLOCK_END_KW, IMPORT_BLOCK_START_KW, IMPORT_DISGUISE_KW, IMPORT_DISGUISE_TO_KW,
             IMPORT_KIND_FUNCTION_KW, IMPORT_KIND_MODULE_KW, IMPORT_KIND_SKILL_KW,
             IMPORT_KIND_TYPE_KW, IMPORT_KIND_VARIABLE_KW, IMPORT_MODULE_KW, IMPORT_MODULE_SND_KW,
-            IMPORT_RENAME_KW, IMPORT_RENAME_SND_KW, IMPORT_TAKE_KW, NATIVE_IMPL_KW, RETURN_STMT_KW,
-            TYPE_ALIAS_KW, VARIABLE_DECLARATION_KW, VARIABLE_REASIGNMENT_KW,
+            IMPORT_RENAME_KW, IMPORT_RENAME_SND_KW, IMPORT_TAKE_KW, MODULE_PATH_KW, NATIVE_IMPL_KW,
+            RETURN_STMT_KW, TYPE_ALIAS_KW, VARIABLE_DECLARATION_KW, VARIABLE_REASIGNMENT_KW,
             VARIABLE_TYPE_START_KW, WHILE_STATEMENT_BODY_START_KW, WHILE_STATEMENT_END_KW,
             WHILE_STATEMENT_START_KW,
             fns::{
@@ -656,7 +656,7 @@ impl<'a> PStmt<'a> {
                 tag(IMPORT_MODULE_SND_KW),
                 multispace1,
             ),
-            spanned(parse_identifier),
+            spanned(parse_qualified_identifier),
         )
         .parse(input)
     }
@@ -810,12 +810,21 @@ impl<'a> PStmt<'a> {
                 (tag(EXPORT_GIVE_KW), multispace1),
                 (
                     Self::parse_import_kind,
-                    preceded(multispace1, spanned(parse_identifier)),
+                    preceded(multispace1, spanned(parse_qualified_identifier)),
                 ),
                 tag(END_STMT_KW),
             ),
         )
-        .map(|(kind, name)| ExportItem { kind, name })
+        .map_opt(|(kind, name)| {
+            let last = name.node.rsplit(MODULE_PATH_KW).next()?;
+            match (kind, last == name.node) {
+                (ImportKind::Module, _) | (_, true) => Some(ExportItem {
+                    kind,
+                    name: Spanned::new(name.span, last),
+                }),
+                _ => None,
+            }
+        })
         .parse(input)
     }
 

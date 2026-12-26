@@ -397,6 +397,10 @@
           {
             "type": "ident",
             "named": true
+          },
+          {
+            "type": "qualified_ident",
+            "named": true
           }
         ]
       }
@@ -1287,6 +1291,10 @@
           {
             "type": "ident",
             "named": true
+          },
+          {
+            "type": "qualified_ident",
+            "named": true
           }
         ]
       }
@@ -1350,6 +1358,10 @@
         "types": [
           {
             "type": "ident",
+            "named": true
+          },
+          {
+            "type": "qualified_ident",
             "named": true
           }
         ]

@@ -292,3 +292,89 @@ MODULE T END
   (ident)
   (export_stmt)
   (ident))
+
+================
+Import of a module in a child directory
+================
+
+BEGIN MODULE T
+IMPORT MODULE TYPES<-INT;
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (import_total
+    (qualified_ident
+      (ident)
+      (ident)))
+  (ident))
+
+================
+Import of a module through PARENT
+================
+
+BEGIN MODULE T
+IMPORT MODULE PARENT<-OPERATORS WITH
+  TAKE SKILL ADDITION;
+END
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (import_partial
+    (qualified_ident
+      (ident)
+      (ident))
+    (import_take
+      (import_kind)
+      (ident)))
+  (ident))
+
+================
+Import of a child module with a rename
+================
+
+BEGIN MODULE T
+IMPORT MODULE TYPES<-INT REBRAND AS I;
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (import_total
+    (qualified_ident
+      (ident)
+      (ident))
+    (ident))
+  (ident))
+
+================
+Export of a module path
+================
+
+BEGIN MODULE T
+EXPORT WITH
+  GIVE MODULE TYPES<-INT;
+  GIVE FUNCTION f;
+END
+MODULE T END
+
+---
+
+(source_file
+  (ident)
+  (export_stmt
+    (export_give
+      (import_kind)
+      (qualified_ident
+        (ident)
+        (ident)))
+    (export_give
+      (import_kind)
+      (ident)))
+  (ident))

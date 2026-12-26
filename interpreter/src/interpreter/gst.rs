@@ -39,7 +39,7 @@ use crate::interpreter::{
     native::{NativeFnImpl, enum_equality, enum_show, list_show, tuple_show},
 };
 
-use super::native::load_prelude;
+use super::module_source::{FsSource, ModuleSource};
 
 pub trait AsIdentifier<'a> {
     fn resolve(self, gst: &GlobalSymbolTable<'a>) -> Identifier<'a>;
@@ -351,9 +351,6 @@ pub fn lookup_native_method<'a>(
     gst: &GlobalSymbolTable<'a>,
     key: (Identifier<'a>, &str, Type<'a>),
 ) -> Option<MethodImpl<'a>> {
-    if key.0.module.is_some() {
-        return None;
-    }
     match (key.0.ident, key.1, key.2) {
         (LEN_SKILL_KW, LEN_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
             Some(MethodImpl::Native(|_, xs| match xs.as_slice() {
@@ -745,6 +742,7 @@ pub struct ModuleInfo<'a> {
     aliases: HashMap<&'a str, &'a str>,
     exports: HashSet<(ImportKind, &'a str)>,
     pending_exports: Vec<ExportItem<'a>>,
+    dir: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone)]
@@ -767,6 +765,7 @@ pub struct GlobalSymbolTable<'a> {
     printer: Printer,
     reader: Reader,
     module_root: Rc<PathBuf>,
+    module_source: Rc<dyn ModuleSource>,
 }
 
 impl<'a> GlobalSymbolTable<'a> {
@@ -790,6 +789,7 @@ impl<'a> GlobalSymbolTable<'a> {
             printer: Printer::stdout(),
             reader: Reader::stdin(),
             module_root: Rc::new(PathBuf::from(".")),
+            module_source: Rc::new(FsSource),
         }
     }
 
@@ -834,6 +834,23 @@ impl<'a> GlobalSymbolTable<'a> {
 
     pub fn is_loaded(&self, module: &str) -> bool {
         self.modules.contains_key(module)
+    }
+
+    pub fn loaded_key(&self, module: &str) -> Option<&'a str> {
+        self.modules.get_key_value(module).map(|(key, _)| *key)
+    }
+
+    pub fn with_module_dir(mut self, module: &'a str, dir: PathBuf) -> Self {
+        self.modules.entry(module).or_default().dir = Some(dir);
+        self
+    }
+
+    pub fn home_dir(&self) -> PathBuf {
+        self.frame
+            .module
+            .and_then(|module| self.modules.get(module))
+            .and_then(|info| info.dir.clone())
+            .unwrap_or_else(|| self.module_root.to_path_buf())
     }
 
     pub fn mark_loaded(mut self, module: &'a str) -> Self {
@@ -1067,6 +1084,15 @@ impl<'a> GlobalSymbolTable<'a> {
         self
     }
 
+    pub fn with_module_source(mut self, source: impl ModuleSource + 'static) -> Self {
+        self.module_source = Rc::new(source);
+        self
+    }
+
+    pub fn module_source(&self) -> &dyn ModuleSource {
+        &*self.module_source
+    }
+
     pub fn module_root(&self) -> &FsPath {
         &self.module_root
     }
@@ -1229,6 +1255,35 @@ impl<'a> GlobalSymbolTable<'a> {
 
     pub fn lookup_trait_decl(&self, ident: impl AsIdentifier<'a>) -> Option<&TraitDecl<'a>> {
         self.find(&self.skill_decls, ident)
+    }
+
+    pub fn lookup_bound_decl(&self, name: &'a str) -> Option<&TraitDecl<'a>> {
+        let canonical = name
+            .rsplit_once(MODULE_PATH_KW)
+            .and_then(|(module, ident)| {
+                self.skill_decls
+                    .lookup_exact(Identifier::in_module(module, ident))
+            });
+        match canonical {
+            Some(decl) => self.skill_in_scope(decl.canonical()).then_some(decl),
+            None => self.lookup_trait_decl(name),
+        }
+    }
+
+    fn skill_in_scope(&self, skill: Identifier<'a>) -> bool {
+        self.skill_decls.any_visible(
+            self.current_scope,
+            self.frame.floor,
+            self.frame.reach,
+            |key| key.module.is_none() || key.module == self.frame.module,
+            |decl| decl.canonical() == skill,
+        )
+    }
+
+    pub fn skill_named(&self, name: &'a str) -> Identifier<'a> {
+        self.lookup_trait_decl(name)
+            .map(TraitDecl::canonical)
+            .unwrap_or_else(|| Identifier::local(name))
     }
 
     pub fn lookup_skill_of_method(&self, method: &'a str) -> Option<Identifier<'a>> {

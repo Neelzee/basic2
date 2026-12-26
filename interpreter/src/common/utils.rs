@@ -146,7 +146,7 @@ pub fn infer_type<'a>(gst: &GlobalSymbolTable<'a>, value: &PExpr<'a>) -> Type<'a
             let (skill, method) = b2_op.skill();
             op_result_type(
                 gst,
-                Identifier::local(skill),
+                gst.skill_named(skill),
                 method,
                 infer_type(gst, operand),
             )

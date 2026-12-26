@@ -2,7 +2,6 @@ use crate::interpreter::{
     gst::{GlobalSymbolTable, Printer, Reader},
     gstate::IR,
     interpret,
-    native::load_prelude,
 };
 use parser::{pmod::PModule, utils::Input};
 use std::{cell::RefCell, collections::VecDeque, rc::Rc};
@@ -25,7 +24,7 @@ pub(super) fn run_in(
     let sink = out.clone();
     let queue: VecDeque<String> = input.iter().map(|s| s.to_string()).collect();
     let queue = Rc::new(RefCell::new(queue));
-    let mut gst = load_prelude(GlobalSymbolTable::new())
+    let mut gst = super::support::with_prelude(GlobalSymbolTable::new())
         .with_module_root(module_root)
         .with_printer(Printer::new(move |s| sink.borrow_mut().push(s.to_string())))
         .with_reader(Reader::new(move |_| queue.borrow_mut().pop_front()));

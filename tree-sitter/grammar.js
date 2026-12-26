@@ -61,7 +61,7 @@ export default grammar({
       seq(
         KW.IMPORT_MODULE_KW,
         KW.IMPORT_MODULE_SND_KW,
-        field("module", $.ident),
+        field("module", $._name),
         optional(seq(KW.IMPORT_RENAME_KW, KW.IMPORT_RENAME_SND_KW, field("rename", $.ident))),
         KW.END_STMT_KW,
       ),
@@ -70,7 +70,7 @@ export default grammar({
       seq(
         KW.IMPORT_MODULE_KW,
         KW.IMPORT_MODULE_SND_KW,
-        field("module", $.ident),
+        field("module", $._name),
         KW.IMPORT_BLOCK_START_KW,
         repeat($._import_item),
         KW.IMPORT_BLOCK_END_KW,
@@ -109,7 +109,7 @@ export default grammar({
       seq(
         KW.EXPORT_GIVE_KW,
         field("kind", $.import_kind),
-        field("name", $.ident),
+        field("name", $._name),
         KW.END_STMT_KW,
       ),
 

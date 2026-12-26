@@ -4,7 +4,6 @@ use interpreter::interpreter::{
     gst::{GlobalSymbolTable, Printer, Reader},
     gstate::IR,
     interpret,
-    native::load_prelude,
 };
 use parser::{
     pexpr::PExpr,
@@ -19,7 +18,9 @@ type Stdin = Rc<RefCell<VecDeque<String>>>;
 fn new_gst(out: &Rc<RefCell<String>>, inp: &Stdin) -> GlobalSymbolTable<'static> {
     let (print_out, prompt_out) = (out.clone(), out.clone());
     let inp = inp.clone();
-    load_prelude(GlobalSymbolTable::new())
+    GlobalSymbolTable::new()
+        .with_module_source(baked::baked_prelude())
+        .with_module_root(baked::BAKED_ROOT)
         .with_printer(Printer::new(move |s| {
             let mut buf = print_out.borrow_mut();
             buf.push_str(s);
@@ -30,6 +31,8 @@ fn new_gst(out: &Rc<RefCell<String>>, inp: &Stdin) -> GlobalSymbolTable<'static>
             inp.borrow_mut().pop_front()
         }))
 }
+
+mod baked;
 
 #[cfg(test)]
 mod tests;
