@@ -1,4 +1,6 @@
 BEGIN MODULE ClassExample
+
+IMPORT MODULE PRELUDE GREEDILY;
 #               Firstname, Lastname, Age, City, Postcode, Street
 ALIAS Person = (STR, (STR, (INT, (STR, (INT, (STR, INT))))));
 

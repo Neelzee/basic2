@@ -1,4 +1,5 @@
 BEGIN MODULE RecursiveEnum
+IMPORT MODULE PRELUDE GREEDILY;
 ENUMS Exprs
   Int(INT);
   Add(IT, IT);

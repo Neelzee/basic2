@@ -1,4 +1,7 @@
 BEGIN MODULE FizzBuzz
+
+IMPORT MODULE PRELUDE GREEDILY;
+
 DECL fizzbuzz(INT) : STR;
 IMPL fizzbuzz(n) DOES
   LET result: STR = "";

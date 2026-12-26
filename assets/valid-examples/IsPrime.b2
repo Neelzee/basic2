@@ -1,4 +1,7 @@
 BEGIN MODULE IsPrime
+
+IMPORT MODULE PRELUDE GREEDILY;
+
 INVOKE PRINT("Input a number to check for if its a prime:");
 LET rawInp: Hopefully[STR] = INPUT("> ");
 WHEN rawInp THEN
