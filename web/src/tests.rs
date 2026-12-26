@@ -100,3 +100,108 @@ fn a_module_that_is_not_baked_is_not_found() {
     let res = r.eval("IMPORT MODULE Missing;");
     assert!(!res.ok());
 }
+
+mod imports {
+    use super::*;
+    use std::{fs, path::Path};
+
+    const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/imports");
+    const HEADER: &str = "IMPORT MODULE PRELUDE GREEDILY;";
+
+    fn read_dir(dir: &str, ext: &str) -> Vec<(String, String)> {
+        let mut files: Vec<_> = fs::read_dir(Path::new(ASSETS).join(dir))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|e| e == ext))
+            .collect();
+        files.sort();
+        assert!(!files.is_empty(), "nothing in {dir}");
+        files
+            .into_iter()
+            .map(|path| {
+                let name = path.file_stem().unwrap().to_string_lossy().to_string();
+                (name, fs::read_to_string(&path).unwrap())
+            })
+            .collect()
+    }
+
+    fn modules() -> (Vec<String>, Vec<String>) {
+        read_dir("modules", "b2").into_iter().unzip()
+    }
+
+    fn with_header(src: &str, header: &str) -> String {
+        match src.split_once('\n') {
+            Some((first, rest)) => format!("{first}\n{header}\n{rest}"),
+            None => panic!("program has no BEGIN MODULE line"),
+        }
+    }
+
+    fn run(src: &str) -> EvalResult {
+        let (names, sources) = modules();
+        run_program_with_modules(&with_header(src, HEADER), "", names, sources)
+    }
+
+    #[test]
+    fn every_import_program_prints_what_its_expected_file_says() {
+        for (name, src) in read_dir("programs", "b2") {
+            let expected =
+                fs::read_to_string(Path::new(ASSETS).join(format!("programs/{name}.expected")))
+                    .unwrap();
+            let res = run(&src);
+            assert!(res.ok(), "{name}: {}", res.message());
+            assert_eq!(
+                res.stdout().lines().collect::<Vec<_>>(),
+                expected.lines().collect::<Vec<_>>(),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_failing_import_program_fails_with_the_expected_error() {
+        for (name, src) in read_dir("failing", "b2") {
+            let expected =
+                fs::read_to_string(Path::new(ASSETS).join(format!("failing/{name}.expected")))
+                    .unwrap();
+            let res = run(&src);
+            assert!(!res.ok(), "{name} should fail");
+            assert!(
+                res.message().contains(expected.trim()),
+                "{name}: expected {:?} in {}",
+                expected.trim(),
+                res.message()
+            );
+        }
+    }
+
+    #[test]
+    fn module_named_like_a_prelude_file_is_rejected() {
+        for name in ["PRELUDE", "IO", "OPERATORS", "TYPES", "TYPES/BOOL"] {
+            let res = run_program_with_modules(
+                "BEGIN MODULE M\nMODULE M END",
+                "",
+                vec![name.to_string()],
+                vec!["BEGIN MODULE X\nMODULE X END".to_string()],
+            );
+            assert!(!res.ok(), "{name}");
+            assert!(
+                res.message()
+                    .contains("collides with a built-in prelude module"),
+                "{}",
+                res.message()
+            );
+        }
+    }
+
+    #[test]
+    fn mismatched_names_and_sources_are_rejected() {
+        let res = run_program_with_modules(
+            "BEGIN MODULE M\nMODULE M END",
+            "",
+            vec!["A".into(), "B".into()],
+            vec!["x".into()],
+        );
+        assert!(!res.ok());
+        assert!(res.message().contains("same length"), "{}", res.message());
+    }
+}

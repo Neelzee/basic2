@@ -4,6 +4,7 @@ use interpreter::interpreter::{
     gst::{GlobalSymbolTable, Printer, Reader},
     gstate::IR,
     interpret,
+    module_source::MemorySource,
 };
 use parser::{
     pexpr::PExpr,
@@ -15,11 +16,15 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 type Stdin = Rc<RefCell<VecDeque<String>>>;
 
-fn new_gst(out: &Rc<RefCell<String>>, inp: &Stdin) -> GlobalSymbolTable<'static> {
+fn new_gst(
+    out: &Rc<RefCell<String>>,
+    inp: &Stdin,
+    source: MemorySource,
+) -> GlobalSymbolTable<'static> {
     let (print_out, prompt_out) = (out.clone(), out.clone());
     let inp = inp.clone();
     GlobalSymbolTable::new()
-        .with_module_source(baked::baked_prelude())
+        .with_module_source(source)
         .with_module_root(baked::BAKED_ROOT)
         .with_printer(Printer::new(move |s| {
             let mut buf = print_out.borrow_mut();
@@ -42,6 +47,7 @@ pub struct Repl {
     gst: GlobalSymbolTable<'static>,
     out: Rc<RefCell<String>>,
     inp: Stdin,
+    modules: Vec<(String, String)>,
 }
 
 #[wasm_bindgen]
@@ -52,6 +58,30 @@ pub struct EvalResult {
     line: usize,
     col: usize,
     message: String,
+}
+
+impl EvalResult {
+    fn failure(message: String) -> Self {
+        Self {
+            ok: false,
+            output: String::new(),
+            stdout: String::new(),
+            line: 0,
+            col: 0,
+            message,
+        }
+    }
+
+    fn success(output: String, stdout: String) -> Self {
+        Self {
+            ok: true,
+            output,
+            stdout,
+            line: 0,
+            col: 0,
+            message: String::new(),
+        }
+    }
 }
 
 #[wasm_bindgen]
@@ -89,9 +119,10 @@ impl Repl {
         let out = Rc::new(RefCell::new(String::new()));
         let inp: Stdin = Rc::new(RefCell::new(VecDeque::new()));
         Self {
-            gst: new_gst(&out, &inp),
+            gst: new_gst(&out, &inp, baked::baked_prelude()),
             out,
             inp,
+            modules: Vec::new(),
         }
     }
 
@@ -146,7 +177,22 @@ impl Repl {
     pub fn reset(&mut self) {
         self.out.borrow_mut().clear();
         self.inp.borrow_mut().clear();
-        self.gst = new_gst(&self.out, &self.inp);
+        let source = baked::source_with(&self.modules).unwrap_or_else(|_| baked::baked_prelude());
+        self.gst = new_gst(&self.out, &self.inp, source);
+    }
+
+    pub fn add_module(&mut self, name: &str, src: &str) -> EvalResult {
+        let mut modules = self.modules.clone();
+        modules.retain(|(existing, _)| existing != name);
+        modules.push((name.to_owned(), src.to_owned()));
+        match baked::source_with(&modules) {
+            Ok(source) => {
+                self.modules = modules;
+                self.gst = self.gst.clone().with_module_source(source);
+                EvalResult::success(String::new(), String::new())
+            }
+            Err(message) => EvalResult::failure(message),
+        }
     }
 }
 
@@ -157,10 +203,35 @@ pub fn run_program(src: &str) -> EvalResult {
 
 #[wasm_bindgen]
 pub fn run_program_with_input(src: &str, stdin: &str) -> EvalResult {
+    run_with_source(src, stdin, baked::baked_prelude())
+}
+
+#[wasm_bindgen]
+pub fn run_program_with_modules(
+    src: &str,
+    stdin: &str,
+    names: Vec<String>,
+    sources: Vec<String>,
+) -> EvalResult {
+    if names.len() != sources.len() {
+        return EvalResult::failure(format!(
+            "names and sources must have the same length, got {} names and {} sources",
+            names.len(),
+            sources.len()
+        ));
+    }
+    let modules: Vec<(String, String)> = names.into_iter().zip(sources).collect();
+    match baked::source_with(&modules) {
+        Ok(source) => run_with_source(src, stdin, source),
+        Err(message) => EvalResult::failure(message),
+    }
+}
+
+fn run_with_source(src: &str, stdin: &str, source: MemorySource) -> EvalResult {
     console_error_panic_hook::set_once();
     let out = Rc::new(RefCell::new(String::new()));
     let inp: Stdin = Rc::new(RefCell::new(stdin.lines().map(str::to_owned).collect()));
-    let mut gst = new_gst(&out, &inp);
+    let mut gst = new_gst(&out, &inp, source);
     let input = Input::new(src);
     match PModule::parse_program(input) {
         Ok((_, module)) => {
