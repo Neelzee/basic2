@@ -980,17 +980,14 @@ impl<'a> PStmt<'a> {
         context(
             "list-reassignment",
             (
+                context("indexee", spanned(parse_identifier)),
                 context(
-                    "indexee",
-                    spanned(alt((PExpr::parse_list, PExpr::parse_variable))),
-                ),
-                context(
-                    "index",
-                    delimited(
-                        (tag(LIST_START_KW), multispace0),
+                    "indices",
+                    many1(delimited(
+                        (multispace0, tag(LIST_START_KW), multispace0),
                         spanned(PExpr::parse_expr),
                         (multispace0, tag(LIST_END_KW)),
-                    ),
+                    )),
                 ),
                 context(
                     "reassignment",
@@ -1007,9 +1004,9 @@ impl<'a> PStmt<'a> {
             ),
         )
         .map(
-            |(indexee, index, reassignment, new_value)| Self::ListReassignment {
-                indexee,
-                index,
+            |(ident, indices, reassignment, new_value)| Self::ListReassignment {
+                ident,
+                indices,
                 reassignment,
                 new_value,
             },

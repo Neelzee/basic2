@@ -42,8 +42,8 @@ pub fn typecheck_statement<'a>(
             new_value,
         } => todo!(),
         PStmt::ListReassignment {
-            indexee,
-            index,
+            ident,
+            indices,
             reassignment,
             new_value,
         } => todo!(),

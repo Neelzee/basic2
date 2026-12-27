@@ -100,3 +100,40 @@ fn wildcard_in_a_binding_is_refined_by_later_occurrences() {
     .unwrap_err();
     assert!(err.contains("GenericConflict"), "{err}");
 }
+
+#[test]
+fn list_element_write() {
+    let out = run(prog(
+        "LET xs: [INT] = [1, 2, 3];\nxs[1] = 9;\nINVOKE PRINT(xs[0]);\nINVOKE PRINT(xs[1]);\nINVOKE PRINT(xs[2]);",
+    ))
+    .unwrap();
+    assert_eq!(out, ["1", "9", "3"]);
+}
+
+#[test]
+fn list_element_write_with_operator() {
+    let out = run(prog("LET xs = [1, 2];\nxs[0] += 5;\nINVOKE PRINT(xs[0]);")).unwrap();
+    assert_eq!(out, ["6"]);
+}
+
+#[test]
+fn nested_list_element_write() {
+    let out = run(prog(
+        "LET g = [[1, 2], [3, 4]];\ng[1][0] = 7;\nINVOKE PRINT(g[0][0]);\nINVOKE PRINT(g[1][0]);\nINVOKE PRINT(g[1][1]);",
+    ))
+    .unwrap();
+    assert_eq!(out, ["1", "7", "4"]);
+}
+
+#[test]
+fn list_element_write_out_of_bounds() {
+    let err = run(prog("LET xs = [1];\nxs[1] = 2;")).unwrap_err();
+    assert!(err.contains("IndexingErrorOutOfBounds"), "{err}");
+    let err = run(prog("LET xs = [1];\nxs[0 - 1] = 2;")).unwrap_err();
+    assert!(err.contains("IndexingErrorOutOfBounds"), "{err}");
+}
+
+#[test]
+fn list_element_write_keeps_element_type() {
+    mismatch("LET xs: [INT] = [1];\nxs[0] = \"a\";");
+}

@@ -737,8 +737,8 @@ fn test_variable_declaration_assignment_with_type() {
 fn test_list_reasignment() {
     let input = Input::new(r##"prime[i] = FALSE;"##);
     let expected = PStmt::ListReassignment {
-        indexee: lv!("prime").into(),
-        index: lv!("i").into(),
+        ident: "prime".into(),
+        indices: vec![lv!("i").into()],
         reassignment: None,
         new_value: PExpr::bool(false).into(),
     };
@@ -749,6 +749,28 @@ fn test_list_reasignment() {
         convert_error(input, result.unwrap_err())
     );
     assert_eq!(result.unwrap().1, expected);
+}
+
+#[test]
+fn test_nested_list_reasignment() {
+    let input = Input::new(r##"grid[i][j] += 1;"##);
+    let result = PStmt::parse_list_reassignment(input);
+    assert!(
+        result.is_ok(),
+        "{}",
+        convert_error(input, result.unwrap_err())
+    );
+    match result.unwrap().1 {
+        PStmt::ListReassignment {
+            indices,
+            reassignment,
+            ..
+        } => {
+            assert_eq!(indices.len(), 2);
+            assert!(reassignment.is_some());
+        }
+        other => panic!("unexpected statement: {other:?}"),
+    }
 }
 
 #[test]

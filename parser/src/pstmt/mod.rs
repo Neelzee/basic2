@@ -54,8 +54,8 @@ pub enum PStmt<'a> {
         new_value: Spanned<PExpr<'a>>,
     },
     ListReassignment {
-        indexee: Spanned<PExpr<'a>>,
-        index: Spanned<PExpr<'a>>,
+        ident: Spanned<&'a str>,
+        indices: Vec<Spanned<PExpr<'a>>>,
         reassignment: Option<Spanned<BinOp>>,
         new_value: Spanned<PExpr<'a>>,
     },

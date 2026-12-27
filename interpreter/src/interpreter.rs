@@ -126,35 +126,25 @@ pub fn interpret<'a>(gst: GlobalSymbolTable<'a>, stmt: PStmt<'a>) -> IR<'a, Comp
             }
         }
         PStmt::ListReassignment {
-            indexee,
-            index,
+            ident,
+            indices,
             reassignment,
             new_value,
-        } => {
-            let indexee_type = infer_type(&gst, &indexee);
-            let index_type = infer_type(&gst, &index);
-            let r#type = Type::tuple(Spanned::empty(indexee_type), Spanned::empty(index_type));
-            match gst.lookup_method_impl((
-                Identifier::local(INDEX_SKILL_KW),
-                INDEX_METHOD_SKILL_KW,
-                r#type.clone(),
-            )) {
-                Some(MethodImpl::Source(fun)) => {
-                    match invoke_function(&gst, fun, vec![indexee, index]) {
-                        Ok(new_value) => todo!(),
-                        Err(err) => IR::Err(err),
-                    }
-                }
-                Some(MethodImpl::Native(fun)) => match fun(&gst, vec![indexee, index]) {
-                    Ok(new_value) => todo!(),
-                    Err(err) => IR::Err(err),
+        } => match write_list_element(&gst, &ident, indices, reassignment, new_value) {
+            Ok(value) => match reassign(
+                gst,
+                ident.node,
+                VariableDeclarationAssignment {
+                    identifier: ident,
+                    variable_type: None,
+                    value,
                 },
-                None => IR::Err(IE::TraitErrMissingDeclaration {
-                    r#type: Spanned::empty(r#type),
-                    skill: Spanned::empty(INDEX_SKILL_KW),
-                }),
-            }
-        }
+            ) {
+                Ok(gst) => IR::Ok { gst, val: nil() },
+                Err(e) => IR::Err(e),
+            },
+            Err(e) => IR::Err(e),
+        },
         PStmt::If { condition, body } => match eval_expr(&gst, condition) {
             Ok(Spanned {
                 node: PExpr::Literal(Primitive::Bool(b)),
@@ -1342,6 +1332,66 @@ pub fn invoke_function<'a>(
         } => Err(IE::ContinueOutsideLoop),
         IR::Err(e) => Err(e),
     }
+}
+
+fn write_list_element<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    ident: &Spanned<&'a str>,
+    indices: Vec<Spanned<PExpr<'a>>>,
+    reassignment: Option<Spanned<BinOp>>,
+    new_value: Spanned<PExpr<'a>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    let current = gst
+        .lookup_var(ident.node)
+        .map(|var| var.value.clone())
+        .ok_or_else(|| IE::UndefinedVariable(ident.clone()))?;
+    let current = eval_expr(gst, current)?;
+    let indices = indices
+        .into_iter()
+        .map(|index| eval_expr(gst, index))
+        .collect::<Result<Vec<_>, _>>()?;
+    let new_value = eval_expr(gst, new_value)?;
+    update_at(&current, &indices, &|old| match &reassignment {
+        None => Ok(new_value.clone()),
+        Some(op) => eval_operation(
+            gst,
+            Spanned::new(
+                op.span.clone(),
+                B2Op::binary(old.node.clone(), op.node.clone(), new_value.node.clone()),
+            ),
+        ),
+    })
+}
+
+fn update_at<'a>(
+    list: &Spanned<PExpr<'a>>,
+    path: &[Spanned<PExpr<'a>>],
+    update: &dyn Fn(&Spanned<PExpr<'a>>) -> Result<Spanned<PExpr<'a>>, IE<'a>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    let Some((index, rest)) = path.split_first() else {
+        return update(list);
+    };
+    let PExpr::List(items) = &list.node else {
+        return Err(IE::IndexingErrorInvalidIndexee {
+            indexee: list.clone(),
+        });
+    };
+    let PExpr::Literal(Primitive::Int(n)) = &index.node else {
+        return Err(IE::IndexingErrorInvalidType {
+            index: index.clone(),
+            indexee: list.clone(),
+        });
+    };
+    let n = *n;
+    if n < 0 || (n as usize) >= items.len() {
+        return Err(IE::IndexingErrorOutOfBounds {
+            index: n as isize,
+            bounds: items.len(),
+        });
+    }
+    let mut items = items.clone();
+    items[n as usize] = update_at(&items[n as usize], rest, update)?;
+    Ok(Spanned::new(list.span.clone(), PExpr::List(items)))
 }
 
 pub fn eval_operation<'a>(
