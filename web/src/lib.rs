@@ -250,7 +250,7 @@ fn run_with_source(src: &str, stdin: &str, source: MemorySource) -> EvalResult {
                             stdout: out.take(),
                             line,
                             col,
-                            message: format!("{:?}", err),
+                            message: format!("{}", err.convert_error()),
                         };
                     }
                 }
