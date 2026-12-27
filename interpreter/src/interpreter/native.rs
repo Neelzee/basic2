@@ -298,9 +298,13 @@ fn append_fn<'a>(
             items.push(elem.clone());
             Ok(Spanned::new(span.clone(), PExpr::List(items)))
         }
-        _ => Err(IE::FnErrArgumentParity {
+        _ if args.len() != 2 => Err(IE::FnErrArgumentParity {
             expected: 2,
             got: args.len(),
+        }),
+        _ => Err(IE::OperandTypeMismatch {
+            expected: "a list followed by an element",
+            got: args.clone(),
         }),
     }
 }
