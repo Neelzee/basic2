@@ -6,15 +6,19 @@ use std::{
 
 use common::{
     AsB2Type, ToB2,
-    consts::pstms::MODULE_PATH_KW,
-    consts::skills::{
-        ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW, DIV_METHOD_SKILL_KW,
-        DIV_SKILL_KW, EQ_METHOD_SKILL_KW, EQ_SKILL_KW, GEQ_METHOD_SKILL_KW, GEQ_SKILL_KW,
-        GT_METHOD_SKILL_KW, GT_SKILL_KW, LEN_METHOD_SKILL_KW, LEN_SKILL_KW, LEQ_METHOD_SKILL_KW,
-        LEQ_SKILL_KW, LT_METHOD_SKILL_KW, LT_SKILL_KW, MOD_METHOD_SKILL_KW, MOD_SKILL_KW,
-        MUL_METHOD_SKILL_KW, MUL_SKILL_KW, NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW,
-        OR_METHOD_SKILL_KW, OR_SKILL_KW, POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW,
-        PRINT_SKILL_KW, SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
+    consts::{
+        pstms::MODULE_PATH_KW,
+        skills::{
+            ADD_METHOD_SKILL_KW, ADD_SKILL_KW, AND_METHOD_SKILL_KW, AND_SKILL_KW,
+            DIV_METHOD_SKILL_KW, DIV_SKILL_KW, EQ_METHOD_SKILL_KW, EQ_SKILL_KW,
+            GEQ_METHOD_SKILL_KW, GEQ_SKILL_KW, GT_METHOD_SKILL_KW, GT_SKILL_KW,
+            INDEX_METHOD_SKILL_KW, INDEX_SKILL_KW, LEN_METHOD_SKILL_KW, LEN_SKILL_KW,
+            LEQ_METHOD_SKILL_KW, LEQ_SKILL_KW, LT_METHOD_SKILL_KW, LT_SKILL_KW,
+            MOD_METHOD_SKILL_KW, MOD_SKILL_KW, MUL_METHOD_SKILL_KW, MUL_SKILL_KW,
+            NEGATION_METHOD_SKILL_KW, NEGATION_SKILL_KW, OR_METHOD_SKILL_KW, OR_SKILL_KW,
+            POW_METHOD_SKILL_KW, POW_SKILL_KW, PRINT_METHOD_SKILL_KW, PRINT_SKILL_KW,
+            SUB_METHOD_SKILL_KW, SUB_SKILL_KW,
+        },
     },
     identifier::{Identifier, Path, Reference},
     spanned::Spanned,
@@ -656,6 +660,67 @@ pub fn lookup_native_method<'a>(
                     _ => Err(IE::OperandTypeMismatch {
                         expected: "STR",
                         got: xs.clone(),
+                    }),
+                },
+                _ => Err(IE::FnErrArgumentParity {
+                    expected: 2,
+                    got: xs.len(),
+                }),
+            }))
+        }
+
+        (INDEX_SKILL_KW, INDEX_METHOD_SKILL_KW, Type::Mono(MonoType::Str)) => {
+            Some(MethodImpl::Native(|_, xs| match xs.as_slice() {
+                [indexee, index] => match (&indexee.node, &index.node) {
+                    (PExpr::Literal(Primitive::Str(items)), PExpr::Literal(Primitive::Int(n))) => {
+                        let n = *n;
+                        let bounds = items.chars().count();
+                        if n < 0 || (n as usize) >= bounds {
+                            Err(IE::IndexingErrorOutOfBounds {
+                                index: n as isize,
+                                bounds,
+                            })
+                        } else {
+                            Ok(Spanned::empty(PExpr::Literal(Primitive::Str(
+                                items.chars().nth(n as usize).unwrap().to_string(),
+                            ))))
+                        }
+                    }
+                    (PExpr::Literal(Primitive::Str(_)), _) => Err(IE::IndexingErrorInvalidType {
+                        index: index.clone(),
+                        indexee: indexee.clone(),
+                    }),
+                    _ => Err(IE::IndexingErrorInvalidIndexee {
+                        indexee: indexee.clone(),
+                    }),
+                },
+                _ => Err(IE::FnErrArgumentParity {
+                    expected: 2,
+                    got: xs.len(),
+                }),
+            }))
+        }
+
+        (INDEX_SKILL_KW, INDEX_METHOD_SKILL_KW, Type::Poly(PolyType::List(_))) => {
+            Some(MethodImpl::Native(|_, xs| match xs.as_slice() {
+                [indexee, index] => match (&indexee.node, &index.node) {
+                    (PExpr::List(items), PExpr::Literal(Primitive::Int(n))) => {
+                        let n = *n;
+                        if n < 0 || (n as usize) >= items.len() {
+                            Err(IE::IndexingErrorOutOfBounds {
+                                index: n as isize,
+                                bounds: items.len(),
+                            })
+                        } else {
+                            Ok(items[n as usize].clone())
+                        }
+                    }
+                    (PExpr::List(_), _) => Err(IE::IndexingErrorInvalidType {
+                        index: index.clone(),
+                        indexee: indexee.clone(),
+                    }),
+                    _ => Err(IE::IndexingErrorInvalidIndexee {
+                        indexee: indexee.clone(),
                     }),
                 },
                 _ => Err(IE::FnErrArgumentParity {
@@ -1446,4 +1511,3 @@ impl<'a> GlobalSymbolTable<'a> {
         Ok(())
     }
 }
-

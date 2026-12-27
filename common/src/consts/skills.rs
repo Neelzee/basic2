@@ -8,7 +8,7 @@ pub const DECR_SKILL_KW: &'static str = "DECREMENT";
 pub const DECR_METHOD_SKILL_KW: &'static str = "decrement";
 
 pub const INDEX_SKILL_KW: &'static str = "INDEXABLE";
-pub const INDEX_METHOD_SKILL_KW: &'static str = "indexable";
+pub const INDEX_METHOD_SKILL_KW: &'static str = "index";
 
 pub const UNPACKABLE_SKILL_KW: &'static str = "UNPACKABLE";
 pub const UNPACKABLE_METHOD_SKILL_KW: &'static str = "unpackable";
