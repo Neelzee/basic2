@@ -1987,14 +1987,32 @@ pub fn interpret_file() {
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."));
         let root = root.canonicalize().unwrap_or(root);
-        let gst = match with_prelude(GlobalSymbolTable::new().with_module_root(root)) {
+        let name: &'static str = Box::leak(module.idents().0.to_string().into_boxed_str());
+        let gst = match with_prelude(GlobalSymbolTable::new().with_module_root(root.clone())) {
             Ok(gst) => gst,
             Err(err) => {
                 eprintln!("[Error]: {err}");
                 std::process::exit(1);
             }
         };
-        if let IR::Err(ie) = run_block(gst, module.statements()) {
+        let scope = gst.current_scope();
+        let gst = gst
+            .mark_loaded(name)
+            .with_module_dir(name, root)
+            .with_frame(Frame {
+                module: Some(name),
+                load_top: Some(scope),
+                floor: scope + 1,
+                reach: 0,
+            });
+        let result = match run_block(gst, module.statements()) {
+            IR::Ok { gst, val } => match gst.commit_exports(name) {
+                Ok(gst) => IR::Ok { gst, val },
+                Err(error) => IR::Err(error),
+            },
+            other => other,
+        };
+        if let IR::Err(ie) = result {
             let (line, col) = ie.location();
             eprintln!("[Error] {line}:{col}: {}", ie.convert_error());
             std::process::exit(1);
