@@ -1,5 +1,5 @@
 use super::when::run;
-use crate::tests::prog;
+use crate::tests::{prog, when::run_with_input};
 
 const DOWN: &str = r#"DECL down(INT) : INT;
   IMPL down(n) DOES
@@ -41,4 +41,28 @@ fn infinite_recursion_is_a_stack_overflow_error() {
     ))
     .unwrap_err();
     assert!(err.contains("StackOverflow"), "{err}");
+}
+
+#[test]
+#[ignore]
+fn native_stack_probe() {
+    const STACK: usize = 64 * 1024 * 1024;
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(|| {
+            let mut depth = 1;
+            loop {
+                let src: &'static str = Box::leak(
+                    prog(&format!("{DOWN}\nINVOKE PRINT(down({depth}));"))
+                        .to_string()
+                        .into_boxed_str(),
+                );
+                run_with_input(src, &[]).unwrap();
+                eprintln!("depth {depth}: ok");
+                depth = (depth as f32 * 1.5).ceil() as usize;
+            }
+        })
+        .unwrap()
+        .join()
+        .unwrap();
 }
