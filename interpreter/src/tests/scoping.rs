@@ -127,3 +127,38 @@ INVOKE PRINT("ok");"#,
     .unwrap();
     assert_eq!(out, ["ok"]);
 }
+
+#[test]
+#[ignore]
+fn recursion_depth_probe() {
+  for depth in 0..5000 {
+      let src: &'static str = Box::leak(
+          prog(&format!(
+              r#"DECL down(INT) : INT;
+IMPL down(n) DOES
+IF n == 0 THEN
+  RETURN 0;
+FI
+RETURN down(n - 1) + 1;
+END
+INVOKE PRINT(down({depth}));"#
+          ))
+          .to_string()
+          .into_boxed_str(),
+      );
+      let out = run(src).unwrap();
+      eprintln!("depth {depth}: ok {out:?}");
+      assert_eq!(out, [depth.to_string()]);
+  }
+}
+
+#[test]
+#[ignore]
+fn infinite_recursion_overflows_the_stack() {
+  let out = run(prog(
+      r#"DECL forever(INT) : INT;
+IMPL forever(n) RETURN forever(n + 1);
+INVOKE PRINT(forever(0));"#,
+  ));
+  assert!(out.is_err(), "{out:?}");
+}
