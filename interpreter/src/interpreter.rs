@@ -43,10 +43,6 @@ use std::{
     path::{Component, Path as FsPath, PathBuf},
 };
 
-pub enum InterpreterError<'a> {
-    Foo(&'a str),
-}
-
 pub mod gst;
 pub mod gstate;
 pub mod interpret_when;
@@ -821,7 +817,13 @@ fn take_everything<'a>(
     gst.exports_of(module.node)
         .into_iter()
         .try_fold(gst, |gst, (kind, name)| {
-            take_import_item(gst, module, kind, Spanned::new(module.span.clone(), name), None)
+            take_import_item(
+                gst,
+                module,
+                kind,
+                Spanned::new(module.span.clone(), name),
+                None,
+            )
         })
 }
 
@@ -1797,4 +1799,65 @@ pub fn eval_line<'a>(
             line.trim()
         ),
     })
+}
+
+pub fn with_prelude<'a>(gst: GlobalSymbolTable<'a>) -> Result<GlobalSymbolTable<'a>, String> {
+    let dir = std::env::var_os("B2_PRELUDE").ok_or_else(|| "B2_PRELUDE is not set".to_string())?;
+    let user_root = gst.module_root().to_path_buf();
+    let stmt = match PStmt::parse_statement(Input::new("IMPORT MODULE PRELUDE GREEDILY;")) {
+        Ok((_, stmt)) => stmt,
+        Err(e) => return Err(format!("the prelude import does not parse: {e:?}")),
+    };
+    let gst = match interpret(gst.with_module_root(dir), stmt) {
+        IR::Ok { gst, .. } => gst,
+        IR::Err(ie) => {
+            return Err(format!(
+                "could not load the prelude: {}",
+                ie.convert_error()
+            ));
+        }
+    };
+    Ok(gst.with_module_root(user_root))
+}
+
+pub fn interpret_file() {
+    let Some(arg) = std::env::args().nth(1) else {
+        eprintln!("usage: interpreter <file>");
+        std::process::exit(2);
+    };
+    let path = PathBuf::from(arg);
+    let contents = match std::fs::read_to_string(&path) {
+        Ok(contents) => contents,
+        Err(err) => {
+            eprintln!("[Error]: could not read {}: {err}", path.display());
+            std::process::exit(1);
+        }
+    };
+    let contents: &'static str = Box::leak(contents.into_boxed_str());
+    let input = Input::new(contents);
+    let module = match PModule::parse_program(input) {
+        Ok((_, module)) => module,
+        Err(err) => {
+            eprintln!("[Error]: {}", convert_error(input, err));
+            std::process::exit(1);
+        }
+    };
+    let root = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let root = root.canonicalize().unwrap_or(root);
+    let gst = match with_prelude(GlobalSymbolTable::new().with_module_root(root)) {
+        Ok(gst) => gst,
+        Err(err) => {
+            eprintln!("[Error]: {err}");
+            std::process::exit(1);
+        }
+    };
+    if let IR::Err(ie) = run_block(gst, module.statements()) {
+        let (line, col) = ie.location();
+        eprintln!("[Error] {line}:{col}: {}", ie.convert_error());
+        std::process::exit(1);
+    }
 }

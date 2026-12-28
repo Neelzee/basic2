@@ -6,3 +6,11 @@ edition = "2024"
 [dependencies]
 common = { workspace = true }
 parser = { workspace = true }
+rustyline = { workspace = true }
+crossterm = { workspace = true }
+ctrlc = { workspace = true }
+
+[features]
+default = []
+repl = []
+interpreter = []
