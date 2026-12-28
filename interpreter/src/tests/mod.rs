@@ -28,3 +28,4 @@ pub fn prog(body: &str) -> &'static str {
     let src = format!("BEGIN MODULE T\n{body}\nMODULE T END");
     Box::leak(src.into_boxed_str())
 }
+mod fn_values;

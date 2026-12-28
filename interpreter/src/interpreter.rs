@@ -1225,10 +1225,31 @@ pub fn call_function<'a>(
     if let Some(fun) = gst.lookup_fn_impl(ident.node) {
         return invoke_function(gst, fun, arguments);
     }
+    if gst.lookup_var(ident.node).is_some() {
+        let target = eval_expr(gst, Spanned::new(ident.span.clone(), PExpr::Variable(ident.node)))?;
+        if let PExpr::Variable(name) = target.node {
+            return call_function(gst, Spanned::new(ident.span, name), arguments);
+        }
+    }
     match gst.lookup_skill_of_method(ident.node) {
         Some(skill) => call_skill_method(gst, skill, ident, arguments),
         None => Err(IE::FnErrMissingImplementation(ident)),
     }
+}
+
+fn is_function<'a>(gst: &GlobalSymbolTable<'a>, ident: &'a str) -> bool {
+    gst.lookup_native_fn(ident).is_some()
+        || gst.lookup_fn_impl(ident).is_some()
+        || gst.lookup_fn_decl(ident).is_some()
+}
+
+fn function_type<'a>(decl: &FunctionDeclaration<'a>) -> Type<'a> {
+    let ret = decl.return_type.clone().unwrap_or_default();
+    decl.parameters
+        .iter()
+        .rev()
+        .fold(ret, |out, par| Spanned::empty(Type::fun(par.clone(), out)))
+        .node
 }
 
 pub fn call_method_on<'a>(
@@ -1629,6 +1650,7 @@ pub fn eval_expr<'a>(
     match expr.node {
         PExpr::Variable(ident) => match gst.lookup_var(ident) {
             Some(dcl) => eval_expr(gst, dcl.value.clone()),
+            None if is_function(gst, ident) => Ok(expr),
             None => Err(IE::UndefinedVariable(Spanned { span, node: ident })),
         },
         PExpr::Group(inner) => eval_expr(gst, *inner),
@@ -1726,15 +1748,29 @@ pub fn assign<'a>(
 ) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
     dcl.value = eval_expr(&gst, dcl.value)?;
     if let Some(expected) = &dcl.variable_type {
+        let fn_ref = match &dcl.value.node {
+            PExpr::Variable(name) if gst.lookup_var(*name).is_none() => gst.lookup_fn_decl(*name),
+            _ => None,
+        };
+        let fits = match fn_ref {
+            Some(decl) => unify::unify(
+                &gst,
+                &decl.generics,
+                &function_type(decl),
+                &expected.node,
+                &mut unify::Bindings::new(),
+            )
+            .is_ok(),
+            None => unify::unify(
+                &gst,
+                &[],
+                &expected.node,
+                &infer_applied_type(&gst, &dcl.value.node),
+                &mut unify::Bindings::new(),
+            )
+            .is_ok(),
+        };
         let actual = infer_applied_type(&gst, &dcl.value.node);
-        let fits = unify::unify(
-            &gst,
-            &[],
-            &expected.node,
-            &actual,
-            &mut unify::Bindings::new(),
-        )
-        .is_ok();
         if !fits {
             return Err(IE::VariableTypeMismatch {
                 variable: dcl.identifier.clone(),
