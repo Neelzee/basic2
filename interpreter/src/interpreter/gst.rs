@@ -434,9 +434,15 @@ pub fn lookup_native_method<'a>(
 
         (DIV_SKILL_KW, DIV_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {
             Some(MethodImpl::Native(|_, xs| {
-                int_method(xs, |l, r| match l.overflowing_div(r) {
-                    (r, false) => Ok(r),
-                    _ => Err(IE::Overflow { rhs: r, lhs: l }),
+                int_method(xs, |l, r| {
+                    if r == 0 {
+                        Err(IE::DivOnZero)
+                    } else {
+                        match l.overflowing_div(r) {
+                            (r, false) => Ok(r),
+                            _ => Err(IE::Overflow { rhs: r, lhs: l }),
+                        }
+                    }
                 })
             }))
         }
