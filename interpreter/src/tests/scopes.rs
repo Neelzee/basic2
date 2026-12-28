@@ -1,9 +1,5 @@
 use super::when::run;
-
-fn prog(body: &str) -> &'static str {
-    let src = format!("BEGIN MODULE T\n{body}\nMODULE T END");
-    Box::leak(src.into_boxed_str())
-}
+use crate::tests::prog;
 
 #[test]
 fn assignment_in_a_block_updates_the_outer_variable() {

@@ -4,6 +4,10 @@ use parser::{pexpr::PExpr, pstmt::when_match::WhenMatch, utils::convert_error};
 
 #[derive(Debug, Clone)]
 pub enum IE<'a> {
+    StackOverflow {
+        function: Spanned<&'a str>,
+        call_depth: usize,
+    },
     Import {
         module: Spanned<&'a str>,
         error: Box<Self>,
@@ -243,6 +247,10 @@ impl IE<'_> {
             | Self::ArgumentTypeMismatch { actual, .. }
             | Self::VariableTypeMismatch { actual, .. }
             | Self::GenericConflict { actual, .. } => (actual.span.start, actual.span.end),
+            Self::StackOverflow {
+                function: Spanned { span, .. },
+                ..
+            } => (span.start, span.end),
         }
     }
 
@@ -527,6 +535,10 @@ impl IE<'_> {
                 module,
                 error.convert_error()
             ),
+            Self::StackOverflow {
+                function: Spanned { node, .. },
+                call_depth,
+            } => format!("Stack Oveflow reached: {call_depth} in function {}", node),
         }
     }
 }

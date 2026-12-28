@@ -21,3 +21,10 @@ mod support;
 mod types;
 mod values;
 mod when;
+mod stackoverflow;
+
+
+pub fn prog(body: &str) -> &'static str {
+    let src = format!("BEGIN MODULE T\n{body}\nMODULE T END");
+    Box::leak(src.into_boxed_str())
+}

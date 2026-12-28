@@ -1,0 +1,44 @@
+use super::when::run;
+use crate::tests::prog;
+
+const DOWN: &str = r#"DECL down(INT) : INT;
+  IMPL down(n) DOES
+    IF n == 0 THEN
+      RETURN 0;
+    FI
+    RETURN down(n - 1) + 1;
+  END"#;
+
+#[test]
+fn recursion_up_to_the_limit_succeeds() {
+    let max = crate::interpreter::MAX_CALL_DEPTH;
+    let src: &'static str = Box::leak(
+        prog(&format!("{DOWN}\nINVOKE PRINT(down({}));", max - 1))
+            .to_string()
+            .into_boxed_str(),
+    );
+    assert_eq!(run(src).unwrap(), [(max - 1).to_string()]);
+}
+
+#[test]
+fn recursion_past_the_limit_is_a_stack_overflow_error() {
+    let max = crate::interpreter::MAX_CALL_DEPTH;
+    let src: &'static str = Box::leak(
+        prog(&format!("{DOWN}\nINVOKE PRINT(down({max}));"))
+            .to_string()
+            .into_boxed_str(),
+    );
+    let err = run(src).unwrap_err();
+    assert!(err.contains("StackOverflow"), "{err}");
+}
+
+#[test]
+fn infinite_recursion_is_a_stack_overflow_error() {
+    let err = run(prog(
+        r#"DECL forever(INT) : INT;
+  IMPL forever(n) RETURN forever(n + 1);
+  INVOKE PRINT(forever(0));"#,
+    ))
+    .unwrap_err();
+    assert!(err.contains("StackOverflow"), "{err}");
+}

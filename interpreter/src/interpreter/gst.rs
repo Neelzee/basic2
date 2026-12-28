@@ -819,6 +819,7 @@ pub struct ModuleInfo<'a> {
 #[derive(Debug, Clone)]
 pub struct GlobalSymbolTable<'a> {
     frame: Frame<'a>,
+    call_depth: usize,
     modules: HashMap<&'a str, ModuleInfo<'a>>,
     aliases: HashMap<usize, HashMap<&'a str, &'a str>>,
     current_scope: usize,
@@ -843,6 +844,7 @@ impl<'a> GlobalSymbolTable<'a> {
     pub fn new() -> Self {
         Self {
             frame: Frame::default(),
+            call_depth: 0,
             modules: HashMap::new(),
             aliases: HashMap::new(),
             current_scope: 0,
@@ -866,6 +868,15 @@ impl<'a> GlobalSymbolTable<'a> {
 
     pub fn frame(&self) -> Frame<'a> {
         self.frame
+    }
+
+    pub fn call_depth(&self) -> usize {
+        self.call_depth
+    }
+
+    pub fn enter_call(mut self) -> Self {
+        self.call_depth += 1;
+        self
     }
 
     pub fn with_frame(mut self, frame: Frame<'a>) -> Self {

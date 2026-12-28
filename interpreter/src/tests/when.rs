@@ -1,13 +1,13 @@
 use crate::interpreter::{
     gst::{GlobalSymbolTable, Printer, Reader},
     gstate::IR,
-    interpret,
+    interpret, with_big_stack,
 };
 use parser::{pmod::PModule, utils::Input};
 use std::{cell::RefCell, collections::VecDeque, rc::Rc};
 
 pub(super) fn run(src: &'static str) -> Result<Vec<String>, String> {
-    run_with_input(src, &[])
+    with_big_stack(|| run_with_input(src, &[]))
 }
 
 pub(super) fn run_with_input(src: &'static str, input: &[&str]) -> Result<Vec<String>, String> {

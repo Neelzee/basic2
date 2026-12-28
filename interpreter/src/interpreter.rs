@@ -52,6 +52,20 @@ pub mod resolve;
 pub mod skills;
 pub mod unify;
 
+pub const MAX_CALL_DEPTH: usize = 1_000;
+const STACK_BYTES: usize = 256 * 1024 * 1024;
+
+pub fn with_big_stack<R: Send>(f: impl FnOnce() -> R + Send) -> R {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(STACK_BYTES)
+            .spawn_scoped(s, f)
+            .expect("could not spawn interpreter thread")
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    })
+}
+
 pub fn run_block<'a>(
     mut gst: GlobalSymbolTable<'a>,
     body: Vec<PStmt<'a>>,
@@ -1265,6 +1279,13 @@ pub fn invoke_function<'a>(
     let parameters = &fun.parameters;
     let identifier = fun.identifier.clone();
 
+    if gst.call_depth() == MAX_CALL_DEPTH {
+        return Err(IE::StackOverflow {
+            function: identifier,
+            call_depth: gst.call_depth(),
+        });
+    }
+
     if arguments.len() > parameters.len() {
         return Err(IE::MoreArgumentsSuppliedToFunctionThanExpected(
             identifier,
@@ -1273,7 +1294,7 @@ pub fn invoke_function<'a>(
         ));
     }
 
-    let mut function_gst = gst.clone().scope();
+    let mut function_gst = gst.clone().scope().enter_call();
     let callee_scope = function_gst.current_scope();
     function_gst = function_gst.with_frame(Frame {
         module: fun.module,
@@ -1821,43 +1842,45 @@ pub fn with_prelude<'a>(gst: GlobalSymbolTable<'a>) -> Result<GlobalSymbolTable<
 }
 
 pub fn interpret_file() {
-    let Some(arg) = std::env::args().nth(1) else {
-        eprintln!("usage: interpreter <file>");
-        std::process::exit(2);
-    };
-    let path = PathBuf::from(arg);
-    let contents = match std::fs::read_to_string(&path) {
-        Ok(contents) => contents,
-        Err(err) => {
-            eprintln!("[Error]: could not read {}: {err}", path.display());
+    with_big_stack(|| {
+        let Some(arg) = std::env::args().nth(1) else {
+            eprintln!("usage: interpreter <file>");
+            std::process::exit(2);
+        };
+        let path = PathBuf::from(arg);
+        let contents = match std::fs::read_to_string(&path) {
+            Ok(contents) => contents,
+            Err(err) => {
+                eprintln!("[Error]: could not read {}: {err}", path.display());
+                std::process::exit(1);
+            }
+        };
+        let contents: &'static str = Box::leak(contents.into_boxed_str());
+        let input = Input::new(contents);
+        let module = match PModule::parse_program(input) {
+            Ok((_, module)) => module,
+            Err(err) => {
+                eprintln!("[Error]: {}", convert_error(input, err));
+                std::process::exit(1);
+            }
+        };
+        let root = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."));
+        let root = root.canonicalize().unwrap_or(root);
+        let gst = match with_prelude(GlobalSymbolTable::new().with_module_root(root)) {
+            Ok(gst) => gst,
+            Err(err) => {
+                eprintln!("[Error]: {err}");
+                std::process::exit(1);
+            }
+        };
+        if let IR::Err(ie) = run_block(gst, module.statements()) {
+            let (line, col) = ie.location();
+            eprintln!("[Error] {line}:{col}: {}", ie.convert_error());
             std::process::exit(1);
         }
-    };
-    let contents: &'static str = Box::leak(contents.into_boxed_str());
-    let input = Input::new(contents);
-    let module = match PModule::parse_program(input) {
-        Ok((_, module)) => module,
-        Err(err) => {
-            eprintln!("[Error]: {}", convert_error(input, err));
-            std::process::exit(1);
-        }
-    };
-    let root = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
-    let root = root.canonicalize().unwrap_or(root);
-    let gst = match with_prelude(GlobalSymbolTable::new().with_module_root(root)) {
-        Ok(gst) => gst,
-        Err(err) => {
-            eprintln!("[Error]: {err}");
-            std::process::exit(1);
-        }
-    };
-    if let IR::Err(ie) = run_block(gst, module.statements()) {
-        let (line, col) = ie.location();
-        eprintln!("[Error] {line}:{col}: {}", ie.convert_error());
-        std::process::exit(1);
-    }
+    })
 }
