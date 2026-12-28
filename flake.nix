@@ -32,6 +32,25 @@
             binaryen
           ];
 
+          interpreter = pkgs.rustPlatform.buildRustPackage {
+            pname = "basic2-interpreter";
+            inherit (cargoToml.package) version;
+            src = ./.;
+            cargoLock.lockFile = ./Cargo.lock;
+            cargoBuildFlags = [ "-p" "interpreter" ];
+            cargoTestFlags = [ "-p" "interpreter" ];
+            buildFeatures = [ "interpreter" ];
+            checkFeatures = [ "interpreter" ];
+            nativeBuildInputs = [ pkgs.makeWrapper ];
+            B2_PRELUDE = "${./prelude}";
+            postInstall = ''
+              mkdir -p $out/share/basic2
+              cp -r prelude $out/share/basic2/prelude
+              wrapProgram $out/bin/interpreter \
+                --set-default B2_PRELUDE $out/share/basic2/prelude
+            '';
+          };
+
           cargoToml = fromTOML (builtins.readFile ./Cargo.toml);
           msrv = cargoToml.package.rust-version;
 
@@ -84,6 +103,8 @@
             version = "0.1.0";
             src = ./tree-sitter;
           };
+
+          packages.basic2-interpreter = interpreter;
 
           packages.basic2 = (rustPackage "");
 
