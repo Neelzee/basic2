@@ -14,6 +14,7 @@ use nom::{
     number::complete::float,
     sequence::{delimited, terminated},
 };
+use nom_language::error::{VerboseError, VerboseErrorKind};
 use std::ops::Neg;
 
 #[derive(Debug, PartialEq, Clone)]
@@ -45,16 +46,21 @@ impl<'a> Primitive {
 
     pub fn parse_int(input: Input) -> B2PResult<Self> {
         let (i, negative) = is_negative.parse(input)?;
-        digit1
-            .map(|i: Input| {
-                Self::Int(
-                    i.to_string()
-                        .parse::<i32>()
-                        .expect(&format!("Couldnt parse i32 of: {i}"))
-                        * if negative { -1 } else { 1 },
-                )
-            })
-            .parse(i)
+        let (rest, digits) = digit1.parse(i)?;
+        let text = if negative {
+            format!("-{digits}")
+        } else {
+            digits.to_string()
+        };
+        match text.parse::<i32>() {
+            Ok(n) => Ok((rest, Self::Int(n))),
+            Err(_) => Err(nom::Err::Failure(VerboseError {
+                errors: vec![(
+                    input,
+                    VerboseErrorKind::Context("integer literal out of range for INT"),
+                )],
+            })),
+        }
     }
 
     pub fn parse_float(input: Input<'a>) -> B2PResult<'a, Self> {
