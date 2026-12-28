@@ -52,15 +52,56 @@ pub mod resolve;
 pub mod skills;
 pub mod unify;
 
-pub const MAX_CALL_DEPTH: usize = 1_000;
-const STACK_BYTES: usize = 256 * 1024 * 1024;
+const DEFAULT_MAX_CALL_DEPTH: usize = 1_000;
+pub const MAX_CALL_DEPTH_VAR: &str = "B2_MAX_CALL_DEPTH";
+const STACK_BASE_BYTES: usize = 16 * 1024 * 1024;
+
+#[cfg(debug_assertions)]
+const STACK_PER_CALL_BYTES: usize = 256 * 1024;
+#[cfg(not(debug_assertions))]
+const STACK_PER_CALL_BYTES: usize = 64 * 1024;
+
+fn read_max_call_depth() -> Result<usize, String> {
+    match std::env::var(MAX_CALL_DEPTH_VAR) {
+        Err(std::env::VarError::NotPresent) => Ok(DEFAULT_MAX_CALL_DEPTH),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            Err(format!("{MAX_CALL_DEPTH_VAR} is not valid unicode"))
+        }
+        Ok(raw) => raw
+            .trim()
+            .parse::<usize>()
+            .ok()
+            .filter(|depth| *depth > 0)
+            .ok_or_else(|| {
+                format!("{MAX_CALL_DEPTH_VAR} must be a positive integer, got {raw:?}")
+            }),
+    }
+}
+
+pub fn max_call_depth() -> usize {
+    static DEPTH: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *DEPTH.get_or_init(|| {
+        read_max_call_depth().unwrap_or_else(|err| {
+            eprintln!("[Error]: {err}");
+            std::process::exit(1);
+        })
+    })
+}
 
 pub fn with_big_stack<R: Send>(f: impl FnOnce() -> R + Send) -> R {
+    let depth = max_call_depth();
+    let stack = STACK_BASE_BYTES.saturating_add(depth.saturating_mul(STACK_PER_CALL_BYTES));
     std::thread::scope(|s| {
         std::thread::Builder::new()
-            .stack_size(STACK_BYTES)
+            .stack_size(stack)
             .spawn_scoped(s, f)
-            .expect("could not spawn interpreter thread")
+            .unwrap_or_else(|err| {
+                eprintln!(
+                    "[Error]: could not allocate a {} MiB stack for {MAX_CALL_DEPTH_VAR}={depth}: {err}",
+                    stack >> 20
+                );
+                std::process::exit(1);
+            })
             .join()
             .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
     })
@@ -1279,7 +1320,7 @@ pub fn invoke_function<'a>(
     let parameters = &fun.parameters;
     let identifier = fun.identifier.clone();
 
-    if gst.call_depth() == MAX_CALL_DEPTH {
+    if gst.call_depth() >= max_call_depth() {
         return Err(IE::StackOverflow {
             function: identifier,
             call_depth: gst.call_depth(),

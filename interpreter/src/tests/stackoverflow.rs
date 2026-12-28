@@ -11,7 +11,7 @@ const DOWN: &str = r#"DECL down(INT) : INT;
 
 #[test]
 fn recursion_up_to_the_limit_succeeds() {
-    let max = crate::interpreter::MAX_CALL_DEPTH;
+    let max = crate::interpreter::max_call_depth();
     let src: &'static str = Box::leak(
         prog(&format!("{DOWN}\nINVOKE PRINT(down({}));", max - 1))
             .to_string()
@@ -22,7 +22,7 @@ fn recursion_up_to_the_limit_succeeds() {
 
 #[test]
 fn recursion_past_the_limit_is_a_stack_overflow_error() {
-    let max = crate::interpreter::MAX_CALL_DEPTH;
+    let max = crate::interpreter::max_call_depth();
     let src: &'static str = Box::leak(
         prog(&format!("{DOWN}\nINVOKE PRINT(down({max}));"))
             .to_string()
