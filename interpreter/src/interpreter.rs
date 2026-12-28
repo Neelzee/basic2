@@ -72,9 +72,7 @@ fn read_max_call_depth() -> Result<usize, String> {
             .parse::<usize>()
             .ok()
             .filter(|depth| *depth > 0)
-            .ok_or_else(|| {
-                format!("{MAX_CALL_DEPTH_VAR} must be a positive integer, got {raw:?}")
-            }),
+            .ok_or_else(|| format!("{MAX_CALL_DEPTH_VAR} must be a positive integer, got {raw:?}")),
     }
 }
 
@@ -1312,20 +1310,17 @@ fn call_skill_method<'a>(
     }
 }
 
-pub fn invoke_function<'a>(
+// Moved out of `invoke_function` to reduce stack frame size. The locals here are
+// freed on return, before `run_block` recurses, instead of staying in the frame
+// for every recursion level, which allows for more recursions.
+#[inline(never)]
+fn bind_arguments<'a>(
     gst: &GlobalSymbolTable<'a>,
     fun: &FunctionImplementation<'a>,
     arguments: Vec<Spanned<PExpr<'a>>>,
-) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+) -> Result<GlobalSymbolTable<'a>, IE<'a>> {
     let parameters = &fun.parameters;
     let identifier = fun.identifier.clone();
-
-    if gst.call_depth() >= max_call_depth() {
-        return Err(IE::StackOverflow {
-            function: identifier,
-            call_depth: gst.call_depth(),
-        });
-    }
 
     if arguments.len() > parameters.len() {
         return Err(IE::MoreArgumentsSuppliedToFunctionThanExpected(
@@ -1334,7 +1329,6 @@ pub fn invoke_function<'a>(
             parameters.clone(),
         ));
     }
-
     let mut function_gst = gst.clone().scope().enter_call();
     let callee_scope = function_gst.current_scope();
     function_gst = function_gst.with_frame(Frame {
@@ -1376,6 +1370,23 @@ pub fn invoke_function<'a>(
             }
         }
     }
+
+    Ok(function_gst)
+}
+
+pub fn invoke_function<'a>(
+    gst: &GlobalSymbolTable<'a>,
+    fun: &FunctionImplementation<'a>,
+    arguments: Vec<Spanned<PExpr<'a>>>,
+) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
+    if gst.call_depth() >= max_call_depth() {
+        return Err(IE::StackOverflow {
+            function: fun.identifier.clone(),
+            call_depth: gst.call_depth(),
+        });
+    }
+
+    let function_gst = bind_arguments(gst, fun, arguments)?;
 
     match run_block(function_gst, fun.body.clone()) {
         IR::Ok {
