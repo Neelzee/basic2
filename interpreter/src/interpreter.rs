@@ -15,7 +15,7 @@ use common::{
     },
     identifier::{Identifier, Path, Reference},
     spanned::Spanned,
-    types::{GenericArg, MonoType, Type},
+    types::{GenericArg, MonoType, PolyType, Type},
 };
 use parser::{
     common::{B2Op, B2OpInner, binop::BinOp, postfix::Postfix, primitive::Primitive, uniop::UniOp},
@@ -639,14 +639,19 @@ pub fn interpret_impl<'a>(gst: GlobalSymbolTable<'a>, ipl: Impl<'a>) -> IR<'a, (
                 }
             }
             let mut g = gst;
-            if let Type::Mono(MonoType::TypeVarGen { generics, .. }) = &declared {
-                let bounds: Vec<Option<&str>> = generics
+            let bounds: Vec<Option<&str>> = match &declared {
+                Type::Mono(MonoType::TypeVarGen { generics, .. }) => generics
                     .iter()
                     .map(|arg| arg.bound.as_ref().map(|bound| bound.node))
-                    .collect();
-                if bounds.iter().any(Option::is_some) {
-                    g = g.insert_impl_bounds((skill, ty.clone()), bounds);
-                }
+                    .collect(),
+                _ => til
+                    .head_bounds
+                    .iter()
+                    .map(|bound| bound.as_ref().map(|bound| bound.node))
+                    .collect(),
+            };
+            if bounds.iter().any(Option::is_some) {
+                g = g.insert_impl_bounds((skill, ty.clone()), bounds);
             }
             let mut implemented: Vec<&str> = vec![];
             for stmt in til.body {
@@ -724,6 +729,30 @@ pub fn impl_bounds_hold<'a>(
     skill: Identifier<'a>,
     ty: &Type<'a>,
 ) -> bool {
+    if let Type::Poly(PolyType::List(elem)) = ty {
+        let Some(bounds) = gst.lookup_impl_bounds((skill, ty.clone().dispatch_key())) else {
+            return true;
+        };
+        return match bounds.first().copied().flatten() {
+            Some(bound) => {
+                matches!(elem.node, Type::Mono(MonoType::Wildcard))
+                    || knows_skill(gst, &elem.node, bound)
+            }
+            None => true,
+        };
+    }
+    if let Type::Poly(PolyType::Tuple { fst, snd }) = ty {
+        let Some(bounds) = gst.lookup_impl_bounds((skill, ty.clone().dispatch_key())) else {
+            return true;
+        };
+        return [fst, snd].into_iter().zip(bounds).all(|(part, bound)| match bound {
+            Some(bound) => {
+                matches!(part.node, Type::Mono(MonoType::Wildcard))
+                    || knows_skill(gst, &part.node, bound)
+            }
+            None => true,
+        });
+    }
     let Type::Mono(MonoType::TypeVarGen { ident, generics }) = ty else {
         return true;
     };
@@ -1128,7 +1157,7 @@ pub fn unpack_expr<'a>(
             Primitive::Bool(_) => Err(IE::UnpackingNonUnpackableType(Type::bool())),
         },
         PExpr::Tuple(fst, snd) => {
-            let mut fst_lst = unpack_expr(gst, *fst.clone()).unwrap_or(vec![]);
+            let mut fst_lst = unpack_expr(gst, *fst.clone()).unwrap_or_else(|_| vec![*fst.clone()]);
             let mut snd_lst = unpack_expr(gst, *snd.clone()).unwrap_or(vec![*snd.clone()]);
             fst_lst.append(&mut snd_lst);
             Ok(fst_lst)

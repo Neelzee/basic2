@@ -67,7 +67,7 @@ use nom::{
     branch::alt,
     bytes::complete::tag,
     character::complete::{alphanumeric1, multispace0, multispace1, space0},
-    combinator::{not, opt, peek},
+    combinator::{not, opt, peek, verify},
     error::{ErrorKind, ParseError, context},
     multi::{many, many0, many1, separated_list0, separated_list1},
     sequence::{delimited, pair, preceded, terminated},
@@ -1081,6 +1081,62 @@ impl<'a> PStmt<'a> {
         .parse(input)
     }
 
+    fn parse_bounded_component(
+        input: Input<'a>,
+    ) -> B2PResult<'a, (Spanned<Type<'a>>, Option<Spanned<&'a str>>)> {
+        (
+            spanned(TypeParser::parse_type),
+            opt(preceded(
+                (multispace1, tag(FUNCTION_GENERIC_SKILL_KW), multispace1),
+                spanned(parse_identifier),
+            )),
+        )
+            .parse(input)
+    }
+
+    fn parse_impl_head(
+        input: Input<'a>,
+    ) -> B2PResult<'a, (Spanned<Type<'a>>, Vec<Option<Spanned<&'a str>>>)> {
+        alt((
+            spanned((
+                tag(LIST_START_KW),
+                space0,
+                spanned(TypeParser::parse_type),
+                (multispace1, tag(FUNCTION_GENERIC_SKILL_KW), multispace1),
+                spanned(parse_identifier),
+                space0,
+                tag(LIST_END_KW),
+            ))
+            .map(|Spanned { span, node }| {
+                let (_, _, elem, _, bound, _, _) = node;
+                (Spanned::new(span, Type::list(elem)), vec![Some(bound)])
+            }),
+            spanned(
+                verify(
+                    (
+                        preceded(
+                            (tag(TUPLE_START_KW), multispace0),
+                            Self::parse_bounded_component,
+                        ),
+                        preceded(
+                            (multispace0, tag(TUPLE_DELIMITER_KW), multispace0),
+                            terminated(
+                                Self::parse_bounded_component,
+                                (multispace0, tag(TUPLE_END_KW)),
+                            ),
+                        ),
+                    ),
+                    |((_, fst), (_, snd))| fst.is_some() || snd.is_some(),
+                ),
+            )
+            .map(|Spanned { span, node: ((fst, fb), (snd, sb)) }| {
+                (Spanned::new(span, Type::tuple(fst, snd)), vec![fb, sb])
+            }),
+            spanned(TypeParser::parse_type).map(|ty| (ty, vec![])),
+        ))
+        .parse(input)
+    }
+
     pub fn parse_skill_impl(input: Input<'a>) -> B2PResult<'a, Self> {
         context(
             "trait-impl",
@@ -1094,7 +1150,7 @@ impl<'a> PStmt<'a> {
                                 not(peek(alphanumeric1)),
                             )),
                             terminated(
-                                spanned(TypeParser::parse_type),
+                                Self::parse_impl_head,
                                 (multispace0, tag(SKILL_IMPL_KW), multispace0),
                             ),
                         ),
@@ -1126,8 +1182,8 @@ impl<'a> PStmt<'a> {
                 ),
             ),
         )
-        .map(|(type_identifier, (skill, skill_generics), body)| {
-            Self::new_trait_impl(type_identifier, skill, skill_generics, body)
+        .map(|((type_identifier, bounds), (skill, skill_generics), body)| {
+            Self::new_trait_impl(type_identifier, bounds, skill, skill_generics, body)
         })
         .parse(input)
     }

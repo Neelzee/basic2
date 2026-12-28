@@ -137,3 +137,67 @@ fn applied_type_arguments_are_reported_as_their_enum_not_the_variant() {
     assert!(err.contains("EnumType"), "{err}");
     assert!(!err.contains("EnumVariant"), "{err}");
 }
+
+const LIST_EQ: &str = 
+    "[T KNOWS EQUALITY] KNOWS EQUALITY WITH IMPL equality(a, b) DOES RETURN LENGTH(a) == LENGTH(b); END END";
+
+#[test]
+fn list_knows_the_skill_when_its_element_does() {
+    let out = run(prog(&format!(
+        "{LIST_EQ}\nINVOKE PRINT([1] == [1]);\nINVOKE PRINT([1] == [2, 3]);"
+    )))
+    .unwrap();
+    assert_eq!(out, ["TRUE", "FALSE"]);
+}
+
+#[test]
+fn list_does_not_know_the_skill_when_its_element_does_not() {
+    let err = run(prog(&format!(
+        "{DAYS}\n{LIST_EQ}\nINVOKE PRINT([Days.Monday] == [Days.Monday]);"
+    )))
+    .unwrap_err();
+    assert!(err.contains("TraitErrMissingDeclaration"), "{err}");
+    assert!(err.contains("EQUALITY"), "{err}");
+}
+
+#[test]
+fn list_bound_is_checked_through_nesting() {
+    let out = run(prog(&format!(
+        "{LIST_EQ}\nINVOKE PRINT([[1]] == [[1]]);"
+    )))
+    .unwrap();
+    assert_eq!(out, ["TRUE"]);
+}
+
+#[test]
+fn empty_lists_satisfy_the_bound() {
+    let out = run(prog(&format!("{LIST_EQ}\nINVOKE PRINT([] == []);"))).unwrap();
+    assert_eq!(out, ["TRUE"]);
+}
+
+const PAIR_EQ: &str = "(F KNOWS EQUALITY, S KNOWS EQUALITY) KNOWS EQUALITY WITH IMPL equality(a, b) DOES RETURN TRUE; END END";
+
+#[test]
+fn tuple_knows_the_skill_when_both_parts_do() {
+    let out = run(prog(&format!("{PAIR_EQ}\nINVOKE PRINT((1, 2) == (3, 4));"))).unwrap();
+    assert_eq!(out, ["TRUE"]);
+}
+
+#[test]
+fn tuple_does_not_know_the_skill_when_one_part_does_not() {
+    let err = run(prog(&format!(
+        "{DAYS}\n{PAIR_EQ}\nINVOKE PRINT((1, Days.Monday) == (1, Days.Monday));"
+    )))
+    .unwrap_err();
+    assert!(err.contains("TraitErrMissingDeclaration"), "{err}");
+    assert!(err.contains("EQUALITY"), "{err}");
+}
+
+#[test]
+fn tuple_bound_can_be_on_a_single_part() {
+    let out = run(prog(&format!(
+        "{DAYS}\n(F KNOWS EQUALITY, S) KNOWS EQUALITY WITH IMPL equality(a, b) DOES RETURN TRUE; END END\nINVOKE PRINT((1, Days.Monday) == (2, Days.Tuesday));"
+    )))
+    .unwrap();
+    assert_eq!(out, ["TRUE"]);
+}

@@ -26,6 +26,7 @@ impl<'a> FunctionImplementation<'a> {
 #[derive(Debug, PartialEq, Clone)]
 pub struct TraitImpl<'a> {
     pub type_identifier: Spanned<Type<'a>>,
+    pub head_bounds: Vec<Option<Spanned<&'a str>>>,
     pub skill_identifier: Spanned<&'a str>,
     pub skill_generics: Vec<Spanned<Type<'a>>>,
     pub body: Vec<PStmt<'a>>,
@@ -62,11 +63,13 @@ impl<'a> Impl<'a> {
 
     pub fn new_trait(
         type_identifier: Spanned<Type<'a>>,
+        head_bounds: Vec<Option<Spanned<&'a str>>>,
         skill_identifier: Spanned<&'a str>,
         skill_generics: Vec<Spanned<Type<'a>>>,
         body: Vec<PStmt<'a>>,
     ) -> Self {
         Self::TraitImpl(TraitImpl {
+            head_bounds,
             skill_identifier,
             skill_generics,
             type_identifier,

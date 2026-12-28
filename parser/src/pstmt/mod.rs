@@ -272,12 +272,14 @@ impl<'a> PStmt<'a> {
 
     pub fn new_trait_impl(
         type_identifier: Spanned<Type<'a>>,
+        head_bounds: Vec<Option<Spanned<&'a str>>>,
         trait_identifier: Spanned<&'a str>,
         skill_generics: Vec<Spanned<Type<'a>>>,
         body: Vec<PStmt<'a>>,
     ) -> Self {
         Self::Impl(Impl::new_trait(
             type_identifier,
+            head_bounds,
             trait_identifier,
             skill_generics,
             body,
