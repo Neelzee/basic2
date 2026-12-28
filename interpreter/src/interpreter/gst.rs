@@ -40,7 +40,7 @@ use parser::{
 
 use crate::interpreter::{
     gstate::IE,
-    native::{NativeFnImpl, enum_equality, enum_show, list_show, tuple_show},
+    native::{NativeFnImpl, enum_equality, enum_show, list_show},
 };
 
 use super::module_source::{FsSource, ModuleSource};
@@ -401,9 +401,6 @@ pub fn lookup_native_method<'a>(
 
         (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Poly(PolyType::List(_))) => {
             Some(MethodImpl::Native(|gst, xs| list_show(gst, xs)))
-        }
-        (PRINT_SKILL_KW, PRINT_METHOD_SKILL_KW, Type::Poly(PolyType::Tuple { .. })) => {
-            Some(MethodImpl::Native(|gst, xs| tuple_show(gst, xs)))
         }
 
         (ADD_SKILL_KW, ADD_METHOD_SKILL_KW, Type::Mono(MonoType::Int)) => {

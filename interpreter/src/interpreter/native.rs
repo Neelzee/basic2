@@ -199,30 +199,6 @@ pub fn list_show<'a>(
     ))
 }
 
-pub fn tuple_show<'a>(
-    gst: &GlobalSymbolTable<'a>,
-    args: Vec<Spanned<PExpr<'a>>>,
-) -> Result<Spanned<PExpr<'a>>, IE<'a>> {
-    let [
-        Spanned {
-            node: PExpr::Tuple(fst, snd),
-            span,
-        },
-    ] = args.as_slice()
-    else {
-        return Err(IE::FnErrArgumentParity {
-            expected: 1,
-            got: args.len(),
-        });
-    };
-    let fst = show_value(gst, (**fst).clone())?;
-    let snd = show_value(gst, (**snd).clone())?;
-    Ok(Spanned::new(
-        span.clone(),
-        PExpr::Literal(Primitive::Str(format!("({fst}, {snd})"))),
-    ))
-}
-
 fn hopefully<'a>(variant: &'static str, values: Vec<Spanned<PExpr<'a>>>) -> Spanned<PExpr<'a>> {
     Spanned::empty(PExpr::Enum {
         ident: Spanned::empty(Reference::written("Hopefully")),
