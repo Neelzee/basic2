@@ -512,11 +512,15 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
             }
             Err(err) => IR::Err(err),
         },
-        Decl::StrUnpk(StructUnpacking { identifiers, value }) => match value.node {
-            PExpr::Struct {
-                ident: identifier,
-                field_implementations,
-            } => {
+        Decl::StrUnpk(StructUnpacking { identifiers, value }) => match eval_expr(&gst, value) {
+            Ok(Spanned {
+                node:
+                    PExpr::Struct {
+                        ident: identifier,
+                        field_implementations,
+                    },
+                ..
+            }) => {
                 let mut gst = gst;
                 for (var_id, field_key) in identifiers {
                     match field_implementations.get(&field_key) {
@@ -541,7 +545,9 @@ pub fn interpret_decl<'a>(gst: GlobalSymbolTable<'a>, dcl: Decl<'a>) -> IR<'a, (
                 }
                 IR::Ok { gst, val: () }
             }
-            _ => todo!("How to unpack this?"),
+            Ok(expr) => IR::Err(IE::UnpackingNonUnpackableValue(expr)),
+            Err(err) => IR::Err(err),
+                
         },
         Decl::VarDeclAss(vda) => match assign(gst, vda.identifier.node, vda) {
             Ok(gst) => IR::Ok { gst, val: () },
@@ -745,13 +751,16 @@ pub fn impl_bounds_hold<'a>(
         let Some(bounds) = gst.lookup_impl_bounds((skill, ty.clone().dispatch_key())) else {
             return true;
         };
-        return [fst, snd].into_iter().zip(bounds).all(|(part, bound)| match bound {
-            Some(bound) => {
-                matches!(part.node, Type::Mono(MonoType::Wildcard))
-                    || knows_skill(gst, &part.node, bound)
-            }
-            None => true,
-        });
+        return [fst, snd]
+            .into_iter()
+            .zip(bounds)
+            .all(|(part, bound)| match bound {
+                Some(bound) => {
+                    matches!(part.node, Type::Mono(MonoType::Wildcard))
+                        || knows_skill(gst, &part.node, bound)
+                }
+                None => true,
+            });
     }
     let Type::Mono(MonoType::TypeVarGen { ident, generics }) = ty else {
         return true;
@@ -1255,7 +1264,10 @@ pub fn call_function<'a>(
         return invoke_function(gst, fun, arguments);
     }
     if gst.lookup_var(ident.node).is_some() {
-        let target = eval_expr(gst, Spanned::new(ident.span.clone(), PExpr::Variable(ident.node)))?;
+        let target = eval_expr(
+            gst,
+            Spanned::new(ident.span.clone(), PExpr::Variable(ident.node)),
+        )?;
         if let PExpr::Variable(name) = target.node {
             return call_function(gst, Spanned::new(ident.span, name), arguments);
         }
@@ -1758,7 +1770,7 @@ pub fn eval_expr<'a>(
             PExpr::Struct {
                 ident: match gst.lookup_struct_decl(ident.node) {
                     Some(decl) => Spanned::new(ident.span, Reference::Resolved(decl.canonical())),
-                    None => ident,
+                    None => return Err(IE::UnknownStruct(ident.bare())),
                 },
                 field_implementations: field_implementations
                     .into_iter()

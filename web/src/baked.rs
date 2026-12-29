@@ -5,7 +5,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-static PRELUDE: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../prelude");
+static PRELUDE: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../lib");
 
 pub const BAKED_ROOT: &str = "/prelude";
 

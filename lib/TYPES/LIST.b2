@@ -1,0 +1,126 @@
+BEGIN MODULE LIST
+
+IMPORT MODULE PARENT<-OPERATORS WITH
+  TAKE SKILL LENGTH;
+  TAKE SKILL PRINTABLE;
+  TAKE SKILL INDEXABLE;
+  TAKE SKILL EQUALITY;
+END
+
+IMPORT MODULE PARENT<-IO WITH
+  TAKE TYPE Hopefully;
+END
+
+[T] KNOWS PRINTABLE WITH
+  IMPL show(x) BY INSTINCT;
+END
+[T] KNOWS LENGTH WITH
+  IMPL LENGTH(x) BY INSTINCT;
+END
+
+[T] KNOWS INDEXABLE[T] WITH
+  IMPL index(xs, i) BY INSTINCT;
+END
+
+[T KNOWS EQUALITY] KNOWS EQUALITY WITH
+  IMPL equality(lhs, rhs) DOES
+    IF LENGTH(lhs) != LENGTH(rhs) THEN
+      RETURN FALSE;
+    FI
+    FOR (LET i = 0; i < LENGTH(lhs); i = i + 1;) THEN
+      IF lhs[i] != rhs[i] THEN
+        RETURN FALSE;
+      FI
+    END
+    RETURN TRUE;
+  END
+END
+
+DECL REVERSE[T]([T]) : [T];
+IMPL REVERSE(xs) DOES
+  WHEN xs THEN
+    [] FOLLOWS
+      RETURN [];
+    END
+    [x, ...xs] FOLLOWS
+      RETURN APPEND(REVERSE(xs), x);
+    END
+  END
+END
+
+DECL INIT[T](T, INT) : [T];
+IMPL INIT(x, n) DOES
+  LET xs = [];
+  FOR (LET i = 0; i < n; i = i + 1;) THEN
+    xs = APPEND(xs, x);
+  END
+  RETURN xs;
+END
+
+DECL HEAD[T]([T]) : Hopefully[T];
+IMPL HEAD(xs) DOES
+  WHEN xs THEN
+    [] FOLLOWS
+      RETURN Hopefully.Alas;
+    END
+    [x, ..._] FOLLOWS
+      RETURN Hopefully.Gotcha(x);
+    END
+  END
+END
+
+DECL BUTT[T]([T]) : Hopefully[T];
+IMPL BUTT(xs) DOES
+  WHEN xs THEN
+    [] FOLLOWS
+      RETURN Hopefully.Alas;
+    END
+    [x] FOLLOWS
+      RETURN Hopefully.Gotcha(x);
+    END
+    [_, ...xs] FOLLOWS
+      RETURN BUTT(xs);
+    END
+  END
+END
+
+DECL TAIL[T]([T]) : [T];
+IMPL TAIL(xs) DOES
+  WHEN xs THEN
+    [] FOLLOWS
+      RETURN [];
+    END
+    [_, ...xs] FOLLOWS
+      RETURN xs;
+    END
+  END
+END
+
+-#
+DECL MAP[T; K]({ T -> K }, [T]) : [K];
+IMPL MAP(f, xs) DOES
+  WHEN xs THEN
+    [] FOLLOWS
+      RETURN [];
+    END
+    [x] FOLLOWS
+      RETURN [f(x)];
+    END
+    [x, ...xs] FOLLOWS
+      RETURN APPEND(MAP(f, xs), f(x));
+    END
+  END
+END
+#-
+DECL MAP();
+IMPL MAP() RETURN;
+
+EXPORT WITH
+  GIVE FUNCTION REVERSE;
+  GIVE FUNCTION INIT;
+  GIVE FUNCTION HEAD;
+  GIVE FUNCTION TAIL;
+  GIVE FUNCTION MAP;
+END
+
+MODULE LIST END

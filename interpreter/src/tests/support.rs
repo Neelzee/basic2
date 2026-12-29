@@ -1,7 +1,7 @@
 use crate::interpreter::{gst::GlobalSymbolTable, gstate::IR, interpret};
 use parser::{pmod::PModule, utils::Input};
 
-const PRELUDE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../prelude");
+const PRELUDE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../lib");
 
 pub(super) fn with_prelude<'a>(mut gst: GlobalSymbolTable<'a>) -> GlobalSymbolTable<'a> {
     let previous_root = gst.module_root().to_path_buf();

@@ -1,33 +1,5 @@
-use crate::interpreter::{
-    gst::{GlobalSymbolTable, Printer},
-    gstate::IR,
-    interpret,
-};
-use parser::{pmod::PModule, utils::Input};
-use std::{cell::RefCell, rc::Rc};
+use crate::tests::run;
 
-const PRELUDE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../prelude");
-
-fn run(body: &str) -> Result<Vec<String>, String> {
-    let src: &'static str =
-        Box::leak(format!("BEGIN MODULE T\n{body}\nMODULE T END").into_boxed_str());
-    let out = Rc::new(RefCell::new(Vec::new()));
-    let sink = out.clone();
-    let mut gst = GlobalSymbolTable::new()
-        .with_module_root(PRELUDE_DIR)
-        .with_printer(Printer::new(move |s| sink.borrow_mut().push(s.to_string())));
-    let module = match PModule::parse_program(Input::new(src)) {
-        Ok((_, module)) => module,
-        Err(e) => return Err(format!("parse: {e:?}")),
-    };
-    for stmt in module.statements() {
-        gst = match interpret(gst, stmt) {
-            IR::Ok { gst, .. } => gst,
-            IR::Err(e) => return Err(format!("{e:?}")),
-        };
-    }
-    Ok(out.take())
-}
 
 const OPERATOR_TAKES: &str = "IMPORT MODULE PRELUDE WITH
   TAKE FUNCTION PRINT;

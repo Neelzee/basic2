@@ -1,0 +1,288 @@
+BEGIN MODULE BIGINT
+
+IMPORT MODULE PARENT<-PRELUDE GREEDILY;
+IMPORT MODULE PARENT<-TEXT WITH
+  TAKE FUNCTION PAD_LEFT;
+END
+
+LET BASE_DIGITS = 4;
+LET BASE = 10 ^ BASE_DIGITS;
+
+ENUMS Comparrision
+  Smaller;
+  Equal;
+  Bigger;
+END
+
+STRUCTURE BIGINT WHERE
+  DECL negative : BOOL;
+  DECL limbs : [INT];
+END
+
+DECL cmp_mag(BIGINT, BIGINT) : Comparrision;
+IMPL cmp_mag(lhs, rhs) DOES
+  LET [lhs_limbs::limbs] >< lhs;
+  LET lhs_limb_len = LENGTH(lhs_limbs);
+
+  LET [rhs_limbs::limbs] >< rhs;
+  LET rhs_limb_len = LENGTH(rhs_limbs);
+  IF lhs_limb_len < rhs_limb_len THEN
+    RETURN Comparrision.Smaller;
+  FI
+  IF lhs_limb_len > rhs_limb_len THEN
+    RETURN Comparrision.Bigger;
+  FI
+  LET idx = lhs_limb_len - 1;
+  WHILE idx >= 0 DO
+    IF lhs_limbs[idx] < lhs_limbs[idx] THEN
+      RETURN Comparrision.Smaller;
+    FI
+    IF lhs_limbs[idx] > lhs_limbs[idx] THEN
+      RETURN Comparrision.Bigger;
+    FI
+    idx -= 1;
+  END
+  RETURN Comparrision.Equal;
+END
+
+BIGINT KNOWS EQUALITY WITH
+  IMPL equality(lhs, rhs) DOES    
+    LET [lhs_negative::negative, lhs_limbs::limbs] >< lhs;
+
+    LET [rhs_negative::negative, rhs_limbs::limbs] >< rhs;
+
+    RETURN lhs_negative == rhs_negative AND lhs_limbs == rhs_limbs;
+  END
+END
+
+-#
+  Removes singleton lists, where the element is 0
+  ```basic2
+  LET xs = [10, 0, 0];
+  xs = trim(xs);
+  INVOKE PRINT(xs == [10]);
+  ```
+#-
+DECL trim([INT]) : [INT];
+IMPL trim(xs) DOES
+  RETURN LIST<-REVERSE(trim_helper(LIST<-REVERSE(xs)));
+END
+
+DECL trim_helper([INT]) : [INT];
+IMPL trim_helper(xs) DOES
+  WHEN xs THEN
+    [] FOLLOWS
+      RETURN [];
+    END
+    [x, ...xs] AND x == 0 FOLLOWS
+      RETURN trim_helper(xs);
+    END
+    [x, ..._] FOLLOWS
+      RETURN xs;
+    END
+  END
+END
+
+DECL BigInt([INT], BOOL) : BIGINT;
+IMPL BigInt(limbs, negative) DOES
+  LET limbs = trim(limbs);
+  RETURN STRUCTURE BIGINT WITH
+    IMPL negative = negative AND LENGTH(limbs) != 0;
+    IMPL limbs = limbs;
+  END;
+END
+
+DECL add_mag([INT], [INT]) : [INT];
+IMPL add_mag(lhs, rhs) DOES
+  LET lhs_limb_len = LENGTH(lhs);
+
+  LET rhs_limb_len = LENGTH(rhs);
+
+  LET n = lhs_limb_len;
+  IF lhs_limb_len < rhs_limb_len THEN
+    n = rhs_limb_len;
+  FI
+  LET result = [];
+  LET carry = 0;
+  FOR (LET i = 0; i < n; i = i + 1;) THEN
+    LET l = 0;
+    IF i < lhs_limb_len THEN
+      l = lhs[i];
+    FI
+
+    LET r = 0;
+
+    IF i < rhs_limb_len THEN
+      r = rhs[i];
+    FI
+    LET sum = l + r + carry;
+    result = APPEND(result, sum MODULO BASE);
+    carry = sum / BASE;
+  END
+  IF carry > 0 THEN
+    result = APPEND(result, carry);
+  FI
+  RETURN result;
+END
+
+DECL sub_mag([INT], [INT]) : [INT];
+IMPL sub_mag(lhs, rhs) DOES
+  LET result = [];
+  LET borrow = 0;
+  FOR (LET i = 0; i < LENGTH(lhs); i = i + 1;) THEN
+    LET y = 0;
+    IF i < LENGTH(rhs) THEN
+      y = rhs[i];
+    FI
+    LET d = lhs[i] - y - borrow;
+    IF d < 0 THEN
+      d = d + BASE;
+      borrow = 1;
+    FI
+    IF !(d < 0) THEN
+      borrow = 0;
+    FI
+    result = APPEND(result, d);
+  END
+  RETURN trim(result);
+END
+
+BIGINT KNOWS ADDITION WITH
+  IMPL addition(lhs, rhs) DOES
+    LET [lhs_negative::negative, lhs_limbs::limbs] >< lhs;
+
+    LET [rhs_negative::negative, rhs_limbs::limbs] >< rhs;
+
+    IF lhs_negative == rhs_negative THEN
+      RETURN BigInt(add_mag(lhs_limbs, rhs_limbs), lhs_negative);
+    FI
+
+    WHEN cmp_mag(lhs, rhs) THEN
+      Comparrision.Smaller FOLLOWS
+        RETURN BigInt(sub_mag(rhs_limbs, lhs_limbs), rhs_negative);
+      END
+      Comparrision.Equal FOLLOWS
+        # Equal but different sign means 0!
+        RETURN BigInt([], FALSE);
+      END
+      Comparrision.Bigger FOLLOWS
+        RETURN BigInt(sub_mag(lhs_limbs, rhs_limbs), lhs_negative);
+      END
+    END
+
+  END
+END
+
+BIGINT KNOWS NEGATION WITH
+  IMPL negation(self) DOES
+    self::negative = !self::negative;
+    RETURN self;
+  END
+END
+
+BIGINT KNOWS SUBTRACTION WITH
+  IMPL subtraction(lhs, rhs) DOES
+    RETURN lhs + BigInt(rhs::limbs, !rhs::negative);
+  END
+END
+
+DECL ABS(INT) : INT;
+IMPL ABS(n) DOES
+  IF n < 0 THEN
+    RETURN n * (-1);
+  FI
+  RETURN n;
+END
+
+DECL from_int(INT) : BIGINT;
+IMPL from_int(n) DOES
+  LET limbs = [];
+  LET rest = n;
+  WHILE rest != 0 DO
+    limbs = APPEND(limbs, ABS(rest MODULO BASE));
+    rest = rest / BASE;
+  END
+  RETURN BigInt(limbs, n < 0);
+END
+
+BIGINT KNOWS PRINTABLE WITH
+  IMPL show(x) DOES
+    LET top = LENGTH(x::limbs) - 1;
+    IF (top + 1) == 0 THEN
+      RETURN "0";
+    FI
+    LET s = "";
+    IF x::negative THEN
+      s = "-";
+    FI
+    s = s + show(x::limbs[top]);
+    FOR (LET i = top - 1; i >= 0; i = i - 1;) THEN
+      s = s + PAD_LEFT(show(x::limbs[i]), "0", BASE_DIGITS);
+    END
+  RETURN s;
+  END
+END
+
+DECL mul_small([INT], INT) : [INT];
+IMPL mul_small(bi, c) DOES
+  LET result = [];
+  LET carry = 0;
+  FOR (LET i = 0; i < LENGTH(bi); i = i + 1;) THEN
+    LET p = bi[i] * c + carry;
+    result = APPEND(result, p MODULO BASE);
+    carry = p / BASE;
+  END
+  IF carry > 0 THEN
+    result = APPEND(result, carry);
+  FI
+  RETURN trim(result);
+END
+
+DECL mul_mag([INT], [INT]) : [INT];
+IMPL mul_mag(lhs, rhs) DOES
+  LET lhs_len = LENGTH(lhs);
+  LET rhs_len = LENGTH(rhs);
+  IF lhs_len == 0 OR rhs_len == 0 THEN
+    RETURN [];
+  FI
+  LET result = [];
+  FOR (LET i = 0; i < lhs_len + rhs_len; i = i + 1;) THEN
+    result = APPEND(result, 0);
+  END
+  FOR (LET i = 0; i < lhs_len; i = i + 1;) THEN
+    LET carry = 0;
+
+    FOR (LET j = 0; j < rhs_len; j = j + 1;) THEN
+      LET cur = result[i + j] + lhs[i] * rhs[j] + carry;
+      result[i + j] = cur MODULO BASE;
+      carry = cur / BASE;
+    END
+    result[i + rhs_len] = carry;
+  END
+  RETURN trim(result);
+END
+
+BIGINT KNOWS MULTIPLICATION WITH
+  IMPL multiplication(lhs, rhs) DOES
+    RETURN BigInt(mul_mag(lhs::limbs, rhs::limbs), lhs::negative != rhs::negative);
+  END
+END
+
+
+DECL divmod_small([INT], INT) : ([INT], INT);
+IMPL divmod_small(bi, c) DOES
+  LET quotient = LIST<-INIT(0, LENGTH(bi));
+  LET rem = 0;
+  FOR (LET i = LENGTH(bi) - 1; i >= 0; i = i - 1;) THEN
+    LET cur = rem * BASE + bi[i];
+    quotient[i] = cur / c;
+    rem = cur MODULO c;
+  END
+  RETURN (trim(quotient), rem);
+END
+
+EXPORT WITH
+  GIVE TYPE BIGINT;
+  GIVE FUNCTION BigInt;
+END
+MODULE BIGINT END

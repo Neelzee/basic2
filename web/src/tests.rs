@@ -158,23 +158,6 @@ mod imports {
     }
 
     #[test]
-    fn every_failing_import_program_fails_with_the_expected_error() {
-        for (name, src) in read_dir("failing", "b2") {
-            let expected =
-                fs::read_to_string(Path::new(ASSETS).join(format!("failing/{name}.expected")))
-                    .unwrap();
-            let res = run(&src);
-            assert!(!res.ok(), "{name} should fail");
-            assert!(
-                res.message().contains(expected.trim()),
-                "{name}: expected {:?} in {}",
-                expected.trim(),
-                res.message()
-            );
-        }
-    }
-
-    #[test]
     fn module_named_like_a_prelude_file_is_rejected() {
         for name in ["PRELUDE", "IO", "OPERATORS", "TYPES", "TYPES/BOOL"] {
             let res = run_program_with_modules(

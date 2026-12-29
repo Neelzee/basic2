@@ -1,0 +1,24 @@
+BEGIN MODULE PAIR
+
+IMPORT MODULE PARENT<-OPERATORS WITH
+  TAKE SKILL PRINTABLE;
+  TAKE SKILL EQUALITY;
+  TAKE SKILL ADDITION;
+END
+
+(F KNOWS PRINTABLE, S KNOWS PRINTABLE) KNOWS PRINTABLE WITH
+  IMPL show(x) DOES
+    LET (f, s) >< x;
+    RETURN "(" + show(f) + ", " + show(s) + ")";
+  END
+END
+
+(F KNOWS EQUALITY, S KNOWS EQUALITY) KNOWS EQUALITY WITH
+  IMPL equality(lhs, rhs) DOES
+    LET (lf, ls) >< lhs;
+    LET (rf, rs) >< rhs;
+    RETURN lf == rf AND ls == rs;
+  END
+END
+
+MODULE PAIR END

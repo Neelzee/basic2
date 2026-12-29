@@ -1,0 +1,21 @@
+BEGIN MODULE TEXT
+
+IMPORT MODULE PRELUDE GREEDILY;
+
+-#
+  Pads the first string, with the second string, target width
+#-
+DECL PAD_LEFT(STR, STR, INT) : STR;
+IMPL PAD_LEFT(s, p, n) DOES
+  LET pad = "";
+  FOR (LET i = LENGTH(s); i < n; i = i + 1;) THEN
+    pad = pad + p;
+  END
+  RETURN pad + s;
+END
+
+EXPORT WITH
+  GIVE FUNCTION PAD_LEFT;
+END
+
+MODULE TEXT END

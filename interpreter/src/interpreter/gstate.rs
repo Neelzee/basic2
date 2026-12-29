@@ -55,6 +55,7 @@ pub enum IE<'a> {
     },
     ExpectedBoolGot(Spanned<PExpr<'a>>),
     UnpackingNonUnpackableType(Type<'a>),
+    UnpackingNonUnpackableValue(Spanned<PExpr<'a>>),
     IndexingErrorOutOfBounds {
         index: isize,
         bounds: usize,
@@ -87,6 +88,7 @@ pub enum IE<'a> {
     FnErrMissingImplementation(Spanned<&'a str>),
     UnknownNativeFunction(Spanned<&'a str>),
     UnknownEnum(Spanned<&'a str>),
+    UnknownStruct(Spanned<&'a str>),
     UnknownType(Spanned<&'a str>),
     GenericShadowsType(Spanned<&'a str>),
     ArgumentTypeMismatch {
@@ -198,6 +200,7 @@ impl IE<'_> {
             Self::FnErrMissingImplementation(spanned)
             | Self::UnknownNativeFunction(spanned)
             | Self::UnknownEnum(spanned)
+            | Self::UnknownStruct(spanned)
             | Self::UnknownType(spanned)
             | Self::GenericShadowsType(spanned)
             | Self::FnErrMissingDeclaration(spanned)
@@ -251,6 +254,7 @@ impl IE<'_> {
                 function: Spanned { span, .. },
                 ..
             } => (span.start, span.end),
+            Self::UnpackingNonUnpackableValue(Spanned { span, .. }) => (span.start, span.end),
         }
     }
 
@@ -325,6 +329,10 @@ impl IE<'_> {
             ),
             IE::FnErrMissingImplementation(ident) => format!(
                 "No function implementation for function: {} (at {}, {})",
+                ident.node, ident.span.start, ident.span.end
+            ),
+            IE::UnknownStruct(ident) => format!(
+                "No STRUCTURE called {} (at {}, {})",
                 ident.node, ident.span.start, ident.span.end
             ),
             IE::UnknownEnum(ident) => format!(
@@ -539,6 +547,10 @@ impl IE<'_> {
                 function: Spanned { node, .. },
                 call_depth,
             } => format!("Stack Oveflow reached: {call_depth} in function {}", node),
+            Self::UnpackingNonUnpackableValue(Spanned { node, .. }) => format!(
+                "Unpacking on a value that can't be unpacked: {}",
+                node.to_b2()
+            ),
         }
     }
 }
